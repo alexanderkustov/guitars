@@ -9,6 +9,9 @@ import { buildCordobaStage } from './cordoba.js'
 import { buildCharvel1989 } from './charvel89.js'
 import { buildKieselZeus } from './kiesel.js'
 import { buildFenderYjmRed, buildFenderYjmWhite } from './fenderYjm.js'
+import { buildGodinAcs } from './godinAcs.js'
+import { buildLesPaulBfg } from './lesPaulBfg.js'
+import { buildRichardsonCutlass } from './richardsonCutlass.js'
 import {
   heightCanvasToNormalTexture,
   getLacquerMicroMaps,
@@ -229,29 +232,75 @@ export const instruments = [
     ]
   },
   {
+    id: 'les-paul-bfg',
+    name: 'Gibson Les Paul BFG',
+    brand: 'Gibson',
+    category: '6-string',
+    shape: 'single',
+    swatch: 'linear-gradient(135deg, #df7872 0%, #c6363a 52%, #7c1c20 100%)',
+    tags: ['6-string', 'P-90 / Zebra', 'Raw Cherry'],
+    customBuilder: buildLesPaulBfg,
+    color: 0xc6363a,
+    strings: 6,
+    summary: 'Les Paul BFG · Transparent Cherry',
+    details: [
+      ['Origin & Era', 'Made in USA (Nashville) · 2007–2008'],
+      ['Top & Finish', 'Unsanded rough-milled Flamed Maple · Raw Transparent Cherry'],
+      ['Body & Back', 'Chambered Mahogany · Natural satin dark brown · Unbound rim'],
+      ['Neck & Board', 'Set-in Mahogany · 24.75" scale · Unbound Rosewood · 22 frets (no inlays)'],
+      ['Headstock', 'Matte charcoal open-book · Silver Les Paul BFG script · Grover tuners'],
+      ['Bridge', 'Distressed satin-chrome Tune-o-Matic & Stopbar tailpiece'],
+      ['Pickups', 'Cream Soapbar P-90 (N) · Open-coil Zebra Burstbucker 3 (B)'],
+      ['Controls', '3 turned dark-wood knobs · Upper Rhythm/Treble + lower killswitch toggle']
+    ]
+  },
+  {
+    id: 'richardson-cutlass-6',
+    name: 'Music Man Richardson Cutlass 6',
+    brand: 'Music Man',
+    category: '6-string',
+    shape: 'double',
+    swatch: 'linear-gradient(135deg, #4b1575 0%, #9b5292 48%, #7a3e3c 76%, #240c36 100%)',
+    tags: ['6-string', 'Buckeye Burl', 'Gold Trem'],
+    customBuilder: buildRichardsonCutlass,
+    color: 0x692da4,
+    strings: 6,
+    summary: 'Jason Richardson · Majora Purple',
+    details: [
+      ['Artist & Model', 'Ernie Ball Music Man Jason Richardson Signature Cutlass 6'],
+      ['Top & Finish', 'Buckeye Burl · Gloss Majora Purple · Natural blonde edge'],
+      ['Body & Back', 'Alder · Sculpted lower horn & belly cut · 5-bolt contoured heel'],
+      ['Neck & Board', 'Roasted Figured Flamed Maple · 15"R · 24 stainless frets · White dots'],
+      ['Headstock', '4+2 Roasted Flamed Maple · Cutlass crest · Gold Schaller locking'],
+      ['Bridge', 'Polished Gold Music Man Modern floating tremolo · Push-in gold arm'],
+      ['Pickups', 'Custom Music Man 6-string humbuckers · White bobbins · Gold poles'],
+      ['Controls', 'Gold 3-way toggle · Knurled Gold Vol (20dB boost) & Tone (coil tap)']
+    ]
+  },
+  {
     id: 'rg752m',
-    name: 'Ibanez RG752M · Neon Yellow',
+    name: 'Ibanez RG752M-DY Prestige',
     brand: 'Ibanez',
     category: '7-string',
     shape: 'rg',
     swatch: 'linear-gradient(135deg, #faf014 0%, #e8d300 70%, #8f7e00 100%)',
-    tags: ['7-string', 'Lo-Pro Edge 7', 'HH'],
+    tags: ['7-string', 'Lo-Pro Edge 7', 'Desert Yellow'],
     body: 'rg',
     customBuilder: buildRG752M,
     color: 0xf0df00,
     strings: 7,
     bridge: 'floyd',
     coils: 'HH',
-    summary: 'Ibanez Prestige RG752M-DY · 7-string',
+    summary: 'Prestige 7-String · Desert Yellow',
     details: [
       ['Origin & Line', 'Made in Japan (FujiGen) · Prestige (2019–2020)'],
-      ['Body', 'Ibanez RG Basswood · Gloss Desert Sun Yellow'],
-      ['Neck & Back', '5-pc Maple/Wenge Wizard-7 · AANJ 4-bolt heel'],
-      ['Fretboard', 'Maple · 430mmR · 24 jumbo frets · Black dots'],
-      ['Headstock', 'Matching DY 7-in-line Prestige · Team J. Craft'],
-      ['Bridge', 'Cosmo Black Lo-Pro Edge 7 locking tremolo'],
-      ['Pickups', 'Direct-mount DiMarzio PAF 7 (N/B) · Black'],
-      ['Controls', 'Master Volume · Master Tone · 5-way blade']
+      ['Body & Finish', 'Ibanez RG Basswood · Gloss Desert Yellow (DY)'],
+      ['Neck & Scale', '5-pc Maple/Wenge Wizard-7 Prestige · 25.5" (648mm) · AANJ 4-bolt'],
+      ['Fretboard & Nut', 'Maple · 430mmR · 24 jumbo frets (Prestige edge) · 48mm Top-Lok III'],
+      ['Headstock', 'Matching DY 7-in-line Prestige · Gotoh SG381 Cosmo Black · Team J. Craft'],
+      ['Bridge', 'Cosmo Black Lo-Pro Edge 7 double-locking tremolo'],
+      ['Pickups', 'Direct-mount DiMarzio PAF 7 (N/B) · Passive/Ceramic · Black'],
+      ['Controls', 'Master Volume · Master Tone (Gotoh VK1-19 domes) · 5-way blade']
     ]
   },
   {
@@ -368,57 +417,20 @@ export const instruments = [
     brand: 'Godin',
     category: 'nylon',
     shape: 'nylon',
-    swatch: 'linear-gradient(135deg, #b6ac9e 0%, #8b8173 70%, #575046 100%)',
-    tags: ['Nylon', 'Synth Access'],
+    swatch: 'linear-gradient(135deg, #e5c388 0%, #cf9f61 68%, #64301f 100%)',
+    tags: ['Nylon', 'RMC Piezo', '13-Pin Synth'],
+    customBuilder: buildGodinAcs,
+    color: 0xd9b177,
     strings: 6,
-    placeholder: true,
-    silhouette: 'nylon',
-    color: 0x9b9183,
-    summary: 'Godin ACS Nylon SA · Placeholder',
+    summary: 'Godin ACS SA · Natural Semi-Gloss',
     details: [
-      ['Model', 'Godin Multiac ACS Nylon SA'],
-      ['Type', 'Amplified nylon-string guitar'],
-      ['Status', 'Awaiting photos · Finish unconfirmed']
-    ]
-  },
-  {
-    id: 'les-paul-bfg',
-    name: 'Gibson Les Paul BFG',
-    brand: 'Gibson',
-    category: '6-string',
-    shape: 'single',
-    swatch: 'linear-gradient(135deg, #c72c3c 0%, #941926 65%, #4a0a11 100%)',
-    tags: ['6-string', 'Single-cut'],
-    strings: 6,
-    placeholder: true,
-    silhouette: 'single',
-    color: 0xac2230,
-    summary: 'Les Paul BFG · Placeholder',
-    details: [
-      ['Model', 'Gibson Les Paul BFG'],
-      ['Model years', '2007–2008'],
-      ['Finish', 'Transparent Cherry'],
-      ['Status', 'Awaiting photos']
-    ]
-  },
-  {
-    id: 'richardson-cutlass-6',
-    name: 'Music Man Richardson Cutlass 6',
-    brand: 'Music Man',
-    category: '6-string',
-    shape: 'double',
-    swatch: 'linear-gradient(135deg, #8740cc 0%, #5e2596 65%, #2d104b 100%)',
-    tags: ['6-string', 'Signature'],
-    strings: 6,
-    placeholder: true,
-    silhouette: 'double',
-    color: 0x692da4,
-    summary: 'Richardson Cutlass 6 · Placeholder',
-    details: [
-      ['Model', 'Ernie Ball Music Man Jason Richardson Signature Cutlass 6'],
-      ['Model years', '2022–present'],
-      ['Finish', 'Majora Purple'],
-      ['Status', 'Awaiting photos']
+      ['Origin & Serial', 'Hand-crafted in Canada · Assembled in USA · 2008 (#08073226)'],
+      ['Top & Finish', 'Solid Cedar · Natural Semi-Gloss · Integrated 10-port control rosette'],
+      ['Body & Back', 'Chambered Silver Leaf Maple · Dark mahogany stain · Belly cut · 4-bolt heel'],
+      ['Neck & Board', 'Mahogany · Richlite · 16"R · 22 frets · 47.6mm nut · Bass offset dots'],
+      ['Headstock', 'Slotted · Godin script · Brass open-gear tuners · White pearloid buttons'],
+      ['Bridge', 'Rosewood tie-block · 6 individual RMC Polydrive piezo saddles'],
+      ['Electronics', 'Custom RMC preamp · 5 sliders (Vol, Synth, 3-band EQ) · 1/4" & 13-pin Synth']
     ]
   }
 ]

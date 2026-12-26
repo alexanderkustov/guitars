@@ -2659,6 +2659,7 @@
       catalogFiltersEl.replaceChildren();
       for (const f of FILTER_DEFS) {
         const count = collection.filter(e => matchesFilter(e, f.key)).length;
+        if (f.key === 'placeholders' && count === 0) continue;
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'filter-chip';
