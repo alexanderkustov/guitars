@@ -29,6 +29,11 @@ changing shared code.
   function so Vite code-splits every builder into its own chunk. Entries
   awaiting photos can set `placeholder: true` to load
   `src/guitars/placeholders.js` lazily.
+- `src/specifications.js` derives the viewer's `brand` and ordered `details`
+  from the public records. Use the structured fields for comparisons and
+  filters. The detail rows also contain model-specific prose for display and
+  search. `scripts/validate-collection.js` checks the records in Node before
+  bundling, without importing the Three.js builders.
 - `src/guitars/` holds all instrument builders:
   - `ibanez.js` shares `buildIbanezModel` across the RG752M-DY, PGM301, RG550
     and S1XXV (with custom Holy Diver prints, recessed front jack and ZR bridge
@@ -73,14 +78,32 @@ changing shared code.
    in mm — convert once. Builders start with `group.rotation.set(0.04, -0.18, 0)`
    and `group.position.y = -0.055` (the Iceman omits the Y offset).
 3. For a new model, add an entry in `src/collection.js` with a unique, stable
-   lowercase `id` for links such as `?guitar=pgm301`, `name`, `brand`,
-   `category`, `strings`, `shape`, `swatch`, `tags`, `summary`, `details` as
-   `[label, value]` pairs, and a lazy `load: () => import('./guitars/...').then(...)`
-   loader. Keep the displayed specs in sync with the model.
+   lowercase `id` for links such as `?guitar=pgm301`, `name`, `manufacturer`,
+   `category`, `strings`, `shape`, `swatch`, `tags`, `summary`, and a lazy
+   `load: () => import('./guitars/...').then(...)` loader. Follow the
+   specification conventions below and update the display order test.
 4. Leave scene placement and batching to `ensureSlot` and `updateStage` in
    `src/viewer/main.js`. They cache models on first use and detach offstage
    slots for later reuse. Avoid rebuilding meshes per frame or disposing
    resources on navigation.
+
+## Public specifications
+
+- Use `null` for unknown facts. Use `year` for a documented single year,
+  `productionYears: [first, last]` for a range and `reissueOf` for a historical
+  design year. Keep `country` of manufacture separate from an optional
+  `assemblyCountry`.
+- `factory` holds `scaleLengthMm` (a number or `{ bass, treble }` for multiscale),
+  `fretCount`, `materials` (body, neck, fretboard and optional top), `bridge`
+  (type and model) and `pickups` (configuration and manufacturer/model by
+  position, or `set` when only the set is known).
+- Keep the current `tuning` (name and notes from low to high) separate.
+  Record only confirmed changes under `modifications`. For example, the
+  ICT700 overrides only `modifications.pickups.bridge`. An undocumented
+  modification history is `null`.
+- Return ordered `[label, value]` pairs from `describe`. It receives the
+  installed components and individual material fields. Use only known
+  values in the rows and keep model-specific finishes and hardware details.
 
 ## Collection privacy
 
@@ -91,7 +114,8 @@ Check reference images and metadata before adding them. Vite copies files in
 
 ## Verify changes
 
-Run `npm run build` after code changes. It checks the public source and built
+Run `npm test` for the catalogue checks. Run `npm run build` after code
+changes. It runs the tests and checks the public source and built
 files for common private fields, amounts and stamped numbers. This text check
 cannot inspect images or replace manual review. The build doesn't execute the
 model builders or compile WebGL shaders.
