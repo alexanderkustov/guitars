@@ -13,7 +13,7 @@ import {
 } from '../lib/materials.js'
 
 // ============================================================================
-// GODIN MULTIAC ACS NYLON SA (NATURAL SEMI-GLOSS · 2008 · #08073226)
+// GODIN MULTIAC ACS NYLON SA (NATURAL SEMI-GLOSS · 2008)
 // Modeled directly from reference photos (front, close-up, back, headstock):
 // - 648mm (25.5") scale, 47.6mm (1.875") nut, 406mm (16") radius, 22 frets
 // - Solid Natural Semi-Gloss Cedar top with organic cathedral grain arches
@@ -23,7 +23,7 @@ import {
 // - Jet-black Richlite fretboard with small bass-side offset pearloid dots
 // - Sculpted Rosewood bridge with 6 individual RMC Polydrive piezo saddles
 // - Slotted headstock with ivory rollers, antique-brass open-gear tuners,
-//   white pearloid oval buttons, front Godin logo & back ACS SA / serial stamp
+//   white pearloid oval buttons, front Godin logo & back ACS SA and origin markings
 // - 4-bolt contoured heel, dual back access covers, 1/4" + 13-pin synth jacks
 // ============================================================================
 
@@ -550,7 +550,7 @@ export function buildGodinAcs() {
   headFrontLogo.position.set(0, 0.150, 0.0006)
   headGroup.add(headFrontLogo)
 
-  // Back headstock markings matching Photo 1: "Multiac / ACS SA", serial "08073226", "Assembled in the USA..."
+  // Rear headstock model and origin markings
   const headBackDecal = createDecalMesh(0.064, 0.162, 512, 1024, (ctx, w, h) => {
     ctx.fillStyle = '#e5cf9d'
     ctx.textAlign = 'center'
@@ -560,16 +560,7 @@ export function buildGodinAcs() {
     ctx.fillText('Multiac', w * 0.5, h * 0.90)
     ctx.font = '600 32px Georgia, serif'
     ctx.fillText('ACS SA', w * 0.5, h * 0.83)
-    // Center strut: stamped serial number 08073226
-    ctx.save()
-    ctx.translate(w * 0.5, h * 0.50)
-    ctx.rotate(-Math.PI / 2)
-    ctx.fillStyle = 'rgba(26, 12, 8, 0.72)'
-    ctx.font = '700 30px "Courier New", monospace'
-    ctx.fillText('0 8 0 7 3 2 2 6', 0, 0)
-    ctx.restore()
     // Top crown: Assembled in the USA from parts hand-crafted in Canada
-    ctx.fillStyle = '#e5cf9d'
     ctx.font = '600 22px Georgia, serif'
     ctx.fillText('Assembled in the', w * 0.5, h * 0.065)
     ctx.font = '700 34px Georgia, serif'

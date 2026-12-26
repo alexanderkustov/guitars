@@ -241,11 +241,9 @@ function createCharvelNeckPlateTexture() {
   ctx.fillStyle = 'rgba(28, 30, 36, 0.80)'
   ctx.textAlign = 'center'
   ctx.font = 'italic 900 78px "Brush Script MT", Georgia, serif'
-  ctx.fillText('Charvel', w / 2, 188)
+  ctx.fillText('Charvel', w / 2, 215)
   ctx.font = '700 24px Arial, sans-serif'
-  ctx.fillText('P.O. BOX 2344 · FORT WORTH, TX', w / 2, 265)
-  ctx.font = '700 28px "Courier New", monospace'
-  ctx.fillText('C 893417', w / 2, 345)
+  ctx.fillText('P.O. BOX 2344 · FORT WORTH, TX', w / 2, 292)
 
   const tex = new T.CanvasTexture(canvas)
   tex.colorSpace = T.SRGBColorSpace

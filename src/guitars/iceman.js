@@ -4,7 +4,7 @@ import { getLacquerMicroMaps } from '../lib/materials.js';
 
 export function buildIceman() {
   // =========================================================================
-  // 3. PROCEDURAL TEXTURES (ROSEWOOD, MOTHER-OF-PEARL, HEADSTOCK LOGO, SERIAL)
+  // 3. PROCEDURAL TEXTURES (ROSEWOOD, MOTHER-OF-PEARL, HEADSTOCK DECALS)
   // =========================================================================
   function createRosewoodTextures() {
     const w = 1024, h = 1024;
@@ -234,7 +234,7 @@ export function buildIceman() {
     return tex;
   }
 
-  function createBackSerialTexture() {
+  function createBackHeadstockTexture() {
     const w = 512, h = 512;
     const canvas = document.createElement('canvas');
     canvas.width = w; canvas.height = h;
@@ -245,10 +245,8 @@ export function buildIceman() {
     ctx.textAlign = 'center';
     ctx.font = '700 42px Arial, sans-serif';
     ctx.fillText('ICT700', w / 2, 165);
-    ctx.font = '500 22px "Courier New", monospace';
-    ctx.fillText('I 090418274', w / 2, 220);
     ctx.font = '600 18px Arial, sans-serif';
-    ctx.fillText('DESIGNED BY IBANEZ', w / 2, 260);
+    ctx.fillText('DESIGNED BY IBANEZ', w / 2, 220);
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -258,7 +256,7 @@ export function buildIceman() {
   const rosewood = createRosewoodTextures();
   const pearloidMap = createPearloidTexture();
   const ibanezLogoTex = createPearloidIbanezLogoTexture();
-  const backSerialTex = createBackSerialTexture();
+  const backHeadstockTex = createBackHeadstockTexture();
 
   // =========================================================================
   // 4. SHARED MATERIALS
@@ -949,9 +947,9 @@ export function buildIceman() {
   logoPlane.rotation.z = -0.02;
   headstockGroup.add(logoPlane);
 
-  // Subtle Rear Headstock Serial / Model Decal
+  // Rear headstock model decal
   const backDecalMat = new THREE.MeshBasicMaterial({
-    map: backSerialTex,
+    map: backHeadstockTex,
     transparent: true,
     depthWrite: false
   });

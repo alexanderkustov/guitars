@@ -338,7 +338,7 @@ export const instruments = [
     load: () => import('./guitars/godinAcs.js').then(m => m.buildGodinAcs()),
     summary: 'Godin ACS SA · Natural Semi-Gloss',
     details: [
-      ['Origin & Serial', 'Hand-crafted in Canada · Assembled in USA · 2008 (#08073226)'],
+      ['Origin & Year', 'Hand-crafted in Canada · Assembled in USA · 2008'],
       ['Top & Finish', 'Solid Cedar · Natural Semi-Gloss · Integrated 10-port control rosette'],
       ['Body & Back', 'Chambered Silver Leaf Maple · Dark mahogany stain · Belly cut · 4-bolt heel'],
       ['Neck & Board', 'Mahogany · Richlite · 16"R · 22 frets · 47.6mm nut · Bass offset dots'],

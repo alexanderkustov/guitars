@@ -82,10 +82,19 @@ changing shared code.
    slots for later reuse. Avoid rebuilding meshes per frame or disposing
    resources on navigation.
 
+## Collection privacy
+
+Keep serial numbers, valuations, purchase records and owner notes outside this
+repository. Use only public model and factory markings on decals and plates.
+Check reference images and metadata before adding them. Vite copies files in
+`public/` into the site even if Git ignores them.
+
 ## Verify changes
 
-There are no test or lint scripts. Run `npm run build` after code changes.
-The build doesn't execute the model builders or compile WebGL shaders.
+Run `npm run build` after code changes. It checks the public source and built
+files for common private fields, amounts and stamped numbers. This text check
+cannot inspect images or replace manual review. The build doesn't execute the
+model builders or compile WebGL shaders.
 
 - Navigate to the affected guitar and back in the browser. Check the console,
   name and specs. For shared changes, cycle through all guitars including wraparound.
