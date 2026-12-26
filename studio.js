@@ -194,6 +194,10 @@ const FilmOpticsShader = {
 }
 
 export function setupStudio(renderer, scene, camera) {
+  // On-demand shadow updates avoid re-rendering the 2048px shadow map when idle.
+  renderer.shadowMap.autoUpdate = false
+  renderer.shadowMap.needsUpdate = true
+
   // Khronos PBR Neutral tone mapping — preserves 100% true-to-life studio finish colors
   // (tangerine orange, neon yellow, emerald burst) while rolling off specular highlights cleanly
   renderer.toneMapping = T.NeutralToneMapping
@@ -309,8 +313,8 @@ export function setupStudio(renderer, scene, camera) {
 
   const reflector = new Reflector(new T.CircleGeometry(2.6, 64), {
     clipBias: 0.002,
-    textureWidth: 1024,
-    textureHeight: 1024,
+    textureWidth: 512,
+    textureHeight: 512,
     color: 0x242833
   })
   reflector.rotation.x = -Math.PI / 2
@@ -460,6 +464,7 @@ export function setupStudio(renderer, scene, camera) {
     backdropUniforms.brightness.value = name === 'eclipse' ? 0.48 : 1
     floorMaskUniforms.uEdgeColor.value.copy(p.bgEdge)
     floorMaskUniforms.uCenterColor.value.copy(p.bgCenter)
+    renderer.shadowMap.needsUpdate = true
   }
 
   applyPreset('obsidian')
@@ -467,6 +472,9 @@ export function setupStudio(renderer, scene, camera) {
   return {
     applyPreset,
     getPreset: () => currentPreset,
+    markShadowsDirty() {
+      renderer.shadowMap.needsUpdate = true
+    },
     setOpticsEnabled(enabled) {
       opticsEnabled = enabled
       bloomPass.enabled = enabled
