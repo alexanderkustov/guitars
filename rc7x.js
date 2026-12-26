@@ -507,49 +507,484 @@ function createEMG707CoverTexture() {
   return tex
 }
 
-// Dean Winged Logo + "Rusty Cooley" Headstock Decal
-function createDeanCooleyLogoTexture() {
-  const w = 1024, h = 2048
+// ============================================================================
+// 2B. DEAN RC7X 7-IN-LINE HEADSTOCK SILHOUETTE & CARVED BLACK-ON-BLACK FACEPLATE
+//     Matched millimeter-for-millimeter to the reference photo:
+//     - Straight slanted bass edge from sharp lower-left cheek to razor apex tip
+//     - Crisp concave top-right scoop to sharp upper-treble beak
+//     - Long graceful concave treble curve to lower-treble chin & nut return
+//     - Deeply carved black-on-black Xenocide striated texture, raised smooth
+//       perimeter frame, vertical embossed DEAN winged logo, and vertical RC7
+// ============================================================================
+
+const RC7X_HEAD_THICK = 0.0155
+
+function traceRC7XHeadOutlineMm(path) {
+  // Coordinates in millimetres relative to the center of the back edge of the locking nut.
+  // +X = treble (right), +Y = toward headstock apex tip.
+  path.moveTo(-23.8, 0.0)
+  // Lower-left concave bass flare to sharp lower-left cheek corner
+  path.bezierCurveTo(-24.2, 15.0, -28.8, 27.2, -39.2, 37.5)
+  // Dead-straight slanted bass edge past all 7 tuners to razor-sharp apex tip
+  path.lineTo(9.6, 230.5)
+  // Crisp top-right concave scoop down to sharp upper-treble beak
+  path.quadraticCurveTo(22.8, 211.0, 41.0, 195.0)
+  // Long sleek concave treble curve down to sharp lower-treble chin
+  path.bezierCurveTo(33.4, 152.0, 34.4, 108.0, 41.8, 71.5)
+  // Concave lower-treble return scoop back into the right edge of the locking nut
+  path.bezierCurveTo(30.5, 51.5, 24.6, 26.0, 23.8, 0.0)
+  path.closePath()
+}
+
+function buildRC7XHeadShape() {
+  const sMm = new T.Shape()
+  traceRC7XHeadOutlineMm(sMm)
+  return new T.Shape(sMm.getPoints(28).map(p => new T.Vector2(p.x * 0.001, p.y * 0.001)))
+}
+
+function createRC7XHeadstockFaceTextures(minXMm, maxXMm, minYMm, maxYMm) {
+  // Near-square texels (~8.9 px/mm in both X and Y) so Sobel normals stay isotropic!
+  const w = 768, h = 2048
+  const spanX = maxXMm - minXMm
+  const spanY = maxYMm - minYMm
+  const pxPerMmX = w / spanX
+  const pxPerMmY = h / spanY
+
+  const dCanvas = document.createElement('canvas')
+  dCanvas.width = w; dCanvas.height = h
+  const ctx = dCanvas.getContext('2d')
+
+  const hCanvas = document.createElement('canvas')
+  hCanvas.width = w; hCanvas.height = h
+  const hCtx = hCanvas.getContext('2d')
+
+  const rCanvas = document.createElement('canvas')
+  rCanvas.width = w; rCanvas.height = h
+  const rCtx = rCanvas.getContext('2d')
+
+  const rand = mulberry32(707913)
+
+  // Helper: map physical headstock millimetres (+X right, +Y up) -> canvas (+X right, +Y down)
+  const mmY = y => maxYMm - y
+  function withMm(c, fn) {
+    c.save()
+    c.scale(pxPerMmX, pxPerMmY)
+    c.translate(-minXMm, 0)
+    fn(c)
+    c.restore()
+  }
+
+  // Base smooth satin-black raised faceplate lands (charcoal-black with subtle satin sheen)
+  const baseGrad = ctx.createLinearGradient(0, 0, w, h)
+  baseGrad.addColorStop(0.0, '#222429')
+  baseGrad.addColorStop(0.45, '#1d1f24')
+  baseGrad.addColorStop(1.0, '#181a1f')
+  ctx.fillStyle = baseGrad
+  ctx.fillRect(0, 0, w, h)
+
+  hCtx.fillStyle = '#e4e4e4' // raised smooth top plateau
+  hCtx.fillRect(0, 0, w, h)
+
+  rCtx.fillStyle = '#484848' // ~0.28 smooth satin-black sheen on raised flats
+  rCtx.fillRect(0, 0, w, h)
+
+  // Clip path for the carved interior (insets cleanly inside the smooth raised outer rim border!)
+  function traceCarvedInterior(c) {
+    c.beginPath()
+    c.moveTo(-21.2, mmY(2.5))
+    c.bezierCurveTo(-21.8, mmY(15.5), -26.2, mmY(27.0), -36.0, mmY(37.8))
+    c.lineTo(9.2, mmY(224.2))
+    c.quadraticCurveTo(21.2, mmY(206.5), 36.6, mmY(192.6))
+    c.bezierCurveTo(29.4, mmY(151.5), 30.2, mmY(108.5), 37.4, mmY(72.8))
+    c.bezierCurveTo(27.4, mmY(52.5), 22.0, mmY(26.5), 21.2, mmY(2.5))
+    c.closePath()
+  }
+
+  // Simultaneous diffuse + height + roughness carving helpers (in physical mm space!)
+  function carveStroke(drawFn, widthMm = 0.85, depth = 0.82) {
+    withMm(ctx, c => {
+      c.strokeStyle = `rgba(7, 8, 10, ${Math.min(0.95, depth * 0.92)})`
+      c.lineWidth = widthMm
+      c.lineCap = 'round'
+      c.lineJoin = 'round'
+      drawFn(c)
+      c.stroke()
+    })
+    withMm(hCtx, c => {
+      const hv = Math.max(16, Math.round(228 - depth * 190))
+      c.strokeStyle = `rgb(${hv},${hv},${hv})`
+      c.lineWidth = widthMm * 1.08
+      c.lineCap = 'round'
+      c.lineJoin = 'round'
+      drawFn(c)
+      c.stroke()
+    })
+    withMm(rCtx, c => {
+      const rv = Math.min(238, Math.round(72 + depth * 158))
+      c.strokeStyle = `rgb(${rv},${rv},${rv})`
+      c.lineWidth = widthMm * 1.1
+      c.lineCap = 'round'
+      c.lineJoin = 'round'
+      drawFn(c)
+      c.stroke()
+    })
+  }
+
+  function carveFill(drawFn, depth = 0.72) {
+    withMm(ctx, c => {
+      c.fillStyle = `rgba(8, 9, 12, ${Math.min(0.92, depth * 0.88)})`
+      drawFn(c)
+      c.fill()
+    })
+    withMm(hCtx, c => {
+      const hv = Math.max(18, Math.round(228 - depth * 185))
+      c.fillStyle = `rgb(${hv},${hv},${hv})`
+      drawFn(c)
+      c.fill()
+    })
+    withMm(rCtx, c => {
+      const rv = Math.min(236, Math.round(72 + depth * 155))
+      c.fillStyle = `rgb(${rv},${rv},${rv})`
+      drawFn(c)
+      c.fill()
+    })
+  }
+
+  function raiseFill(drawFn, heightVal = 242, gloss = 0.25, tint = '#24272d') {
+    withMm(ctx, c => {
+      c.fillStyle = tint
+      drawFn(c)
+      c.fill()
+    })
+    withMm(hCtx, c => {
+      c.fillStyle = `rgb(${heightVal},${heightVal},${heightVal})`
+      drawFn(c)
+      c.fill()
+    })
+    withMm(rCtx, c => {
+      const rv = Math.round(gloss * 255)
+      c.fillStyle = `rgb(${rv},${rv},${rv})`
+      drawFn(c)
+      c.fill()
+    })
+  }
+
+  function raiseStroke(drawFn, widthMm = 1.0, heightVal = 240, gloss = 0.26, tint = '#25282e') {
+    withMm(ctx, c => {
+      c.strokeStyle = tint
+      c.lineWidth = widthMm
+      c.lineCap = 'round'
+      c.lineJoin = 'round'
+      drawFn(c)
+      c.stroke()
+    })
+    withMm(hCtx, c => {
+      c.strokeStyle = `rgb(${heightVal},${heightVal},${heightVal})`
+      c.lineWidth = widthMm
+      c.lineCap = 'round'
+      c.lineJoin = 'round'
+      drawFn(c)
+      c.stroke()
+    })
+    withMm(rCtx, c => {
+      const rv = Math.round(gloss * 255)
+      c.strokeStyle = `rgb(${rv},${rv},${rv})`
+      c.lineWidth = widthMm
+      c.lineCap = 'round'
+      c.lineJoin = 'round'
+      drawFn(c)
+      c.stroke()
+    })
+  }
+
+  // 1. DEEP VERTICAL STRIATED WOOD-GRAIN / LASER-CARVED BACKGROUND (clipped inside smooth rim!)
+  const clipAll = fn => {
+    for (const c of [ctx, hCtx, rCtx]) {
+      c.save()
+      c.save()
+      c.scale(pxPerMmX, pxPerMmY)
+      c.translate(-minXMm, 0)
+      traceCarvedInterior(c)
+      c.restore()
+      c.clip()
+    }
+    fn()
+    for (const c of [ctx, hCtx, rCtx]) c.restore()
+  }
+
+  clipAll(() => {
+    // Slightly darkened recessed base field inside carved border
+    carveFill(c => { c.beginPath(); c.rect(minXMm, 0, spanX, spanY) }, 0.26)
+
+    // Primary deep longitudinal carved flutes / bark striations (slight ~5 deg rightward grain tilt!)
+    const tiltSlope = 0.085
+    for (let i = 0; i < 340; i++) {
+      const x0 = minXMm + rand() * spanX
+      const y0 = rand() * 228
+      const len = 12 + rand() * 48
+      const x1 = x0 + len * tiltSlope + (rand() - 0.5) * 1.4
+      const xm = (x0 + x1) * 0.5 + (rand() - 0.5) * 1.6
+      const ym = y0 + len * 0.5
+      const lw = 0.45 + rand() * 1.45
+      const dep = 0.48 + rand() * 0.42
+      carveStroke(c => {
+        c.beginPath()
+        c.moveTo(x0, mmY(y0))
+        c.quadraticCurveTo(xm, mmY(ym), x1, mmY(y0 + len))
+      }, lw, dep)
+    }
+
+    // Crisp raised vertical grain ridges & splinter highlights weaving between grooves
+    for (let i = 0; i < 240; i++) {
+      const x0 = minXMm + rand() * spanX
+      const y0 = rand() * 228
+      const len = 8 + rand() * 34
+      const x1 = x0 + len * tiltSlope + (rand() - 0.5) * 0.9
+      const lw = 0.4 + rand() * 1.1
+      raiseStroke(c => {
+        c.beginPath()
+        c.moveTo(x0, mmY(y0))
+        c.lineTo(x1, mmY(y0 + len))
+      }, lw, 224 + Math.round(rand() * 20), 0.27 + rand() * 0.08, '#21242a')
+    }
+
+    // Fine laser-stipple pits, transverse bark cracks & biomechanical micro-notches
+    for (let i = 0; i < 650; i++) {
+      const px = minXMm + rand() * spanX
+      const py = rand() * 228
+      const ang = (rand() > 0.35 ? Math.PI * 0.5 - 0.08 : (rand() - 0.5) * 0.9)
+      const len = 0.7 + rand() * 3.2
+      carveStroke(c => {
+        c.beginPath()
+        c.moveTo(px, mmY(py))
+        c.lineTo(px + Math.cos(ang) * len, mmY(py + Math.sin(ang) * len))
+      }, 0.35 + rand() * 0.75, 0.55 + rand() * 0.35)
+    }
+
+    // Subtle recessed biomechanical scrolls & cyber-orbs visible between strings & wing
+    // Upper concentric cyber-orb just left/above the N in DEAN
+    for (const [ox, oy, r] of [[12.6, 156.5, 4.2], [12.6, 156.5, 2.3], [6.8, 104.5, 3.6]]) {
+      carveStroke(c => {
+        c.beginPath()
+        c.ellipse(ox, mmY(oy), r * 0.65, r * 1.25, 0.14, 0, Math.PI * 2)
+      }, 0.75, 0.82)
+      raiseStroke(c => {
+        c.beginPath()
+        c.ellipse(ox, mmY(oy), r * 0.42, r * 0.82, 0.14, 0, Math.PI * 2)
+      }, 0.55, 232, 0.26, '#23262c')
+    }
+
+    // Subtle organic Xenocide spine curves running beside the middle strings (y = 85..150)
+    for (let k = 0; k < 10; k++) {
+      const sy = 92 + k * 6.8
+      const sx = -2.5 + k * 0.95
+      carveStroke(c => {
+        c.beginPath()
+        c.arc(sx, mmY(sy), 3.4, Math.PI * 0.65, Math.PI * 1.45)
+      }, 0.72, 0.76)
+    }
+
+    // Small engraved "101" / biomechanical glyph tucked beside lower-right of truss rod cover
+    withMm(ctx, c => {
+      c.save()
+      c.translate(15.2, mmY(23.5))
+      c.rotate(-Math.PI / 2 + 0.12)
+      c.font = '700 4.6px Arial, sans-serif'
+      c.textAlign = 'center'
+      c.fillStyle = 'rgba(7, 8, 10, 0.85)'
+      c.fillText('101', 0, 0)
+      c.restore()
+    })
+    withMm(hCtx, c => {
+      c.save()
+      c.translate(15.2, mmY(23.5))
+      c.rotate(-Math.PI / 2 + 0.12)
+      c.font = '700 4.6px Arial, sans-serif'
+      c.textAlign = 'center'
+      c.fillStyle = '#2a2a2a'
+      c.fillText('101', 0, 0)
+      c.restore()
+    })
+
+    // 2. GIANT EMBOSSED VERTICAL DEAN WINGED LOGO (BLACK-ON-BLACK 3D RELIEF!)
+    //    Spans y = 52..185 mm along the treble side, reading D-E-A-N bottom-to-top.
+    const traceWingOuter = c => {
+      c.beginPath()
+      c.moveTo(8.8, mmY(52.0))                         // Lower pointed wingtip near TRC
+      c.bezierCurveTo(18.5, mmY(58.0), 27.5, mmY(67.0), 33.8, mmY(76.5))
+      c.bezierCurveTo(32.0, mmY(108.0), 31.8, mmY(140.0), 32.5, mmY(164.0))
+      c.quadraticCurveTo(25.5, mmY(177.0), 17.4, mmY(185.0)) // Upper pointed wingtip near Tuner 7
+      c.bezierCurveTo(10.5, mmY(172.0), 5.6, mmY(152.0), 5.8, mmY(131.0)) // Arched outer left crest
+      c.bezierCurveTo(6.2, mmY(112.0), 10.6, mmY(94.0), 8.8, mmY(52.0))
+      c.closePath()
+    }
+    // Deep recessed surround halo so the sculpted wing pops crisply in grazing light
+    carveStroke(traceWingOuter, 2.4, 0.88)
+    carveFill(traceWingOuter, 0.52)
+
+    // Smooth raised outer left wing crest arc
+    raiseStroke(c => {
+      c.beginPath()
+      c.moveTo(9.2, mmY(54.5))
+      c.bezierCurveTo(11.6, mmY(92.0), 7.2, mmY(112.0), 6.8, mmY(131.0))
+      c.bezierCurveTo(6.6, mmY(151.0), 11.2, mmY(170.5), 17.2, mmY(183.0))
+    }, 1.85, 244, 0.24, '#262930')
+
+    // Sweeping LOWER wing feathers (radiating from below "DEAN" down toward lower tip & chin!)
+    const lowerFeathers = [
+      [[29.5, 102.0], [21.5, 92.0], [11.2, 74.0]],
+      [[31.0,  96.0], [22.8, 84.0], [10.4, 65.5]],
+      [[31.8,  89.5], [23.8, 76.5], [10.0, 57.5]],
+      [[32.2,  82.5], [25.0, 69.5], [13.0, 54.0]],
+      [[32.6,  76.0], [26.8, 65.5], [17.8, 56.5]],
+      [[27.2, 106.5], [18.5, 99.5], [11.5, 86.0]]
+    ]
+    for (const [p0, p1, p2] of lowerFeathers) {
+      carveStroke(c => {
+        c.beginPath()
+        c.moveTo(p0[0], mmY(p0[1]))
+        c.quadraticCurveTo(p1[0], mmY(p1[1]), p2[0], mmY(p2[1]))
+      }, 2.1, 0.88)
+      raiseStroke(c => {
+        c.beginPath()
+        c.moveTo(p0[0] - 0.9, mmY(p0[1] - 0.6))
+        c.quadraticCurveTo(p1[0] - 0.9, mmY(p1[1] - 0.6), p2[0] - 0.6, mmY(p2[1] - 0.6))
+      }, 1.25, 240, 0.25, '#25282f')
+    }
+
+    // Sweeping UPPER wing feathers (radiating from above "DEAN" up toward upper wingtip!)
+    const upperFeathers = [
+      [[28.5, 152.5], [20.5, 160.0], [11.2, 168.0]],
+      [[30.0, 157.5], [22.5, 166.5], [13.5, 174.5]],
+      [[30.8, 162.5], [24.2, 171.5], [16.2, 180.5]],
+      [[26.5, 148.5], [17.5, 153.5], [9.2, 158.0]]
+    ]
+    for (const [p0, p1, p2] of upperFeathers) {
+      carveStroke(c => {
+        c.beginPath()
+        c.moveTo(p0[0], mmY(p0[1]))
+        c.quadraticCurveTo(p1[0], mmY(p1[1]), p2[0], mmY(p2[1]))
+      }, 1.9, 0.86)
+      raiseStroke(c => {
+        c.beginPath()
+        c.moveTo(p0[0] - 0.8, mmY(p0[1] + 0.7))
+        c.quadraticCurveTo(p1[0] - 0.8, mmY(p1[1] + 0.7), p2[0] - 0.6, mmY(p2[1] + 0.7))
+      }, 1.15, 238, 0.25, '#25282f')
+    }
+
+    // Bold Vertical Embossed "DEAN" lettering tucked along right flank of wing (y = 107..150 mm)
+    const drawDeanText = (c, mode) => {
+      c.save()
+      c.translate(25.2, mmY(128.5))
+      c.rotate(-Math.PI / 2 - 0.03)
+      c.scale(1.12, 0.96)
+      c.font = 'italic 900 10.6px Georgia, "Times New Roman", serif'
+      c.textAlign = 'center'
+      c.textBaseline = 'middle'
+      if (mode === 'carve') {
+        c.lineWidth = 2.6
+        c.lineJoin = 'round'
+        c.strokeText('DEAN', 0, 0)
+      } else {
+        c.fillText('DEAN', 0, 0)
+      }
+      c.restore()
+    }
+    withMm(ctx, c => { c.strokeStyle = 'rgba(6, 7, 9, 0.94)'; drawDeanText(c, 'carve') })
+    withMm(hCtx, c => { c.strokeStyle = '#1c1c1c'; drawDeanText(c, 'carve') })
+    withMm(rCtx, c => { c.strokeStyle = '#e0e0e0'; drawDeanText(c, 'carve') })
+
+    withMm(ctx, c => { c.fillStyle = '#272a32'; drawDeanText(c, 'raise') })
+    withMm(hCtx, c => { c.fillStyle = '#f6f6f6'; drawDeanText(c, 'raise') })
+    withMm(rCtx, c => { c.fillStyle = '#3c3c3c'; drawDeanText(c, 'raise') })
+
+    // 3. VERTICAL EMBOSSED "RC7" NEAR UPPER-TREBLE BEAK (y = 165..198 mm, x = 27.5 mm)
+    const drawRC7Text = (c, mode) => {
+      c.save()
+      c.translate(27.0, mmY(181.5))
+      c.rotate(-Math.PI / 2 + 0.14)
+      c.scale(1.18, 0.92)
+      c.font = 'italic 900 11.4px Arial, Helvetica, sans-serif'
+      c.textAlign = 'center'
+      c.textBaseline = 'middle'
+      if (mode === 'carve') {
+        c.lineWidth = 2.5
+        c.lineJoin = 'round'
+        c.strokeText('RC7', 0, 0)
+      } else {
+        c.fillText('RC7', 0, 0)
+      }
+      c.restore()
+    }
+    // Smooth dark satin backing island for RC7 so the letters read sharply against the bevel
+    raiseFill(c => {
+      c.beginPath()
+      c.moveTo(20.5, mmY(163.5))
+      c.lineTo(34.5, mmY(165.5))
+      c.lineTo(37.5, mmY(194.5))
+      c.lineTo(22.0, mmY(202.0))
+      c.closePath()
+    }, 228, 0.29, '#1f2228')
+
+    withMm(ctx, c => { c.strokeStyle = 'rgba(6, 7, 9, 0.95)'; drawRC7Text(c, 'carve') })
+    withMm(hCtx, c => { c.strokeStyle = '#181818'; drawRC7Text(c, 'carve') })
+    withMm(rCtx, c => { c.strokeStyle = '#e2e2e2'; drawRC7Text(c, 'carve') })
+
+    withMm(ctx, c => { c.fillStyle = '#282b33'; drawRC7Text(c, 'raise') })
+    withMm(hCtx, c => { c.fillStyle = '#f8f8f8'; drawRC7Text(c, 'raise') })
+    withMm(rCtx, c => { c.fillStyle = '#3a3a3a'; drawRC7Text(c, 'raise') })
+
+    // Tiny subtle carved underline/signature line right beneath RC7 (matches crop_top!)
+    carveStroke(c => {
+      c.beginPath()
+      c.moveTo(31.8, mmY(171.0))
+      c.lineTo(34.0, mmY(191.5))
+    }, 0.75, 0.78)
+  })
+
+  // 4. CRISP SMOOTH RAISED SATIN-BLACK PERIMETER FRAME / BEVEL LIP
+  //    Clearly frames the carved relief along the top-right scoop, treble edge, and lower cheeks!
+  carveStroke(traceCarvedInterior, 1.15, 0.78)
+  // Extra smooth polish along the outer perimeter outside traceCarvedInterior
+  raiseStroke(c => {
+    c.beginPath()
+    c.moveTo(9.6, mmY(230.5))
+    c.quadraticCurveTo(22.8, mmY(211.0), 41.0, mmY(195.0))
+    c.bezierCurveTo(33.4, mmY(152.0), 34.4, mmY(108.0), 41.8, mmY(71.5))
+    c.bezierCurveTo(30.5, mmY(51.5), 24.6, mmY(26.0), 23.8, mmY(0.0))
+  }, 4.8, 246, 0.23, '#23262c')
+
+  const map = new T.CanvasTexture(dCanvas)
+  map.colorSpace = T.SRGBColorSpace
+  map.anisotropy = 8
+
+  const normalMap = heightCanvasToNormalTexture(hCanvas, 4.4, false)
+
+  const roughnessMap = new T.CanvasTexture(rCanvas)
+  roughnessMap.anisotropy = 8
+
+  return { map, normalMap, roughnessMap }
+}
+
+// Subtle Rear Headstock Custom Run Stamp (Natural Maple Back)
+function createRC7XBackHeadDecal() {
+  const w = 512, h = 512
   const canvas = document.createElement('canvas')
   canvas.width = w; canvas.height = h
   const ctx = canvas.getContext('2d')
   ctx.clearRect(0, 0, w, h)
 
-  ctx.save()
-  ctx.translate(w * 0.52, h * 0.52)
-  ctx.rotate(-Math.PI / 2)
-
-  // Stylized Dean wings
-  ctx.fillStyle = '#0e1014'
-  ctx.strokeStyle = '#e2e6ee'
-  ctx.lineWidth = 10
-  for (const s of [-1, 1]) {
-    ctx.beginPath()
-    ctx.moveTo(s * 120, 10)
-    ctx.lineTo(s * 420, -110)
-    ctx.lineTo(s * 365, -30)
-    ctx.lineTo(s * 395, 10)
-    ctx.lineTo(s * 320, 48)
-    ctx.lineTo(s * 120, 62)
-    ctx.closePath()
-    ctx.fill()
-    ctx.stroke()
-  }
-
-  ctx.font = 'italic 900 180px Georgia, serif'
+  ctx.fillStyle = 'rgba(26, 22, 18, 0.74)'
   ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.strokeText('DEAN', 0, 10)
-  ctx.fillText('DEAN', 0, 10)
+  ctx.font = '700 34px Arial, sans-serif'
+  ctx.fillText('RC7X LAZER', w / 2, 178)
+  ctx.font = '600 24px "Courier New", monospace'
+  ctx.fillText('US100707', w / 2, 226)
+  ctx.font = '700 20px Arial, sans-serif'
+  ctx.fillText('DEAN CUSTOM RUN', w / 2, 266)
 
-  ctx.font = '700 72px Arial, Helvetica, sans-serif'
-  ctx.fillStyle = '#d4dae4'
-  ctx.fillText('RC7', 420, 82)
-
-  ctx.restore()
   const tex = new T.CanvasTexture(canvas)
   tex.colorSpace = T.SRGBColorSpace
-  tex.anisotropy = 8
   return tex
 }
 
@@ -613,7 +1048,6 @@ export function buildRC7X() {
   const laserTex = createXenocideLaserTextures()
   const fbTex = createCooleyFretboardTexture()
   const emgTex = createEMG707CoverTexture()
-  const deanLogoTex = createDeanCooleyLogoTexture()
   const maplePBR = getWoodPBR('maple')
   const pebbled = getPebbledPlasticMaps()
 
@@ -733,17 +1167,21 @@ export function buildRC7X() {
   // B. COOLEY-SPEC THIN 7-STRING MAPLE NECK + CUSTOM ECLIPSE-INLAY FRETBOARD
   // --------------------------------------------------------------------------
   {
-    const segY = 30, segU = 18
+    const segY = 34, segU = 18
     const positions = [], uvs = [], indices = []
+    const neckEndY = NUT_Y + 0.022
     for (let j = 0; j <= segY; j++) {
       const ty = j / segY
-      const y = T.MathUtils.lerp(FB_END_Y + 0.008, NUT_Y + 0.006, ty)
-      const halfW = neckWidthAtY(y) * 0.5
+      const y = T.MathUtils.lerp(FB_END_Y + 0.008, neckEndY, ty)
+      const halfW = neckWidthAtY(Math.min(y, NUT_Y)) * 0.5
       const heelBlend = Math.pow(1 - T.MathUtils.clamp(ty * 4.4, 0, 1), 2)
-      const neckDepth = T.MathUtils.lerp(0.015, 0.0125, ty) + heelBlend * 0.012
+      // Smoothly sweep the last ~10mm behind the locking nut down along the 13° headstock angle
+      const pastNut = Math.max(0, y - (NUT_Y + 0.011))
+      const voluteDrop = pastNut * Math.tan(T.MathUtils.degToRad(13))
+      const neckDepth = T.MathUtils.lerp(0.015, 0.0125, ty) + heelBlend * 0.012 + voluteDrop * 0.55
       for (let i = 0; i <= segU; i++) {
         const u = i / segU, theta = Math.PI * u
-        positions.push(-Math.cos(theta) * halfW, y, -Math.pow(Math.sin(theta), 0.72) * neckDepth)
+        positions.push(-Math.cos(theta) * halfW, y, -Math.pow(Math.sin(theta), 0.72) * neckDepth - voluteDrop * 0.35)
         uvs.push(u, ty * 2.2)
       }
     }
@@ -826,60 +1264,100 @@ export function buildRC7X() {
     fbGroup.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 12, 0.0009, 8, false), chromeMat))
   }
 
-  // 7-String Black Floyd Rose Locking Nut
-  const lockBase = new T.Mesh(new RoundedBoxGeometry(NUT_W + 0.001, 0.0135, 0.0068, 2, 0.0008), blackMetal)
-  lockBase.position.set(0, NUT_Y + 0.003, FB_BASE_Z + 0.0022)
+  // 7-String All-Black Floyd Rose Locking Nut (3 clamping blocks, 4 black socket bolts: 1 - 2 - 1!)
+  const NUT_LEN = 0.0132
+  const NUT_MID_Y = NUT_Y + NUT_LEN * 0.5
+  const nutShelf = new T.Mesh(new T.BoxGeometry(NUT_W, NUT_LEN, FB_BASE_Z + 0.0005), satinMapleMat)
+  nutShelf.position.set(0, NUT_MID_Y, (FB_BASE_Z + 0.0005) * 0.5)
+  fbGroup.add(nutShelf)
+
+  const lockBase = new T.Mesh(new RoundedBoxGeometry(NUT_W + 0.0008, NUT_LEN, 0.0052, 2, 0.0006), blackMetal)
+  lockBase.position.set(0, NUT_MID_Y, FB_BASE_Z + 0.0018)
   fbGroup.add(lockBase)
-  for (const cx of [-NUT_W * 0.30, 0, NUT_W * 0.30]) {
-    const clamp = new T.Mesh(new RoundedBoxGeometry(0.010, 0.0095, 0.0024, 2, 0.0006), chromeMat)
-    clamp.position.set(cx, NUT_Y + 0.003, FB_BASE_Z + 0.0062)
+
+  // Front raised string-guide lip right at fret-0 (NUT_Y)
+  const nutLip = new T.Mesh(new RoundedBoxGeometry(NUT_W + 0.0008, 0.0022, 0.0026, 2, 0.0004), blackMetal)
+  nutLip.position.set(0, NUT_Y + 0.0012, FB_BASE_Z + 0.0044)
+  fbGroup.add(nutLip)
+
+  // 3 Black Locking Clamping Blocks (left: 2 strings / 1 bolt; wide center: 3 strings / 2 bolts; right: 2 strings / 1 bolt)
+  const clampSpecs = [
+    { x: -0.0166, w: 0.0118, bolts: [-0.0166] },
+    { x:  0.0000, w: 0.0184, bolts: [-0.0044, 0.0044] },
+    { x:  0.0166, w: 0.0118, bolts: [0.0166] }
+  ]
+  for (const { x, w, bolts } of clampSpecs) {
+    const clamp = new T.Mesh(new RoundedBoxGeometry(w, 0.0094, 0.0025, 2, 0.0005), blackMetal)
+    clamp.position.set(x, NUT_MID_Y + 0.0006, FB_BASE_Z + 0.0052)
     fbGroup.add(clamp)
+    for (const bx of bolts) {
+      const capHead = new T.Mesh(new T.CylinderGeometry(0.0022, 0.0022, 0.0017, 16), blackMetal)
+      capHead.rotation.x = Math.PI / 2
+      capHead.position.set(bx, NUT_MID_Y + 0.0006, FB_BASE_Z + 0.0068)
+      fbGroup.add(capHead)
+      const hexSocket = new T.Mesh(new T.CylinderGeometry(0.0011, 0.0011, 0.0008, 6), darkCavity)
+      hexSocket.rotation.x = Math.PI / 2
+      hexSocket.position.set(bx, NUT_MID_Y + 0.0006, FB_BASE_Z + 0.0074)
+      fbGroup.add(hexSocket)
+    }
   }
 
   // --------------------------------------------------------------------------
-  // C. 13°-ANGLED 7-IN-LINE LASER-ETCHED DEAN HEADSTOCK + GROVER TUNERS
+  // C. 13°-ANGLED 7-IN-LINE CARVED BLACK DEAN RC7X HEADSTOCK + GROVER TUNERS
   // --------------------------------------------------------------------------
   const HEAD_ANGLE = T.MathUtils.degToRad(13)
+  const HEAD_THICK = RC7X_HEAD_THICK
   const headGroup = new T.Group()
-  headGroup.position.set(0, NUT_Y + 0.004, FB_BASE_Z + 0.0005)
+  headGroup.position.set(0, NUT_Y + NUT_LEN, FB_BASE_Z + 0.0008)
   headGroup.rotation.x = -HEAD_ANGLE
   group.add(headGroup)
 
-  // Authentic Dean RC7X 7-in-line headstock with concave sculpted treble under-sweep & sharp beak
-  const headPts = [
-    new T.Vector2(-0.024, 0.000),
-    new T.Vector2(-0.035, 0.018),
-    new T.Vector2(-0.044, 0.036),
-    new T.Vector2(-0.006, 0.184),
-    new T.Vector2( 0.014, 0.208),
-    new T.Vector2( 0.022, 0.220), // Razor-sharp Dean RC7 beak tip!
-    new T.Vector2( 0.036, 0.168),
-    new T.Vector2( 0.032, 0.112), // Sleek concave treble edge sweep
-    new T.Vector2( 0.042, 0.056),
-    new T.Vector2( 0.030, 0.022),
-    new T.Vector2( 0.024, 0.000)
-  ]
-  const headShape = new T.Shape(headPts)
-  const HEAD_THICK = 0.0155
+  const headShape = buildRC7XHeadShape()
 
+  // Front 2.2mm carved black-on-black faceplate cap
   const headCapGeo = new T.ExtrudeGeometry(headShape, {
-    depth: 0.0022, bevelEnabled: true, bevelSegments: 2, bevelSize: 0.0005, bevelThickness: 0.0005
+    depth: 0.0022, bevelEnabled: true, bevelSegments: 2, bevelSize: 0.0004, bevelThickness: 0.0005
   })
   headCapGeo.translate(0, 0, -0.0027)
   headCapGeo.computeBoundingBox()
+  const { min: hMin, max: hMax } = headCapGeo.boundingBox
   {
-    const { min, max } = headCapGeo.boundingBox
     const p = headCapGeo.attributes.position, u = headCapGeo.attributes.uv
+    const sx = hMax.x - hMin.x, sy = hMax.y - hMin.y
     for (let i = 0; i < p.count; i++) {
-      u.setXY(i, (p.getX(i) - min.x) / (max.x - min.x), (p.getY(i) - min.y) / (max.y - min.y))
+      u.setXY(i, (p.getX(i) - hMin.x) / sx, (p.getY(i) - hMin.y) / sy)
     }
   }
-  const headCapMesh = new T.Mesh(headCapGeo, [laserTopMat, satinMapleMat])
+
+  const headFaceTex = createRC7XHeadstockFaceTextures(
+    hMin.x * 1000, hMax.x * 1000, hMin.y * 1000, hMax.y * 1000
+  )
+  const headFaceMat = new T.MeshPhysicalMaterial({
+    map: headFaceTex.map,
+    normalMap: headFaceTex.normalMap,
+    normalScale: new T.Vector2(1.45, 1.45),
+    roughnessMap: headFaceTex.roughnessMap,
+    roughness: 0.92,
+    metalness: 0.14,
+    clearcoat: 0.24,
+    clearcoatRoughness: 0.32
+  })
+  const blackFaceRimMat = new T.MeshPhysicalMaterial({
+    color: 0x16181c,
+    roughness: 0.30,
+    metalness: 0.08,
+    clearcoat: 0.32,
+    clearcoatRoughness: 0.28
+  })
+
+  const headCapMesh = new T.Mesh(headCapGeo, [headFaceMat, blackFaceRimMat])
   headCapMesh.castShadow = true
+  headCapMesh.receiveShadow = true
   headGroup.add(headCapMesh)
 
+  // Natural blonde satin maple headstock body & back (clearly visible along treble side & bevel!)
   const headBackGeo = new T.ExtrudeGeometry(headShape, {
-    depth: HEAD_THICK - 0.0028, bevelEnabled: true, bevelSegments: 2, bevelSize: 0.0006, bevelThickness: 0.0006
+    depth: HEAD_THICK - 0.0028, bevelEnabled: true, bevelSegments: 2, bevelSize: 0.0005, bevelThickness: 0.0006
   })
   headBackGeo.translate(0, 0, -HEAD_THICK + 0.0004)
   headBackGeo.computeBoundingBox()
@@ -890,73 +1368,156 @@ export function buildRC7X() {
       u.setXY(i, (p.getX(i) - min.x) / (max.x - min.x), (p.getY(i) - min.y) / (max.y - min.y))
     }
   }
-  headGroup.add(new T.Mesh(headBackGeo, satinMapleMat))
+  const headBackMesh = new T.Mesh(headBackGeo, satinMapleMat)
+  headBackMesh.castShadow = true
+  headBackMesh.receiveShadow = true
+  headGroup.add(headBackMesh)
 
-  // Dean Winged Logo + Rusty Cooley Script
-  const deanLogo = new T.Mesh(
-    new T.PlaneGeometry(0.058, 0.135),
-    new T.MeshBasicMaterial({ map: deanLogoTex, transparent: true, depthWrite: false })
+  // Rear headstock Dean Custom Run stamp & 2 black through-neck locking nut bolts
+  const backHeadDecal = new T.Mesh(
+    new T.PlaneGeometry(0.032, 0.040),
+    new T.MeshBasicMaterial({ map: createRC7XBackHeadDecal(), transparent: true, depthWrite: false })
   )
-  deanLogo.position.set(0.017, 0.122, 0.0004)
-  deanLogo.rotation.z = 0.04
-  headGroup.add(deanLogo)
+  backHeadDecal.position.set(0.014, 0.118, -HEAD_THICK - 0.0003)
+  backHeadDecal.rotation.y = Math.PI
+  headGroup.add(backHeadDecal)
 
-  // String retainer bar & black truss rod cover
-  const retainer = new T.Mesh(new RoundedBoxGeometry(NUT_W * 0.78, 0.0034, 0.004, 2, 0.0006), blackMetal)
-  retainer.position.set(0, 0.022, 0.0022)
-  headGroup.add(retainer)
+  for (const bx of [-0.0095, 0.0095]) {
+    const nb = new T.Mesh(new T.CylinderGeometry(0.0022, 0.0022, 0.0012, 14), blackMetal)
+    nb.rotation.x = Math.PI / 2
+    nb.position.set(bx, NUT_MID_Y, -0.0124)
+    group.add(nb)
+  }
 
+  // Sleek Black Arch-Top Truss Rod Cover flush against the back of the locking nut (NO retainer bar!)
+  const trcShape = new T.Shape()
+  trcShape.moveTo(-0.0120, 0.0002)
+  trcShape.lineTo(-0.0090, 0.0410)
+  trcShape.quadraticCurveTo(0.0, 0.0560, 0.0090, 0.0410)
+  trcShape.lineTo(0.0120, 0.0002)
+  trcShape.closePath()
+  const trcMat = createPlasticMaterial(0x111216, false)
+  trcMat.clearcoat = 0.65
+  trcMat.clearcoatRoughness = 0.22
   const trc = new T.Mesh(
-    new T.ExtrudeGeometry(roundedRectShape(0.018, 0.036, 0.007), { depth: 0.0014, bevelEnabled: true, bevelSize: 0.0004, bevelThickness: 0.0004 }),
-    blackPlastic
+    new T.ExtrudeGeometry(trcShape, {
+      depth: 0.0014, bevelEnabled: true, bevelSegments: 2, bevelSize: 0.0005, bevelThickness: 0.00045
+    }),
+    trcMat
   )
-  trc.position.set(0, 0.042, 0.0003)
+  trc.position.set(0, 0, 0.0001)
   headGroup.add(trc)
 
-  // 7-in-line Black Grover Die-Cast Tuners
+  // Single countersunk black Phillips screw near top arch of TRC
+  const trcScrew = new T.Mesh(new T.CylinderGeometry(0.00145, 0.00145, 0.0009, 14), blackMetal)
+  trcScrew.rotation.x = Math.PI / 2
+  trcScrew.position.set(0, 0.0445, 0.0020)
+  headGroup.add(trcScrew)
+  for (const rot of [0, Math.PI / 2]) {
+    const slot = new T.Mesh(new T.BoxGeometry(0.0018, 0.00032, 0.00025), darkCavity)
+    slot.position.set(0, 0.0445, 0.00248)
+    slot.rotation.z = rot
+    headGroup.add(slot)
+  }
+
+  // 7-in-Line Black Grover Mini Rotomatic Die-Cast Tuners (calibrated to exact photo spacing!)
+  // Sculpted smooth oval / kidney-bean Grover button (~12mm x 14.4mm x 5.6mm matching photo!)
+  const groverBtnShape = new T.Shape()
+  groverBtnShape.absellipse(0, 0, 0.0044, 0.0056, 0, Math.PI * 2, false, 0)
+  const groverBtnGeo = new T.ExtrudeGeometry(groverBtnShape, {
+    depth: 0.0024, bevelEnabled: true, bevelSegments: 4, bevelSize: 0.0016, bevelThickness: 0.0016
+  })
+  groverBtnGeo.translate(0, 0, -0.0012)
+
   const tunerPostPositions = []
-  const tStart = new T.Vector2(-0.028, 0.038)
-  const tEnd = new T.Vector2(0.002, 0.178)
-  const tEdgeAngle = Math.atan2(tEnd.y - tStart.y, tEnd.x - tStart.x)
-  const tOutAngle = tEdgeAngle + Math.PI / 2
-  const mHead = new T.Matrix4().compose(headGroup.position, headGroup.quaternion, headGroup.scale)
+  const tStart = new T.Vector2(-0.0280, 0.0495)
+  const tStep = new T.Vector2(0.00634, 0.02263)
+  const bassEdgeAngle = Math.atan2(0.2305 - 0.0375, 0.0096 - (-0.0392)) // ~75.8 deg
+  const tOutAngle = bassEdgeAngle + Math.PI / 2
+  headGroup.updateMatrix()
+  const mHead = headGroup.matrix.clone()
+  const btnTiltAngles = [0.22, 0.16, 0.24, 0.14, 0.26, 0.18, 0.20]
 
   for (let i = 0; i < 7; i++) {
-    const t = i / 6
-    const tx = T.MathUtils.lerp(tStart.x, tEnd.x, t)
-    const ty = T.MathUtils.lerp(tStart.y, tEnd.y, t)
+    const tx = tStart.x + i * tStep.x
+    const ty = tStart.y + i * tStep.y
 
     const tg = new T.Group()
     tg.position.set(tx, ty, 0)
     headGroup.add(tg)
 
-    const washer = new T.Mesh(new T.CylinderGeometry(0.006, 0.006, 0.0012, 16), blackMetal)
-    washer.rotation.x = Math.PI / 2; washer.position.z = 0.0007
+    // Front circular black washer
+    const washer = new T.Mesh(new T.CylinderGeometry(0.0061, 0.0062, 0.0010, 24), blackMetal)
+    washer.rotation.x = Math.PI / 2
+    washer.position.z = 0.0005
     tg.add(washer)
 
-    const post = new T.Mesh(new T.CylinderGeometry(0.0028, 0.003, 0.012, 14), blackMetal)
-    post.rotation.x = Math.PI / 2; post.position.z = 0.0065
+    // Front 6-sided black hex bushing nut + bevel collar
+    const hexNut = new T.Mesh(new T.CylinderGeometry(0.0048, 0.0048, 0.0024, 6), blackMetal)
+    hexNut.rotation.x = Math.PI / 2
+    hexNut.rotation.y = i * 0.4
+    hexNut.position.z = 0.0021
+    tg.add(hexNut)
+
+    const collar = new T.Mesh(new T.TorusGeometry(0.0040, 0.00045, 8, 24), blackMetal)
+    collar.position.z = 0.0032
+    tg.add(collar)
+
+    // Gloss black capstan post + dome crown + horizontal string eye
+    const post = new T.Mesh(new T.CylinderGeometry(0.00275, 0.00295, 0.0102, 20), blackMetal)
+    post.rotation.x = Math.PI / 2
+    post.position.z = 0.0074
     tg.add(post)
 
-    const housing = new T.Mesh(new RoundedBoxGeometry(0.0145, 0.015, 0.0105, 2, 0.0014), blackMetal)
-    housing.position.set(-0.002, 0, -HEAD_THICK - 0.0052)
-    housing.rotation.z = tEdgeAngle - Math.PI / 2
-    tg.add(housing)
+    const capDome = new T.Mesh(new T.SphereGeometry(0.00275, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), blackMetal)
+    capDome.rotation.x = Math.PI / 2
+    capDome.scale.set(1, 0.45, 1)
+    capDome.position.z = 0.0124
+    tg.add(capDome)
 
-    const shaftG = new T.Group()
-    shaftG.position.set(0, 0, -HEAD_THICK - 0.0054)
-    shaftG.rotation.z = tOutAngle
-    tg.add(shaftG)
+    // Realistic metallic string coils wrapped around capstan post
+    const wrapMat = i < 4 ? woundStringMat : plainStringMat
+    const wrapRadius = 0.00052 - i * 0.000045
+    const turns = i < 3 ? 2 : 3
+    for (let j = 0; j < turns; j++) {
+      const wrap = new T.Mesh(new T.TorusGeometry(0.00295, wrapRadius, 8, 24), wrapMat)
+      wrap.position.z = 0.0068 + j * 0.00095
+      tg.add(wrap)
+    }
 
-    const shaft = new T.Mesh(new T.CylinderGeometry(0.0019, 0.0019, 0.020, 12), blackMetal)
-    shaft.rotation.z = Math.PI / 2; shaft.position.x = 0.013
-    shaftG.add(shaft)
+    // Rear Grover Mini Rotomatic die-cast enclosed teardrop housing + mounting tab screw
+    const rear = new T.Group()
+    rear.position.z = -HEAD_THICK - 0.0050
+    rear.rotation.z = tOutAngle
+    tg.add(rear)
 
-    const btn = new T.Mesh(new RoundedBoxGeometry(0.0115, 0.016, 0.006, 2, 0.0024), blackMetal)
-    btn.position.x = 0.024
-    shaftG.add(btn)
+    const housing = new T.Mesh(new RoundedBoxGeometry(0.0135, 0.0142, 0.0100, 3, 0.0026), blackMetal)
+    housing.position.x = -0.0010
+    rear.add(housing)
 
-    tunerPostPositions.push(new T.Vector3(tx + 0.0028, ty, 0.0088).applyMatrix4(mHead))
+    const gearCap = new T.Mesh(new T.CylinderGeometry(0.0058, 0.0060, 0.0104, 18), blackMetal)
+    gearCap.rotation.x = Math.PI / 2
+    gearCap.position.x = -0.0032
+    rear.add(gearCap)
+
+    const tabScrew = new T.Mesh(new T.CylinderGeometry(0.0014, 0.0014, 0.0012, 10), blackMetal)
+    tabScrew.rotation.x = Math.PI / 2
+    tabScrew.position.set(-0.0062, -0.0052, -0.0046)
+    rear.add(tabScrew)
+
+    // Stem & sculpted Grover kidney-bean/oval black button extending past bass edge
+    const shaft = new T.Mesh(new T.CylinderGeometry(0.0019, 0.0021, 0.0175, 14), blackMetal)
+    shaft.rotation.z = Math.PI / 2
+    shaft.position.x = 0.0132
+    rear.add(shaft)
+
+    const btn = new T.Mesh(groverBtnGeo, blackMetal)
+    btn.position.x = 0.0242
+    btn.rotation.x = btnTiltAngles[i]
+    rear.add(btn)
+
+    // String meets the right (treble) tangent of each post cleanly at coil height
+    tunerPostPositions.push(new T.Vector3(tx + 0.0029, ty, 0.0076).applyMatrix4(mHead))
   }
 
   // --------------------------------------------------------------------------
@@ -1191,21 +1752,22 @@ export function buildRC7X() {
   // --------------------------------------------------------------------------
   // H. 7 GRADUATED METALLIC STRINGS
   // --------------------------------------------------------------------------
-  const nutSpacing = 0.0068
+  const nutSpacing = 0.00655
   for (let i = 0; i < 7; i++) {
     const xNut = (i - 3) * nutSpacing
     const xBridge = saddleX[i]
-    const zNut = fbSurfaceZ(xNut) + 0.0024
+    const zNut = fbSurfaceZ(xNut) + 0.0022
     const zBridge = 0.0132
     const r = 0.00072 - i * 0.000075
     const sMat = i < 4 ? woundStringMat : plainStringMat
 
     const pTail = new T.Vector3(xBridge, BRIDGE_Y - 0.014, 0.0074)
     const pSaddle = new T.Vector3(xBridge, BRIDGE_Y, zBridge)
-    const pNut = new T.Vector3(xNut, NUT_Y + 0.0022, zNut)
+    const pNutFront = new T.Vector3(xNut, NUT_Y + 0.0010, zNut)
+    const pNutBack = new T.Vector3(xNut, NUT_Y + NUT_LEN, zNut - 0.0003)
     const pPost = tunerPostPositions[i]
 
-    for (const [a, b] of [[pTail, pSaddle], [pSaddle, pNut], [pNut, pPost]]) {
+    for (const [a, b] of [[pTail, pSaddle], [pSaddle, pNutFront], [pNutFront, pNutBack], [pNutBack, pPost]]) {
       const dir = new T.Vector3().subVectors(b, a)
       const len = dir.length()
       const sMesh = new T.Mesh(new T.CylinderGeometry(r, r, len, 8, 1), sMat)

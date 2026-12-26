@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><script type='text/javascript' nonce='33rSiXxF5bcjU+CAdzZ2jw==' src='https://contribution.usercontent.google.com/Sh5Nh21VXTtmvaURnJq_L2epe8dbjiHIUxmAsJGX-aQ6v1PnMRxXqlCo1xyeF328Y2kdYH3J5ADUlrrhQZX63HJ0EkY93BI5OJ5YScBHi-DjLcAGuYFP2F_pynBXS02pqqWLldSErB6bH3MLQBPV_3pJbQP_mc3tvYaiQ9KR36NKmB8vc28Tk_AI_xj6tXHTPQzfnEem6Hcq9KQYK9TxeGWzAdAZvuNWg-RiL0J33mlrVCVNc9eJcb-aH5JT9euhJTnpohLXh3i_ZtawS_6PcUmh_5iF4tywg_S7EdJPBYiVSHzUBt-n6Yyu-jxeqGL-9pvjo2-_1FASXf6HhNUmyFpi4o4IskPvcfokH2rN0Tfvo3A5wpM4pwC2M8oGWwNQaOvJcjsUXIw9evq_t85KPu2Or1qImUr4SeXpBthoqeiIGLsSdQTFnzSS_BBMJIhGHstBKfEymUzmQedd1sIowOqvc-niGlX3A43MXm68EYQhP5C14tscSCxZk1u6BEkIBI73bsUqBJjqOM3aWb4meP2NULiZFiiu-kzzYti0AIYa1fgqWGL42wOk5pfp1fi8d-3qeVRUgE2vLxupBu_NZ0mOT0HUDsBB_k9mm0eNxhi8gSjOKeCv8qteG7iGzXotA1IkQDcvl_SMupf4OO-UTE7b2f1Y3WNVzuMuZoQlYZEjaz7aemtIcfDsEUOaoEJ5AceUuc5cs2LweLfCvMtkIGUd64cdQWah2AVN13ho'></script>
+<head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Guitar collection</title>
@@ -28,30 +28,123 @@
     #canvas-container:active {
       cursor: grabbing;
     }
-    #hint {
+    .bottom-dock {
       position: fixed;
       bottom: 10px;
       left: 50%;
       transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      width: calc(100vw - 24px);
+      max-width: 780px;
+      z-index: 10;
+      pointer-events: none;
+    }
+    .swatch-rail {
+      pointer-events: auto;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #101012c8;
+      border: 1px solid #ffffff1c;
+      backdrop-filter: blur(12px);
+      max-width: 100%;
+    }
+    .swatch-tip {
+      position: absolute;
+      bottom: calc(100% + 8px);
+      left: 50%;
+      transform: translateX(-50%) translateY(3px);
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #0d0e12f2;
+      border: 1px solid #ffffff2b;
+      color: #f2f2f6;
+      font-size: 11.5px;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.14s ease, transform 0.14s ease;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    }
+    .swatch-tip.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    .swatch-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 20px;
+      padding: 0 2px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    .swatch-btn.group-gap {
+      margin-left: 7px;
+    }
+    .swatch-btn.group-gap::before {
+      content: '';
+      position: absolute;
+      left: -5px;
+      top: 5px;
+      bottom: 5px;
+      width: 1px;
+      background: #ffffff24;
+      pointer-events: none;
+    }
+    .swatch-pill {
+      display: block;
+      width: 14px;
+      height: 6px;
+      border-radius: 999px;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24);
+      opacity: 0.72;
+      transition: width 0.2s ease, height 0.2s ease, opacity 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+    }
+    .swatch-btn.is-placeholder .swatch-pill {
+      opacity: 0.44;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+    }
+    .swatch-btn:hover .swatch-pill,
+    .swatch-btn:focus-visible .swatch-pill {
+      opacity: 1;
+      transform: scaleY(1.35);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7), 0 0 10px rgba(255, 255, 255, 0.22);
+    }
+    .swatch-btn[aria-current="true"] .swatch-pill {
+      width: 28px;
+      height: 7px;
+      opacity: 1;
+      box-shadow: 0 0 0 1.5px #ffffffd9, 0 0 12px rgba(255, 255, 255, 0.28);
+    }
+    #hint {
       color: rgba(255, 255, 255, 0.42);
-      font-size: 12px;
-      letter-spacing: 0.14em;
+      font-size: 11.5px;
+      letter-spacing: 0.12em;
       text-transform: uppercase;
       pointer-events: none;
       transition: opacity 0.8s ease;
       white-space: nowrap;
+      text-align: center;
     }
     #hint.hidden {
       opacity: 0;
     }
     nav {
-      position: fixed;
-      bottom: 34px;
-      left: 50%;
-      transform: translateX(-50%);
+      pointer-events: auto;
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       background: #101012ed;
       border: 1px solid #ffffff26;
       border-radius: 40px;
@@ -60,21 +153,66 @@
       text-align: center;
       white-space: nowrap;
       font-size: 14px;
-      max-width: calc(100vw - 24px);
+      max-width: 100%;
       backdrop-filter: blur(12px);
     }
-    .nav-center {
-      padding: 0 8px;
-      min-width: 160px;
+    .nav-center-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 5px 14px;
+      min-width: 184px;
+      border: none;
+      border-radius: 999px;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+      transition: background 0.18s ease;
     }
-    #instrument { display: block; white-space: normal; overflow-wrap: anywhere; }
-    output {
+    .nav-center-btn:hover,
+    .nav-center-btn:focus-visible {
+      background: #ffffff16;
+      outline: none;
+    }
+    .nav-center-btn:focus-visible {
+      box-shadow: inset 0 0 0 1px #ffffff55;
+    }
+    #instrument {
       display: block;
-      color: #bbb;
-      font-size: 11px;
-      letter-spacing: 2px;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      font-weight: 500;
+      line-height: 1.25;
+    }
+    .nav-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
       margin-top: 3px;
+      color: #b4b4be;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+    }
+    output {
+      display: inline;
+      color: #c2c2cc;
+      font-size: 11px;
+      letter-spacing: 1.6px;
       font-variant-numeric: tabular-nums;
+    }
+    .nav-browse-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #ffffff14;
+      color: #e4e4ec;
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
     }
     .nav-btn {
       display: inline-flex;
@@ -88,6 +226,7 @@
       background: #ffffff12;
       cursor: pointer;
       font: inherit;
+      flex-shrink: 0;
       transition: background 0.18s ease, transform 0.12s ease;
     }
     #next.nav-btn {
@@ -99,7 +238,7 @@
       display: flex;
       flex-direction: column;
       text-align: left;
-      max-width: 128px;
+      max-width: 132px;
       overflow: hidden;
     }
     #next .nav-preview {
@@ -159,19 +298,451 @@
       font-size: 11px;
       letter-spacing: 0.04em;
     }
+
+    /* Collection Overview Overlay */
+    #catalog-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 22px;
+      background: rgba(5, 6, 9, 0.74);
+      backdrop-filter: blur(16px);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.2s ease, visibility 0s linear 0.2s;
+    }
+    #catalog-overlay.open {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transition: opacity 0.2s ease, visibility 0s linear 0s;
+    }
+    .catalog-panel {
+      width: 100%;
+      max-width: 1040px;
+      max-height: calc(100vh - 44px);
+      display: flex;
+      flex-direction: column;
+      background: #111216f5;
+      border: 1px solid #ffffff24;
+      border-radius: 20px;
+      color: #f0f0f5;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65);
+      overflow: hidden;
+      transform: translateY(10px) scale(0.985);
+      transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+    #catalog-overlay.open .catalog-panel {
+      transform: translateY(0) scale(1);
+    }
+    .catalog-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 16px 20px 14px;
+      border-bottom: 1px solid #ffffff16;
+      flex-wrap: wrap;
+    }
+    .catalog-title-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      margin-right: auto;
+    }
+    .catalog-title {
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .catalog-count {
+      font-size: 12px;
+      color: #9a9aa6;
+      font-variant-numeric: tabular-nums;
+    }
+    .catalog-search-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      flex: 1 1 220px;
+      max-width: 310px;
+    }
+    .catalog-search-icon {
+      position: absolute;
+      left: 11px;
+      color: #888896;
+      pointer-events: none;
+    }
+    #catalog-search {
+      width: 100%;
+      height: 36px;
+      padding: 0 32px 0 33px;
+      border-radius: 999px;
+      border: 1px solid #ffffff22;
+      background: #ffffff0c;
+      color: #f4f4f8;
+      font: 13px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+      transition: border-color 0.16s ease, background 0.16s ease;
+    }
+    #catalog-search::placeholder {
+      color: #7d7d8a;
+    }
+    #catalog-search:focus {
+      border-color: #ffffff52;
+      background: #ffffff14;
+    }
+    #catalog-search-clear {
+      position: absolute;
+      right: 6px;
+      width: 24px;
+      height: 24px;
+      border: none;
+      border-radius: 50%;
+      background: transparent;
+      color: #9a9aa6;
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    #catalog-search-clear.visible {
+      display: inline-flex;
+    }
+    #catalog-search-clear:hover {
+      color: #fff;
+      background: #ffffff18;
+    }
+    .group-toggle {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 999px;
+      background: #ffffff0c;
+      border: 1px solid #ffffff1a;
+    }
+    .group-toggle button {
+      border: none;
+      border-radius: 999px;
+      padding: 6px 11px;
+      background: transparent;
+      color: #9e9ea9;
+      font: 12px/1 inherit;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .group-toggle button[aria-pressed="true"] {
+      background: #ffffff22;
+      color: #ffffff;
+    }
+    .catalog-close {
+      width: 34px;
+      height: 34px;
+      border-radius: 999px;
+      border: 1px solid #ffffff1e;
+      background: #ffffff0d;
+      color: #dddde5;
+      font-size: 20px;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.16s ease, color 0.16s ease;
+    }
+    .catalog-close:hover, .catalog-close:focus-visible {
+      background: #ffffff24;
+      color: #fff;
+    }
+    .catalog-filters {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 11px 20px;
+      border-bottom: 1px solid #ffffff12;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .catalog-filters::-webkit-scrollbar { display: none; }
+    .filter-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid #ffffff1c;
+      background: #ffffff09;
+      color: #c8c8d2;
+      font: 12px/1 inherit;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .filter-chip:hover {
+      background: #ffffff16;
+      color: #fff;
+    }
+    .filter-chip[aria-pressed="true"] {
+      background: #ffffff24;
+      border-color: #ffffff52;
+      color: #fff;
+    }
+    .filter-chip .chip-count {
+      color: #8f8f9c;
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+    }
+    .filter-chip[aria-pressed="true"] .chip-count {
+      color: #d6d6e0;
+    }
+    .catalog-body {
+      padding: 16px 20px 22px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .catalog-section-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #9393a0;
+    }
+    .catalog-section-head::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: #ffffff14;
+    }
+    .catalog-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(228px, 1fr));
+      gap: 10px;
+    }
+    .catalog-card {
+      position: relative;
+      display: flex;
+      align-items: stretch;
+      gap: 12px;
+      padding: 11px 12px;
+      border-radius: 14px;
+      border: 1px solid #ffffff18;
+      background: #ffffff07;
+      color: #f2f2f6;
+      text-align: left;
+      font: inherit;
+      cursor: pointer;
+      transition: background 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+    }
+    .catalog-card:hover, .catalog-card:focus-visible {
+      background: #ffffff12;
+      border-color: #ffffff3d;
+      transform: translateY(-1px);
+      outline: none;
+    }
+    .catalog-card.is-current {
+      background: rgba(126, 231, 135, 0.08);
+      border-color: rgba(126, 231, 135, 0.52);
+      box-shadow: 0 0 0 1px rgba(126, 231, 135, 0.22);
+    }
+    .catalog-card.is-placeholder {
+      border-style: dashed;
+      border-color: #ffffff22;
+      background: #ffffff04;
+    }
+    .card-thumb {
+      position: relative;
+      width: 44px;
+      min-height: 60px;
+      flex-shrink: 0;
+      border-radius: 10px;
+      background: radial-gradient(circle at 50% 35%, #232630 0%, #0d0e12 100%);
+      border: 1px solid #ffffff16;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .card-sil-wrap {
+      position: relative;
+      width: 34px;
+      height: 50px;
+    }
+    .card-sil-neck,
+    .card-sil-body {
+      position: absolute;
+      inset: 0;
+      -webkit-mask-repeat: no-repeat;
+      mask-repeat: no-repeat;
+      -webkit-mask-position: center;
+      mask-position: center;
+      -webkit-mask-size: contain;
+      mask-size: contain;
+    }
+    .card-sil-neck {
+      background: linear-gradient(180deg, #b8986a 0%, #6d5235 100%);
+      opacity: 0.78;
+    }
+    .catalog-card.is-placeholder .card-sil-neck {
+      background: #555761;
+    }
+    .card-sil-body {
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.55));
+    }
+    .card-sil-body::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.32) 0%, transparent 48%, rgba(0, 0, 0, 0.28) 100%);
+    }
+    .card-info {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 3px;
+    }
+    .card-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10.5px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #8f8f9c;
+      white-space: nowrap;
+      min-width: 0;
+    }
+    .card-top > span:nth-child(2) {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .card-num {
+      font-variant-numeric: tabular-nums;
+      color: #747482;
+      flex-shrink: 0;
+    }
+    .card-status {
+      margin-left: auto;
+      padding: 2px 6px;
+      border-radius: 999px;
+      font-size: 9.5px;
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .card-status.active {
+      background: rgba(126, 231, 135, 0.16);
+      color: #8df096;
+    }
+    .card-status.placeholder {
+      background: #ffffff12;
+      color: #b4b4c0;
+    }
+    .card-name {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #f6f6fa;
+      line-height: 1.25;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .card-sub {
+      font-size: 11.5px;
+      color: #9e9eab;
+      line-height: 1.3;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .card-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 3px;
+    }
+    .card-tag {
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: #ffffff0e;
+      color: #c2c2ce;
+      font-size: 10px;
+      letter-spacing: 0.02em;
+    }
+    .catalog-empty {
+      padding: 42px 16px;
+      text-align: center;
+      color: #9494a2;
+      font-size: 14px;
+    }
+    .catalog-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 20px;
+      border-top: 1px solid #ffffff12;
+      font-size: 11.5px;
+      color: #828290;
+    }
+    .kbd {
+      display: inline-block;
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid #ffffff26;
+      background: #ffffff0e;
+      color: #d4d4de;
+      font: 10.5px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
     @media (max-width: 680px) {
       .nav-preview { display: none; }
       .nav-btn, #next.nav-btn { width: 44px; padding: 0; justify-content: center; }
-      .nav-center { min-width: 0; padding: 0 4px; }
+      .nav-center-btn { min-width: 0; padding: 4px 10px; }
       .top-controls { flex-direction: column; align-items: flex-end; gap: 6px; }
+      .swatch-rail { gap: 3px; padding: 3px 8px; }
+      .swatch-btn { padding: 0 1px; }
+      .swatch-btn.group-gap { margin-left: 5px; }
+      .swatch-pill { width: 9px; height: 5px; }
+      .swatch-btn[aria-current="true"] .swatch-pill { width: 18px; height: 6px; }
+      #catalog-overlay { padding: 10px; align-items: flex-end; }
+      .catalog-panel { max-height: 88dvh; border-radius: 18px; }
+      .catalog-header { padding: 14px 14px 12px; gap: 8px; }
+      .catalog-search-wrap { order: 3; max-width: none; flex-basis: 100%; }
+      .catalog-filters { padding: 9px 14px; }
+      .catalog-body { padding: 12px 14px 18px; }
+      .catalog-grid { grid-template-columns: 1fr; }
+      .catalog-footer { display: none; }
     }
-    @media (max-width: 420px) { #hint { font-size: 9px; } }
+    @media (max-width: 420px) {
+      #hint { font-size: 9px; letter-spacing: 0.08em; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .swatch-tip, .swatch-pill, .nav-btn, .nav-center-btn,
+      #catalog-overlay, .catalog-panel, .catalog-card {
+        transition: none !important;
+      }
+    }
   </style>
   <style>
     details {
       position: fixed;
       top: 18px;
       left: 18px;
+      z-index: 10;
       width: 280px;
       max-width: calc(100vw - 36px);
       max-height: calc(100vh - 140px);
@@ -193,6 +764,24 @@
     dl { margin: 0 16px 16px; border-top: 1px solid #ffffff24; }
     dt { margin-top: 11px; color: #9a9aa4; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; }
     dd { margin: 2px 0 0; color: #f0f0f4; }
+    @media (max-width: 680px) {
+      details {
+        width: auto;
+        max-width: calc(100vw - 168px);
+      }
+      details[open] {
+        width: calc(100vw - 36px);
+        max-width: calc(100vw - 36px);
+        z-index: 15;
+      }
+      summary {
+        padding: 10px 13px;
+        font-size: 12.5px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    }
   </style>
 </head>
 <body>
@@ -215,18 +804,59 @@
       <span>Prev &amp; Next</span>
     </button>
   </div>
-  <nav aria-label="Guitar collection">
-    <button id="prev" class="nav-btn" aria-label="Previous guitar">
-      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M13 4 7 10l6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg>
-      <span class="nav-preview"><span class="nav-dir">Prev</span><span class="nav-name" id="prev-name"></span></span>
-    </button>
-    <div class="nav-center"><span id="instrument"></span><output id="position" aria-live="polite"></output></div>
-    <button id="next" class="nav-btn" aria-label="Next guitar">
-      <span class="nav-preview"><span class="nav-dir">Next</span><span class="nav-name" id="next-name"></span></span>
-      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="m7 4 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg>
-    </button>
-  </nav>
-  <div id="hint">Drag to Rotate &bull; Scroll / Pinch to Zoom &bull; Click Side Guitars to Switch</div>
+  <div class="bottom-dock">
+    <div id="swatch-rail" class="swatch-rail" role="navigation" aria-label="Quick jump by finish">
+      <div id="swatch-tip" class="swatch-tip" aria-hidden="true"></div>
+    </div>
+    <nav aria-label="Guitar collection">
+      <button id="prev" class="nav-btn" type="button" aria-label="Previous guitar">
+        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M13 4 7 10l6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+        <span class="nav-preview"><span class="nav-dir">Prev</span><span class="nav-name" id="prev-name"></span></span>
+      </button>
+      <button id="open-catalog" class="nav-center-btn" type="button" aria-haspopup="dialog" aria-controls="catalog-overlay" aria-expanded="false" title="Browse all guitars (G)">
+        <span id="instrument"></span>
+        <span class="nav-meta">
+          <output id="position" aria-live="polite"></output>
+          <span class="nav-browse-pill">
+            <svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><rect x="1" y="1" width="4" height="4" rx="1" fill="currentColor"/><rect x="7" y="1" width="4" height="4" rx="1" fill="currentColor"/><rect x="1" y="7" width="4" height="4" rx="1" fill="currentColor"/><rect x="7" y="7" width="4" height="4" rx="1" fill="currentColor"/></svg>
+            All
+          </span>
+        </span>
+      </button>
+      <button id="next" class="nav-btn" type="button" aria-label="Next guitar">
+        <span class="nav-preview"><span class="nav-dir">Next</span><span class="nav-name" id="next-name"></span></span>
+        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="m7 4 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+      </button>
+    </nav>
+    <div id="hint">Drag to Rotate &bull; Scroll / Pinch to Zoom &bull; Click Side Guitars or Press G to Browse All</div>
+  </div>
+
+  <div id="catalog-overlay" role="dialog" aria-modal="true" aria-labelledby="catalog-title" aria-hidden="true">
+    <div class="catalog-panel">
+      <div class="catalog-header">
+        <div class="catalog-title-wrap">
+          <h2 id="catalog-title" class="catalog-title">Collection</h2>
+          <span id="catalog-count" class="catalog-count"></span>
+        </div>
+        <div class="catalog-search-wrap">
+          <svg class="catalog-search-icon" width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="m13.8 13.8 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <input id="catalog-search" type="search" placeholder="Search model, brand, pickup, finish…" autocomplete="off" spellcheck="false" />
+          <button id="catalog-search-clear" type="button" aria-label="Clear search">&times;</button>
+        </div>
+        <div class="group-toggle" role="group" aria-label="Group collection">
+          <button id="group-type" type="button" aria-pressed="true">By Type</button>
+          <button id="group-brand" type="button" aria-pressed="false">By Brand</button>
+        </div>
+        <button id="catalog-close" class="catalog-close" type="button" aria-label="Close collection">&times;</button>
+      </div>
+      <div id="catalog-filters" class="catalog-filters" role="group" aria-label="Filter collection"></div>
+      <div id="catalog-body" class="catalog-body"></div>
+      <div class="catalog-footer">
+        <span>Click any guitar to jump straight to it on stage</span>
+        <span><span class="kbd">G</span> Browse &nbsp; <span class="kbd">/</span> Search &nbsp; <span class="kbd">&larr;</span> <span class="kbd">&rarr;</span> Step &nbsp; <span class="kbd">Esc</span> Close</span>
+      </div>
+    </div>
+  </div>
 
   <script type="module">
     import * as THREE from 'three';
@@ -1802,6 +2432,12 @@
     const icemanEntry = {
       id: 'ict700',
       name: 'Ibanez Iceman ICT700',
+      brand: 'Ibanez',
+      category: '6-string',
+      strings: 6,
+      shape: 'iceman',
+      swatch: 'linear-gradient(135deg, #f8f9fb 0%, #e4e6eb 72%, #181a1f 100%)',
+      tags: ['6-string', 'C standard', 'Fixed'],
       model: guitar,
       summary: 'C standard · Setup & Specs',
       details: [
@@ -1825,6 +2461,72 @@
     const setupSummary = document.getElementById('setup-summary');
     const setupList = document.getElementById('setup-list');
     const toggleNeighborsBtn = document.getElementById('toggle-neighbors');
+    const swatchRail = document.getElementById('swatch-rail');
+    const swatchTip = document.getElementById('swatch-tip');
+    const openCatalogBtn = document.getElementById('open-catalog');
+    const catalogOverlay = document.getElementById('catalog-overlay');
+    const catalogCloseBtn = document.getElementById('catalog-close');
+    const catalogCountEl = document.getElementById('catalog-count');
+    const catalogSearchEl = document.getElementById('catalog-search');
+    const catalogSearchClearBtn = document.getElementById('catalog-search-clear');
+    const catalogFiltersEl = document.getElementById('catalog-filters');
+    const catalogBodyEl = document.getElementById('catalog-body');
+    const groupTypeBtn = document.getElementById('group-type');
+    const groupBrandBtn = document.getElementById('group-brand');
+
+    // Compact SVG mask data URIs for crisp per-body silhouette cards (zero WebGL cost)
+    function svgMaskUri(pathD) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 56"><path fill="white" d="${pathD}"/></svg>`;
+      return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+    }
+    const SILHOUETTE_MASKS = {
+      iceman: {
+        neck: svgMaskUri('M18.2 26 L18.5 7 L15 2.5 L21.5 1.5 L21.5 7 L21.8 26 Z'),
+        body: svgMaskUri('M17.5 23 C14 24 10 25 8.5 28 C7.5 31 10 34 9.5 38 C7 42 5.5 47 8.5 50.5 C12 53.5 17 53.5 20.5 55 C21.5 52.5 26 52 29.5 50 C33 48 33 43.5 30 39 C28.5 36.5 29.5 33 32 28 C34 24 34 20.5 31.5 20.5 C29.5 20.5 28 22.5 27.5 23.8 C28.5 24 27 25.5 25.5 27.5 C24 29 22.5 28.5 22.2 23 Z')
+      },
+      rg: {
+        neck: svgMaskUri('M18 25 L18.4 7 L16.2 4.5 L22.2 1.2 L23 3.2 L21.6 7 L22 25 Z'),
+        body: svgMaskUri('M17.6 22 C16.5 25 14 25 13 21.5 C12 18.5 10 19.5 9.2 23.5 C8.5 27.5 10.5 31.5 10.2 35 C8.5 39 7 44 8.5 48 C10.5 52 15 53.5 20 53.5 C25 53.5 29.5 52 31.5 48 C33 44 31.5 39 29.8 35 C29.5 31.5 31.5 28.5 31 24.5 C30.5 21 28.5 21.5 27.5 24.5 C26.5 27 23.5 27 22.4 23 Z')
+      },
+      slim: {
+        neck: svgMaskUri('M18 25 L18.4 7 L16.5 4.2 L22.4 1.5 L23 3.5 L21.6 7 L22 25 Z'),
+        body: svgMaskUri('M17.6 23 C16.2 25.5 14 25 13 22 C12 19 9.8 20.5 9.4 24.5 C9 28.5 11.2 32 10.8 35.5 C9 39.5 7.6 44.5 9.5 48.5 C11.5 52 15.5 53.5 20 53.5 C24.5 53.5 28.5 52 30.5 48.5 C32.4 44.5 31 39.5 29.2 35.5 C28.8 32 30.8 29 30.5 25.2 C30 22 28.2 22.2 27.2 25 C26 27.5 23.5 27.5 22.4 23.5 Z')
+      },
+      strat: {
+        neck: svgMaskUri('M18.2 25 L18.4 7.5 C16.5 6.5 17 2.2 20 1.6 C22.8 1.1 24.4 3.4 23.2 5.8 L21.8 8 L21.8 25 Z'),
+        body: svgMaskUri('M17.6 22.5 C16 25 14.2 24.5 13.4 21 C12.4 17.8 10 18.2 9.2 22.5 C8.5 26.5 10.8 31.5 10.4 35.5 C8.5 39.5 7.2 44.5 9.2 48.8 C11.2 52.5 15.5 53.8 20.5 53.5 C25.5 53.2 29.8 51.2 31.6 47 C33.2 43 31.2 38.5 29.5 34.5 C29.2 31.2 31.4 28.5 30.8 25 C30.2 22.2 28 22.5 27 25.2 C25.8 27.5 23.6 27 22.4 23.5 Z')
+      },
+      blade: {
+        neck: svgMaskUri('M17.8 25 L18.2 7 L15.5 5 L22.5 1 L23.5 3 L21.8 7 L22.2 25 Z'),
+        body: svgMaskUri('M17.4 23.5 L14.5 26 L11 19 L7.5 25.5 L10.8 35.5 L6.5 46 L10.5 52 L20 54 L29.5 52 L33.5 46 L29.2 35.5 L32 27 L29 21.5 L25.5 27.5 L22.6 24.5 Z')
+      },
+      headless: {
+        neck: svgMaskUri('M17.8 25 L18.3 6 L21.7 6 L22.2 25 Z'),
+        body: svgMaskUri('M17.5 22.5 C15 21 12.5 20.5 10.8 22.8 C9 25.5 9.5 31 10.5 34.5 C9 38.5 8 44 10 48.2 C11.8 51.5 14.5 52.5 16.8 52.5 L17.6 50.5 L22.4 50.5 L23.2 52.5 C26 52.5 28.8 51 30.2 47.8 C31.8 43.8 30.5 38.5 29.2 35 C29.2 31.5 31.2 28 29.8 25.2 C28.5 23.2 26 24.5 24.5 26.5 C23.2 27.5 22.5 25.5 22.2 23.5 Z')
+      },
+      jp: {
+        neck: svgMaskUri('M17.8 25 L18.2 7 L16.2 4.5 L20 1.8 L23.6 4.2 L21.8 7 L22.2 25 Z'),
+        body: svgMaskUri('M17.5 22.5 C16 25 13.8 24.2 12.8 20.2 C11.8 17.5 9.5 18.8 9.2 23.2 C8.8 27.5 10.8 31.5 10.5 35.5 C8.5 40 7.2 45 9.4 49 C11.4 52.4 15.5 53.8 20 53.8 C24.8 53.8 29 52.2 31 48.5 C32.8 44.5 31 39.2 29.5 35.2 C29.2 31.5 31.2 28.5 30.4 24.8 C29.6 22 27.8 22.8 26.8 25.4 C25.6 27.6 23.5 27 22.4 23.5 Z')
+      },
+      nylon: {
+        neck: svgMaskUri('M17.8 23 L18 8 L16.8 2.5 L23.2 2.5 L22 8 L22.2 23 Z'),
+        body: svgMaskUri('M17.6 21.5 C13 21.5 9.8 24.5 9.8 29 C9.8 32 11.2 34.2 11.2 36.2 C9 39.5 7.4 43.8 9 48 C10.8 52 15 53.8 20 53.8 C25 53.8 29.2 52 31 48 C32.6 43.8 31 39.5 28.8 36.2 C28.8 34.2 30.2 32 30.2 29 C30.2 25.2 27.5 23.5 25.5 25.5 C24.2 26.8 22.8 25.5 22.4 22.5 Z')
+      },
+      single: {
+        neck: svgMaskUri('M18 24 L18.2 7.5 L16.4 2.2 L23.6 2.2 L21.8 7.5 L22 24 Z'),
+        body: svgMaskUri('M17.6 22 C12.5 22 9.4 25.5 9.6 30.2 C9.8 33 11.4 34.8 11.2 36.8 C9 40 7.6 44.5 9.4 48.5 C11.2 52.2 15.2 53.8 20 53.8 C24.8 53.8 28.8 52.2 30.6 48.5 C32.4 44.5 31 40 28.8 36.8 C28.6 34.8 30.5 32.2 30.2 28.5 C29.8 25.8 27.6 25.2 26.5 27.2 C25.2 29 23 27.8 22.4 23.5 Z')
+      },
+      double: {
+        neck: svgMaskUri('M18 25 L18.3 7 L16.6 4.2 L20 1.8 L23.4 4.2 L21.7 7 L22 25 Z'),
+        body: svgMaskUri('M17.6 22.5 C16 25 14 24.5 13 20.8 C12 18 9.8 18.8 9.2 23 C8.6 27 10.8 31.5 10.4 35.5 C8.5 39.8 7.5 44.8 9.5 48.8 C11.5 52.2 15.5 53.6 20 53.6 C24.5 53.6 28.5 52.2 30.5 48.8 C32.5 44.8 31.5 39.8 29.6 35.5 C29.2 31.5 31.4 28 30.6 24.5 C29.8 21.8 27.8 22.2 26.8 25 C25.6 27.2 23.4 27 22.4 23.5 Z')
+      }
+    };
+
+    const CATEGORY_META = [
+      { key: '6-string', label: '6-String Electric' },
+      { key: '7-string', label: '7-String / Extended Range' },
+      { key: 'nylon', label: 'Nylon / Hybrid' }
+    ];
 
     // Resolve the link before building the first set of visible models.
     const requested = new URLSearchParams(location.search).get('guitar')?.trim().toLowerCase();
@@ -1832,6 +2534,10 @@
     let showNeighbors = true;
     let targetSpinX = 0;
     let targetSpinY = 0;
+    let catalogOpen = false;
+    let activeFilter = 'all';
+    let groupMode = 'type';
+    let searchQuery = '';
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     function ensureSlot(index) {
@@ -1870,6 +2576,267 @@
         rotY: -role * 0.28,
         scale: 0.76
       };
+    }
+
+    function entrySearchText(entry) {
+      if (!entry._searchText) {
+        const parts = [
+          entry.name,
+          entry.brand,
+          entry.category,
+          entry.summary,
+          ...(entry.tags || []),
+          entry.placeholder ? 'placeholder awaiting photos' : 'modeled',
+          ...(entry.details || []).flat()
+        ];
+        entry._searchText = parts.filter(Boolean).join(' ').toLowerCase();
+      }
+      return entry._searchText;
+    }
+
+    function matchesFilter(entry, filterKey) {
+      if (filterKey === 'all') return true;
+      if (filterKey === 'placeholders') return Boolean(entry.placeholder);
+      if (filterKey === 'ibanez') return entry.brand === 'Ibanez';
+      return entry.category === filterKey;
+    }
+
+    // Build compact finish-swatch rail once
+    const swatchButtons = [];
+    {
+      let prevGroup = null;
+      collection.forEach((entry, idx) => {
+        const groupKey = entry.placeholder ? 'placeholder' : entry.category;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'swatch-btn';
+        if (entry.placeholder) btn.classList.add('is-placeholder');
+        if (prevGroup && prevGroup !== groupKey) btn.classList.add('group-gap');
+        prevGroup = groupKey;
+        const num = String(idx + 1).padStart(2, '0');
+        btn.setAttribute('aria-label', `${num} ${entry.name}`);
+
+        const pill = document.createElement('span');
+        pill.className = 'swatch-pill';
+        pill.style.background = entry.swatch || '#888';
+        btn.appendChild(pill);
+
+        const showTip = () => {
+          swatchTip.textContent = `${num} · ${entry.name}`;
+          swatchTip.classList.add('visible');
+        };
+        const hideTip = () => {
+          swatchTip.classList.remove('visible');
+        };
+        btn.addEventListener('mouseenter', showTip);
+        btn.addEventListener('mouseleave', hideTip);
+        btn.addEventListener('focus', showTip);
+        btn.addEventListener('blur', hideTip);
+        btn.addEventListener('click', () => selectInstrument(idx));
+
+        swatchRail.appendChild(btn);
+        swatchButtons.push(btn);
+      });
+    }
+
+    function updateSwatchRail() {
+      swatchButtons.forEach((btn, idx) => {
+        if (idx === current) btn.setAttribute('aria-current', 'true');
+        else btn.removeAttribute('aria-current');
+      });
+    }
+
+    const FILTER_DEFS = [
+      { key: 'all', label: 'All' },
+      { key: '6-string', label: '6-String' },
+      { key: '7-string', label: '7-String' },
+      { key: 'nylon', label: 'Nylon' },
+      { key: 'ibanez', label: 'Ibanez' },
+      { key: 'placeholders', label: 'Awaiting Photos' }
+    ];
+
+    function renderCatalogFilters() {
+      catalogFiltersEl.replaceChildren();
+      for (const f of FILTER_DEFS) {
+        const count = collection.filter(e => matchesFilter(e, f.key)).length;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'filter-chip';
+        btn.setAttribute('aria-pressed', String(activeFilter === f.key));
+        btn.innerHTML = `<span>${f.label}</span><span class="chip-count">${count}</span>`;
+        btn.addEventListener('click', () => {
+          activeFilter = f.key;
+          renderCatalogFilters();
+          renderCatalogGrid();
+        });
+        catalogFiltersEl.appendChild(btn);
+      }
+    }
+
+    function createCatalogCard(entry, idx) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'catalog-card';
+      if (idx === current) btn.classList.add('is-current');
+      if (entry.placeholder) btn.classList.add('is-placeholder');
+
+      const thumb = document.createElement('div');
+      thumb.className = 'card-thumb';
+      const silWrap = document.createElement('div');
+      silWrap.className = 'card-sil-wrap';
+      const masks = SILHOUETTE_MASKS[entry.shape] || SILHOUETTE_MASKS.rg;
+
+      const neck = document.createElement('div');
+      neck.className = 'card-sil-neck';
+      neck.style.webkitMaskImage = masks.neck;
+      neck.style.maskImage = masks.neck;
+
+      const body = document.createElement('div');
+      body.className = 'card-sil-body';
+      body.style.webkitMaskImage = masks.body;
+      body.style.maskImage = masks.body;
+      body.style.background = entry.swatch || '#888';
+
+      silWrap.append(neck, body);
+      thumb.appendChild(silWrap);
+
+      const info = document.createElement('div');
+      info.className = 'card-info';
+
+      const top = document.createElement('div');
+      top.className = 'card-top';
+      const num = document.createElement('span');
+      num.className = 'card-num';
+      num.textContent = String(idx + 1).padStart(2, '0');
+      const brand = document.createElement('span');
+      brand.textContent = entry.brand || 'Guitar';
+      top.append(num, brand);
+
+      if (idx === current) {
+        const badge = document.createElement('span');
+        badge.className = 'card-status active';
+        badge.textContent = 'Viewing';
+        top.appendChild(badge);
+      } else if (entry.placeholder) {
+        const badge = document.createElement('span');
+        badge.className = 'card-status placeholder';
+        badge.textContent = 'Placeholder';
+        top.appendChild(badge);
+      }
+
+      const name = document.createElement('div');
+      name.className = 'card-name';
+      name.textContent = entry.name;
+
+      const sub = document.createElement('div');
+      sub.className = 'card-sub';
+      sub.textContent = entry.summary || '';
+
+      const tagsWrap = document.createElement('div');
+      tagsWrap.className = 'card-tags';
+      for (const t of (entry.tags || []).slice(0, 3)) {
+        const tag = document.createElement('span');
+        tag.className = 'card-tag';
+        tag.textContent = t;
+        tagsWrap.appendChild(tag);
+      }
+
+      info.append(top, name, sub, tagsWrap);
+      btn.append(thumb, info);
+
+      btn.addEventListener('click', () => {
+        selectInstrument(idx);
+        setCatalogOpen(false);
+      });
+      return btn;
+    }
+
+    function renderCatalogGrid() {
+      const q = searchQuery.trim().toLowerCase();
+      const matched = collection
+        .map((entry, idx) => ({ entry, idx }))
+        .filter(({ entry }) => matchesFilter(entry, activeFilter))
+        .filter(({ entry }) => !q || entrySearchText(entry).includes(q));
+
+      catalogCountEl.textContent = matched.length === collection.length
+        ? `${collection.length} guitars`
+        : `${matched.length} of ${collection.length} guitars`;
+
+      catalogBodyEl.replaceChildren();
+      if (!matched.length) {
+        const empty = document.createElement('div');
+        empty.className = 'catalog-empty';
+        empty.textContent = 'No guitars match that filter or search.';
+        catalogBodyEl.appendChild(empty);
+        return;
+      }
+
+      const sections = [];
+      if (groupMode === 'brand') {
+        const byBrand = new Map();
+        for (const item of matched) {
+          const b = item.entry.brand || 'Other';
+          if (!byBrand.has(b)) byBrand.set(b, []);
+          byBrand.get(b).push(item);
+        }
+        const sortedBrands = [...byBrand.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+        for (const [brand, items] of sortedBrands) {
+          sections.push({ label: `${brand} (${items.length})`, items });
+        }
+      } else {
+        const modeled = matched.filter(({ entry }) => !entry.placeholder);
+        const placeholders = matched.filter(({ entry }) => entry.placeholder);
+        for (const cat of CATEGORY_META) {
+          const items = modeled.filter(({ entry }) => entry.category === cat.key);
+          if (items.length) sections.push({ label: `${cat.label} (${items.length})`, items });
+        }
+        if (placeholders.length) {
+          sections.push({ label: `Awaiting Photos (${placeholders.length})`, items: placeholders });
+        }
+      }
+
+      for (const sec of sections) {
+        const wrap = document.createElement('section');
+        const head = document.createElement('div');
+        head.className = 'catalog-section-head';
+        head.textContent = sec.label;
+        const grid = document.createElement('div');
+        grid.className = 'catalog-grid';
+        for (const { entry, idx } of sec.items) {
+          grid.appendChild(createCatalogCard(entry, idx));
+        }
+        wrap.append(head, grid);
+        catalogBodyEl.appendChild(wrap);
+      }
+    }
+
+    function setCatalogOpen(open, focusSearch = false) {
+      catalogOpen = open;
+      catalogOverlay.classList.toggle('open', open);
+      catalogOverlay.setAttribute('aria-hidden', String(!open));
+      openCatalogBtn.setAttribute('aria-expanded', String(open));
+      if (open) {
+        hideHint();
+        renderCatalogFilters();
+        renderCatalogGrid();
+        if (focusSearch) {
+          requestAnimationFrame(() => {
+            if (!catalogOpen) return;
+            catalogSearchEl.focus();
+            catalogSearchEl.select();
+          });
+        } else {
+          const activeCard = catalogBodyEl.querySelector('.catalog-card.is-current');
+          if (activeCard) {
+            activeCard.scrollIntoView({ block: 'nearest' });
+            activeCard.focus({ preventScroll: true });
+          } else {
+            catalogCloseBtn.focus();
+          }
+        }
+      } else {
+        openCatalogBtn.focus();
+      }
     }
 
     function updateStage(step = 0, immediate = false) {
@@ -1922,34 +2889,93 @@
       renderDetails(entry);
       position.value = [current + 1, n]
         .map(num => String(num).padStart(2, '0')).join(' / ');
+      updateSwatchRail();
+      if (catalogOpen) renderCatalogGrid();
     }
 
     updateStage(0, true);
 
-    function navigate(step) {
+    function selectInstrument(targetIndex, stepHint = null) {
+      const n = collection.length;
+      const next = ((targetIndex % n) + n) % n;
+      if (next === current) return;
+      const forward = (next - current + n) % n;
+      const backward = (current - next + n) % n;
+      const dir = stepHint ?? (forward <= backward ? 1 : -1);
       targetSpinX = 0;
       targetSpinY = 0;
-      current = (current + step + collection.length) % collection.length;
-      updateStage(step, false);
+      current = next;
+      updateStage(dir, false);
       // Keep the current view shareable without adding a history entry per click.
       const url = new URL(location.href);
       url.searchParams.set('guitar', collection[current].id);
       history.replaceState(history.state, '', url);
     }
 
+    function navigate(step) {
+      selectInstrument(current + step, step);
+    }
+
     document.getElementById('prev').onclick = () => navigate(-1);
     document.getElementById('next').onclick = () => navigate(1);
+    openCatalogBtn.onclick = () => setCatalogOpen(!catalogOpen);
+    catalogCloseBtn.onclick = () => setCatalogOpen(false);
+    catalogOverlay.addEventListener('click', e => {
+      if (e.target === catalogOverlay) setCatalogOpen(false);
+    });
+    catalogSearchEl.addEventListener('input', () => {
+      searchQuery = catalogSearchEl.value;
+      catalogSearchClearBtn.classList.toggle('visible', searchQuery.length > 0);
+      renderCatalogGrid();
+    });
+    catalogSearchClearBtn.addEventListener('click', () => {
+      searchQuery = '';
+      catalogSearchEl.value = '';
+      catalogSearchClearBtn.classList.remove('visible');
+      renderCatalogGrid();
+      catalogSearchEl.focus();
+    });
+    groupTypeBtn.addEventListener('click', () => {
+      groupMode = 'type';
+      groupTypeBtn.setAttribute('aria-pressed', 'true');
+      groupBrandBtn.setAttribute('aria-pressed', 'false');
+      renderCatalogGrid();
+    });
+    groupBrandBtn.addEventListener('click', () => {
+      groupMode = 'brand';
+      groupBrandBtn.setAttribute('aria-pressed', 'true');
+      groupTypeBtn.setAttribute('aria-pressed', 'false');
+      renderCatalogGrid();
+    });
     toggleNeighborsBtn.onclick = () => {
       showNeighbors = !showNeighbors;
       toggleNeighborsBtn.setAttribute('aria-pressed', String(showNeighbors));
       hint.textContent = showNeighbors
-        ? 'Drag to Rotate • Scroll / Pinch to Zoom • Click Side Guitars to Switch'
-        : 'Drag to Rotate • Scroll / Pinch to Zoom';
+        ? 'Drag to Rotate • Scroll / Pinch to Zoom • Click Side Guitars or Press G to Browse All'
+        : 'Drag to Rotate • Scroll / Pinch to Zoom • Press G to Browse All';
       updateStage(0, false);
     };
 
     window.addEventListener('keydown', event => {
       if (event.altKey || event.metaKey || event.ctrlKey) return;
+      const inInput = event.target instanceof HTMLElement && event.target.matches('input, textarea');
+      if (event.key === 'Escape' && catalogOpen) {
+        event.preventDefault();
+        setCatalogOpen(false);
+        return;
+      }
+      if (inInput) return;
+      if (event.key === 'g' || event.key === 'G') {
+        event.preventDefault();
+        setCatalogOpen(!catalogOpen);
+        return;
+      }
+      if (event.key === '/') {
+        event.preventDefault();
+        setCatalogOpen(true, true);
+        return;
+      }
+      if (catalogOpen) return;
       if (event.key === 'ArrowLeft') navigate(-1);
       if (event.key === 'ArrowRight') navigate(1);
     });
