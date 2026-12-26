@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "prebuild": "node scripts/check-public-data.js index.html src public",
     "build": "vite build",
+    "postbuild": "node scripts/check-public-data.js dist",
     "preview": "vite preview"
   },
   "dependencies": {

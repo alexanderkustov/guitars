@@ -135,8 +135,8 @@ function createLaminatedNeckTexture(laminate = '3pc-maple') {
   return tex
 }
 
-// Rear Headstock Serial / Team J. Craft / Made in Japan Decal
-function createHeadstockBackDecal(modelCode, serial, subtitle = 'MADE IN JAPAN', teamJCraft = false) {
+// Rear headstock model, workshop and country of manufacture
+function createHeadstockBackDecal({ model, origin = 'MADE IN JAPAN', teamJCraft = false }) {
   const w = 512, h = 512
   const canvas = document.createElement('canvas')
   canvas.width = w; canvas.height = h
@@ -152,11 +152,9 @@ function createHeadstockBackDecal(modelCode, serial, subtitle = 'MADE IN JAPAN',
     ctx.fillRect(w * 0.24, 146, w * 0.52, 3)
   }
   ctx.font = '700 36px Arial, sans-serif'
-  ctx.fillText(modelCode, w / 2, 202)
-  ctx.font = '600 26px "Courier New", monospace'
-  ctx.fillText(serial, w / 2, 252)
+  ctx.fillText(model, w / 2, 202)
   ctx.font = '700 22px Arial, sans-serif'
-  ctx.fillText(subtitle, w / 2, 294)
+  ctx.fillText(origin, w / 2, 252)
 
   const tex = new T.CanvasTexture(canvas)
   tex.colorSpace = T.SRGBColorSpace
@@ -255,10 +253,8 @@ function createRG550NeckPlateTexture() {
   ctx.textAlign = 'center'
   ctx.font = 'italic 900 72px Georgia, serif'
   ctx.fillText('Ibanez', w / 2, 185)
-  ctx.font = '700 28px "Courier New", monospace'
-  ctx.fillText('F2418550', w / 2, 345)
   ctx.font = '600 22px Arial, sans-serif'
-  ctx.fillText('MADE IN JAPAN', w / 2, 392)
+  ctx.fillText('MADE IN JAPAN', w / 2, 320)
 
   const tex = new T.CanvasTexture(canvas)
   tex.colorSpace = T.SRGBColorSpace
@@ -291,7 +287,7 @@ export function buildIbanezModel(config) {
     knobCount = 2,
     headLogoInk = '#101114',
     headLogoSub = '',
-    backSerial = { model: 'RG550', serial: 'F2418550', sub: 'MADE IN JAPAN', teamJCraft: false }
+    headstockMark = { model: 'RG550' }
   } = config
 
   const isSaber = bodyStyle === 'saber'
@@ -591,10 +587,7 @@ export function buildIbanezModel(config) {
   logoPlane.position.set(0, 0.100, 0.00018)
   headGroup.add(logoPlane)
 
-  // Rear Headstock Serial / Team J. Craft / Made in Japan Decal
-  const backDecalTex = createHeadstockBackDecal(
-    backSerial.model, backSerial.serial, backSerial.sub, backSerial.teamJCraft
-  )
+  const backDecalTex = createHeadstockBackDecal(headstockMark)
   const backDecal = new T.Mesh(
     new T.PlaneGeometry(0.028, 0.036),
     new T.MeshBasicMaterial({ map: backDecalTex, transparent: true, depthWrite: false })
@@ -1132,7 +1125,7 @@ export function buildRG752M() {
     knobCount: 2,
     headLogoInk: '#101114',
     headLogoSub: 'Prestige',
-    backSerial: { model: 'RG752M', serial: 'F1927408', sub: 'MADE IN JAPAN', teamJCraft: true }
+    headstockMark: { model: 'RG752M', teamJCraft: true }
   })
 }
 
@@ -1156,7 +1149,7 @@ export function buildPGM301() {
     knobCount: 1,
     headLogoInk: '#19191a',
     headLogoSub: 'PGM Series',
-    backSerial: { model: 'PGM301', serial: 'F0619301', sub: 'MADE IN JAPAN', teamJCraft: true }
+    headstockMark: { model: 'PGM301', teamJCraft: true }
   })
 }
 
@@ -1178,7 +1171,7 @@ export function buildRG550Genesis() {
     knobStyle: 'strat',
     knobCount: 2,
     headLogoInk: '#101114',
-    backSerial: { model: 'RG550', serial: 'F2418550', sub: 'MADE IN JAPAN', teamJCraft: false }
+    headstockMark: { model: 'RG550' }
   })
 }
 
@@ -1200,6 +1193,6 @@ export function buildS1XXV() {
     knobStyle: 'dome',
     knobCount: 2,
     headLogoInk: '#101114',
-    backSerial: { model: 'S1XXV', serial: 'I12051825', sub: 'MADE IN INDONESIA', teamJCraft: false }
+    headstockMark: { model: 'S1XXV', origin: 'MADE IN INDONESIA' }
   })
 }

@@ -309,8 +309,6 @@ function createFenderNeckPlateTexture(variant) {
   ctx.fillText('Fender', w / 2, 238)
   ctx.font = '700 28px Arial, sans-serif'
   ctx.fillText(variant === 'red' ? 'CRAFTED IN JAPAN · ST71-YJM' : 'CORONA, CALIFORNIA · YJM USA', w / 2, 330)
-  ctx.font = '700 26px "Courier New", monospace'
-  ctx.fillText(variant === 'red' ? 'O 048291' : 'US 21084712', w / 2, 386)
 
   const tex = new T.CanvasTexture(canvas)
   tex.colorSpace = T.SRGBColorSpace

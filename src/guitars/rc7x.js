@@ -959,10 +959,8 @@ function createRC7XBackHeadDecal() {
   ctx.textAlign = 'center'
   ctx.font = '700 36px Arial, sans-serif'
   ctx.fillText('RC7X LAZER', w / 2, 178)
-  ctx.font = '600 26px "Courier New", monospace'
-  ctx.fillText('US100707', w / 2, 228)
   ctx.font = '700 22px Arial, sans-serif'
-  ctx.fillText('DEAN CUSTOM RUN', w / 2, 270)
+  ctx.fillText('DEAN CUSTOM RUN', w / 2, 228)
 
   const tex = new T.CanvasTexture(canvas)
   tex.colorSpace = T.SRGBColorSpace
