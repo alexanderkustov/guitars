@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { marshallWall } from './marshallWall.js'
+import { createAmpWall } from './ampWall.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
@@ -262,10 +262,12 @@ export function setupStudio(renderer, scene, camera) {
   bounceLight.position.set(0.2, -2.2, 1.1)
   scene.add(bounceLight)
 
-  // World-space backline with soft pools of stage light. Keep the guitar
-  // clear of the haze and let the camera zoom independently of the wall.
+  // World-space staggered multi-brand Wall of Sound (ENGL, Mesa Rectifier,
+  // Marshall, Neural DSP Gojira) with soft stage pools and gentle tube/LED glow.
+  const ampWall = createAmpWall()
   const backdropUniforms = {
-    wall: { value: marshallWall() },
+    wall: { value: ampWall.map },
+    glow: { value: ampWall.glowMap },
     brightness: { value: 1 }
   }
   const backdropMat = new T.ShaderMaterial({
@@ -280,21 +282,28 @@ export function setupStudio(renderer, scene, camera) {
     `,
     fragmentShader: `
       uniform sampler2D wall;
+      uniform sampler2D glow;
       uniform float brightness;
       varying vec2 stage;
       void main() {
         vec2 p = stage / 1.04;
-        vec2 uv = vec2(p.x, (p.y + 0.96) * 512.0 / 1160.0);
+        float uvY = (p.y + 0.96) * 512.0 / 1160.0;
+        float row = floor(uvY);
+        // Shift alternating vertical rows by 2 stacks so the wall feels truly infinite.
+        float rowShift = mod(abs(row), 2.0) * 0.5;
+        vec2 uv = vec2(p.x * 0.25 + rowShift, uvY);
         vec3 stack = texture2D(wall, uv).rgb;
-        float level = 0.84 + 0.16 * sin(dot(floor(uv), vec2(4.15, 2.6)));
+        vec3 lamps = texture2D(glow, uv).rgb;
+        float colCell = floor(p.x + rowShift * 4.0);
+        float level = 0.85 + 0.15 * sin(dot(vec2(colCell, row), vec2(4.15, 2.6)));
         float left = exp(-pow(abs(p.x + 2.2 - p.y * 0.46), 2.0) * 0.72);
         float right = exp(-pow(abs(p.x - 2.6 + p.y * 0.32), 2.0) * 0.65);
-        vec3 wash = vec3(0.17,0.18,0.24) + left * vec3(0.19,0.31,0.60)
+        vec3 wash = vec3(0.18,0.19,0.25) + left * vec3(0.19,0.31,0.60)
                   + right * vec3(0.50,0.20,0.13);
         vec3 haze = (left * vec3(0.009,0.018,0.046) + right * vec3(0.034,0.009,0.006))
                   * smoothstep(-1.3, 2.5, p.y);
         float fade = smoothstep(-1.05, -0.15, p.y) * (0.45 + 0.55 * smoothstep(0., 1.5, abs(p.x)));
-        vec3 col = (stack * wash * level + haze) * fade * brightness;
+        vec3 col = (stack * wash * level + lamps * 0.42 + haze) * fade * brightness;
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

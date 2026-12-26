@@ -1,9 +1,11 @@
 import { holyDiverPrint, webCoil, middlePickupLabel, jackDepth, jackSamples, addSaberJack, addZR } from './s1xxv.js'
-import { stringAction } from './stringAction.js'
-import { bobbinGeometry, pickupCapsule } from './pickups.js'
-import { ibanezDecal, ibanezHead, inlineTuners } from './headstocks.js'
-import { rgBody, aanjHeelLift } from './rgBody.js'
-import { carvedBody } from './carvedBody.js'
+import { stringAction } from '../lib/stringAction.js'
+import { bobbinGeometry, pickupCapsule } from '../lib/pickups.js'
+import { ibanezDecal, ibanezHead, inlineTuners } from '../lib/headstocks.js'
+import { rgBody, aanjHeelLift } from '../lib/rgBody.js'
+import { carvedBody } from '../lib/carvedBody.js'
+import { buildNeckShaft, buildFretboard, addStringSegments } from '../lib/neckBuilder.js'
+import { roundedRectShape } from '../lib/hardware.js'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {
@@ -15,7 +17,7 @@ import {
   createPlasticMaterial,
   createContactShadow,
   mulberry32
-} from './materials.js'
+} from '../lib/materials.js'
 
 // ============================================================================
 // ULTRA-DETAILED IBANEZ CUSTOM SHOP BUILDER (FRONT + BACK AUTHENTICITY)
@@ -42,23 +44,6 @@ const FB_END_Y = fretY(24) - 0.0075
 function fbSurfaceZ(x) {
   const drop = FB_RADIUS - Math.sqrt(Math.max(0.0001, FB_RADIUS * FB_RADIUS - x * x))
   return FB_BASE_Z + FB_CROWN - drop
-}
-
-function roundedRectShape(w, h, r) {
-  const hw = w * 0.5, hh = h * 0.5
-  const cr = Math.min(r, hw, hh)
-  const s = new T.Shape()
-  s.moveTo(-hw + cr, -hh)
-  s.lineTo(hw - cr, -hh)
-  s.quadraticCurveTo(hw, -hh, hw, -hh + cr)
-  s.lineTo(hw, hh - cr)
-  s.quadraticCurveTo(hw, hh, hw - cr, hh)
-  s.lineTo(-hw + cr, hh)
-  s.quadraticCurveTo(-hw, hh, -hw, hh - cr)
-  s.lineTo(-hw, -hh + cr)
-  s.quadraticCurveTo(-hw, -hh, -hw + cr, -hh)
-  s.closePath()
-  return s
 }
 
 // ============================================================================
@@ -480,136 +465,49 @@ export function buildIbanezModel(config) {
   // --------------------------------------------------------------------------
   // C. SCULPTED MULTI-PIECE WIZARD NECK (WITH VISIBLE WALNUT / WENGE STRIPES!)
   // --------------------------------------------------------------------------
-  {
-    const segY = 32, segU = 18
-    const positions = [], uvs = [], indices = []
-    const neckStartY = FB_END_Y + 0.008
-    const neckEndY = NUT_Y + 0.006
-    for (let j = 0; j <= segY; j++) {
-      const ty = j / segY
-      const y = T.MathUtils.lerp(neckStartY, neckEndY, ty)
-      const halfW = neckWidthAtY(y) * 0.5
-      const heelBlend = Math.pow(1 - T.MathUtils.clamp(ty * 4.4, 0, 1), 2)
-      const neckDepth = T.MathUtils.lerp(0.015, 0.0124, ty) + heelBlend * 0.012
-      for (let i = 0; i <= segU; i++) {
-        const u = i / segU
-        const theta = Math.PI * u
-        const x = -Math.cos(theta) * halfW
-        const z = -Math.pow(Math.sin(theta), 0.72) * neckDepth
-        positions.push(x, y, z)
-        uvs.push(u, ty * 2.2)
-      }
-    }
-    const stride = segU + 1
-    for (let j = 0; j < segY; j++) {
-      for (let i = 0; i < segU; i++) {
-        const a = j * stride + i, b = a + 1, c = a + stride, d = c + 1
-        indices.push(a, c, b, b, c, d)
-      }
-    }
-    const neckGeo = new T.BufferGeometry()
-    neckGeo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
-    neckGeo.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2))
-    neckGeo.setIndex(indices)
-    neckGeo.computeVertexNormals()
-    const neckMesh = new T.Mesh(neckGeo, satinNeckMat)
-    neckMesh.castShadow = true
-    neckMesh.receiveShadow = true
-    group.add(neckMesh)
-  }
+  group.add(buildNeckShaft({
+    yStart: FB_END_Y + 0.008,
+    yEnd: NUT_Y + 0.006,
+    widthAtY: neckWidthAtY,
+    depthFn: ty => T.MathUtils.lerp(0.015, 0.0124, ty) + Math.pow(1 - T.MathUtils.clamp(ty * 4.4, 0, 1), 2) * 0.012,
+    material: satinNeckMat,
+    segY: 32,
+    uvScaleY: 2.2,
+    profileExp: 0.72,
+    receiveShadow: true
+  }))
 
   // --------------------------------------------------------------------------
   // D. CURVED 430MM-RADIUS FRETBOARD + 24 CURVED FRETS + MODEL INLAYS + SIDE DOTS
   // --------------------------------------------------------------------------
-  const fbGroup = new T.Group()
-  group.add(fbGroup)
-
-  const fbSegX = 16, fbSegY = 24
-  const fbPos = [], fbUV = [], fbIdx = []
-  for (let j = 0; j <= fbSegY; j++) {
-    const ty = j / fbSegY
-    const y = T.MathUtils.lerp(FB_END_Y, NUT_Y, ty)
-    const halfW = neckWidthAtY(y) * 0.5
-    for (let i = 0; i <= fbSegX; i++) {
-      const u = i / fbSegX
-      const x = T.MathUtils.lerp(-halfW, halfW, u)
-      fbPos.push(x, y, fbSurfaceZ(x))
-      fbUV.push(u, ty * 2.4)
-    }
-  }
-  const fbStride = fbSegX + 1
-  for (let j = 0; j < fbSegY; j++) {
-    for (let i = 0; i < fbSegX; i++) {
-      const a = j * fbStride + i, b = a + 1, c = a + fbStride, d = c + 1
-      fbIdx.push(a, b, c, b, d, c)
-    }
-  }
-  const fbGeo = new T.BufferGeometry()
-  fbGeo.setAttribute('position', new T.Float32BufferAttribute(fbPos, 3))
-  fbGeo.setAttribute('uv', new T.Float32BufferAttribute(fbUV, 2))
-  fbGeo.setIndex(fbIdx)
-  fbGeo.computeVertexNormals()
-  const fbMesh = new T.Mesh(fbGeo, boardMat)
-  fbMesh.receiveShadow = true
-  fbGroup.add(fbMesh)
-
-  // Fretboard side skirts & bottom end cap
-  for (const s of [-1, 1]) {
-    const sPos = []
-    for (let i = 0; i <= 1; i++) {
-      const y = i === 0 ? FB_END_Y : NUT_Y
-      const x = s * neckWidthAtY(y) * 0.5
-      sPos.push(x, y, fbSurfaceZ(x), x, y, 0)
-    }
-    const sGeo = new T.BufferGeometry()
-    sGeo.setAttribute('position', new T.Float32BufferAttribute(sPos, 3))
-    sGeo.setIndex(s > 0 ? [0, 1, 2, 1, 3, 2] : [1, 0, 2, 3, 1, 2])
-    sGeo.computeVertexNormals()
-    fbGroup.add(new T.Mesh(sGeo, boardMat))
-  }
-  const fbCap = new T.Mesh(new T.BoxGeometry(endW, 0.002, FB_BASE_Z + 0.0014), boardMat)
-  fbCap.position.set(0, FB_END_Y, (FB_BASE_Z + 0.0014) * 0.5)
-  fbGroup.add(fbCap)
-
-  // 24 Curved Jumbo Frets
-  for (let n = 1; n <= 24; n++) {
-    const fy = fretY(n)
-    const halfW = neckWidthAtY(fy) * 0.5 - 0.0005
-    const pts = []
-    for (let k = 0; k <= 10; k++) {
-      const x = T.MathUtils.lerp(-halfW, halfW, k / 10)
-      pts.push(new T.Vector3(x, fy, fbSurfaceZ(x) + 0.0006))
-    }
-    const fGeo = new T.TubeGeometry(new T.CatmullRomCurve3(pts), 12, 0.00088, 8, false)
-    fbGroup.add(new T.Mesh(fGeo, chromeMat))
-  }
-
-  // Fretboard Dot Inlays & Side Dots
-  const inlayGeo = new T.CylinderGeometry(0.0028, 0.0028, 0.0005, 18)
-  inlayGeo.rotateX(Math.PI / 2)
   const inlayMat = inlayColor === 'yellow' ? yellowDotMat : blackPlastic
-
-  const sideDotGeo = new T.CylinderGeometry(0.0010, 0.0010, 0.0006, 12)
-  sideDotGeo.rotateZ(Math.PI / 2)
   const sideDotMat = boardWood === 'rosewood'
     ? (inlayColor === 'yellow' ? yellowDotMat : whitePlastic)
     : blackPlastic
-
-  for (const f of [3, 5, 7, 9, 12, 15, 17, 19, 21, 24]) {
-    const yMid = (fretY(f - 1) + fretY(f)) * 0.5
-    const xs = f % 12 === 0 ? [-0.0115, 0.0115] : [0]
-    for (const x of xs) {
-      const dot = new T.Mesh(inlayGeo, inlayMat)
-      dot.position.set(x, yMid, fbSurfaceZ(x) + 0.0001)
-      fbGroup.add(dot)
-    }
-    const xEdge = -neckWidthAtY(yMid) * 0.5 - 0.0002
-    for (const dy of (f === 12 || f === 24) ? [-0.0028, 0.0028] : [0]) {
-      const sd = new T.Mesh(sideDotGeo, sideDotMat)
-      sd.position.set(xEdge, yMid + dy, FB_BASE_Z * 0.58)
-      fbGroup.add(sd)
-    }
-  }
+  const fbGroup = buildFretboard({
+    yStart: FB_END_Y,
+    yEnd: NUT_Y,
+    widthAtY: neckWidthAtY,
+    surfaceZ: fbSurfaceZ,
+    baseZ: FB_BASE_Z,
+    endCapW: endW,
+    endCapDepth: 0.002,
+    material: boardMat,
+    uvScaleY: 2.4,
+    frets: 24,
+    fretY,
+    fretMat: chromeMat,
+    fretRadius: 0.00088,
+    fretLift: 0.0006,
+    fretInset: 0.0005,
+    dotFrets: [3, 5, 7, 9, 12, 15, 17, 19, 21, 24],
+    dotMat: inlayMat,
+    dotRadius: 0.0028,
+    sideDotFrets: [3, 5, 7, 9, 12, 15, 17, 19, 21, 24],
+    sideDotMat,
+    sideDotZ: FB_BASE_Z * 0.58
+  })
+  group.add(fbGroup)
 
   // Nut (Top-Lok III / Barless Top-Lok Locking Nut vs Standard PGM301 Nut)
   if (isLocking) {
@@ -1201,21 +1099,12 @@ export function buildIbanezModel(config) {
   // --------------------------------------------------------------------------
   for (let i = 0; i < strings; i++) {
     const { xNut, xBridge, yNut, zNut, zBridge, radius: r } = setup.strings[i]
-    const sMat = i < (strings === 7 ? 4 : 3) ? woundStringMat : plainStringMat
-
-    const pTail = new T.Vector3(xBridge, BRIDGE_Y - 0.014, 0.0072)
-    const pSaddle = new T.Vector3(xBridge, BRIDGE_Y, zBridge)
-    const pNut = new T.Vector3(xNut, yNut, zNut)
-    const pPost = tunerPostPositions[i]
-
-    for (const [a, b] of [[pTail, pSaddle], [pSaddle, pNut], [pNut, pPost]]) {
-      const dir = new T.Vector3().subVectors(b, a)
-      const len = dir.length()
-      const sMesh = new T.Mesh(new T.CylinderGeometry(r, r, len, 8, 1), sMat)
-      sMesh.position.copy(a).addScaledVector(dir, 0.5)
-      sMesh.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), dir.normalize())
-      group.add(sMesh)
-    }
+    addStringSegments(group, [
+      new T.Vector3(xBridge, BRIDGE_Y - 0.014, 0.0072),
+      new T.Vector3(xBridge, BRIDGE_Y, zBridge),
+      new T.Vector3(xNut, yNut, zNut),
+      tunerPostPositions[i]
+    ], r, i < (strings === 7 ? 4 : 3) ? woundStringMat : plainStringMat)
   }
 
   return group

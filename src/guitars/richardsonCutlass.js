@@ -1,9 +1,11 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { carvedBody, armPlane } from './carvedBody.js'
-import { inlineTuners } from './headstocks.js'
-import { bobbinGeometry } from './pickups.js'
-import { stringAction } from './stringAction.js'
+import { carvedBody, armPlane } from '../lib/carvedBody.js'
+import { inlineTuners } from '../lib/headstocks.js'
+import { bobbinGeometry } from '../lib/pickups.js'
+import { stringAction } from '../lib/stringAction.js'
+import { createScaleMetrics, buildNeckShaft, buildFretboard, addStringSegments } from '../lib/neckBuilder.js'
+import { createDecalMesh, addStrapPin, addBatteryBox, addDomeKnob, createScrewGeometry } from '../lib/hardware.js'
 import {
   heightCanvasToNormalTexture,
   getLacquerMicroMaps,
@@ -13,7 +15,7 @@ import {
   createPlasticMaterial,
   createContactShadow,
   mulberry32
-} from './materials.js'
+} from '../lib/materials.js'
 
 // ============================================================================
 // ERNIE BALL MUSIC MAN JASON RICHARDSON SIGNATURE CUTLASS 6 — MAJORA PURPLE
@@ -31,30 +33,28 @@ import {
 //   push-in gold arm), gold 3-way toggle, 2 knurled gold push/push dome knobs
 // ============================================================================
 
-const SCALE = 0.648
-const BRIDGE_Y = -0.154
-const NUT_Y = BRIDGE_Y + SCALE // +0.494
 const BODY_THICK = 0.0445
 const NUT_W = 0.043
 const FB_END_W = 0.0575
-const FB_RADIUS = 0.381        // 15" Music Man Richardson fretboard radius
 const FB_BASE_Z = 0.0056
-const FB_CROWN = 0.0020
-
-function fretY(n) {
-  return NUT_Y - SCALE * (1 - Math.pow(2, -n / 12))
-}
-const FB_END_Y = fretY(24) - 0.0065 // ~ +0.001
-
-function neckWidthAtY(y) {
-  const t = T.MathUtils.clamp((NUT_Y - y) / (NUT_Y - FB_END_Y), 0, 1)
-  return T.MathUtils.lerp(NUT_W, FB_END_W, t)
-}
-
-function fbSurfaceZ(x) {
-  const drop = FB_RADIUS - Math.sqrt(Math.max(0.0001, FB_RADIUS * FB_RADIUS - x * x))
-  return FB_BASE_Z + FB_CROWN - drop
-}
+const {
+  bridgeY: BRIDGE_Y,
+  nutY: NUT_Y,
+  fbEndY: FB_END_Y,
+  fretY,
+  neckWidthAtY,
+  fbSurfaceZ
+} = createScaleMetrics({
+  scale: 0.648,
+  bridgeY: -0.154,
+  nutW: NUT_W,
+  fbEndW: FB_END_W,
+  frets: 24,
+  fbEndMargin: 0.0065,
+  radius: 0.381,
+  fbBaseZ: FB_BASE_Z,
+  fbCrown: 0.0020
+})
 
 // Jason Richardson Cutlass 6 double-cutaway flat-face outline (mm, +7mm edge roll)
 const CUTLASS_OUTLINE_MM = [
@@ -313,18 +313,6 @@ function createRoastedFlamedMapleTextures() {
   return { map, normalMap }
 }
 
-function makeDecal(w, h, draw) {
-  const c = document.createElement('canvas')
-  c.width = w; c.height = h
-  const ctx = c.getContext('2d')
-  ctx.clearRect(0, 0, w, h)
-  draw(ctx, w, h)
-  const tex = new T.CanvasTexture(c)
-  tex.colorSpace = T.SRGBColorSpace
-  tex.anisotropy = 8
-  return tex
-}
-
 // ============================================================================
 // 2. BUILD MUSIC MAN JASON RICHARDSON CUTLASS 6 (MAJORA PURPLE)
 // ============================================================================
@@ -404,8 +392,7 @@ export function buildRichardsonCutlass() {
   const woundStringMat = new T.MeshStandardMaterial({ color: 0xcbd0d8, metalness: 0.92, roughness: 0.30 })
   const plainStringMat = new T.MeshStandardMaterial({ color: 0xedf2f8, metalness: 0.98, roughness: 0.14 })
 
-  const screwGeo = new T.CylinderGeometry(0.00145, 0.00145, 0.0009, 12)
-  screwGeo.rotateX(Math.PI / 2)
+  const screwGeo = createScrewGeometry(0.00145, 0.0009, 12)
 
   // --------------------------------------------------------------------------
   // A. SCULPTED CUTLASS BODY (MAJORA PURPLE BURL + NATURAL EDGE + DARK PLUM BACK)
@@ -434,87 +421,44 @@ export function buildRichardsonCutlass() {
   // --------------------------------------------------------------------------
   // B. ROASTED FLAMED MAPLE NECK & 24-FRET BOARD (CENTERED WHITE DOTS, SPOKE WHEEL)
   // --------------------------------------------------------------------------
-  {
-    const segY = 36, segU = 20
-    const positions = [], uvs = [], indices = []
-    for (let j = 0; j <= segY; j++) {
-      const ty = j / segY
-      const y = T.MathUtils.lerp(0.012, NUT_Y + 0.006, ty)
-      const halfW = neckWidthAtY(y) * 0.5
-      const heel = 1 - T.MathUtils.smoothstep(y, 0.042, 0.112)
-      const depth = T.MathUtils.lerp(0.0165, 0.0145, ty) + heel * 0.018
-      for (let i = 0; i <= segU; i++) {
-        const u = i / segU, theta = Math.PI * u
-        positions.push(-Math.cos(theta) * halfW, y, -Math.pow(Math.sin(theta), 0.76) * depth)
-        uvs.push(u, ty * 2.2)
-      }
-    }
-    const stride = segU + 1
-    for (let j = 0; j < segY; j++) {
-      for (let i = 0; i < segU; i++) {
-        const a = j * stride + i, b = a + 1, c = a + stride, d = c + 1
-        indices.push(a, c, b, b, c, d)
-      }
-    }
-    const neckGeo = new T.BufferGeometry()
-    neckGeo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
-    neckGeo.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2))
-    neckGeo.setIndex(indices)
-    neckGeo.computeVertexNormals()
-    const neckMesh = new T.Mesh(neckGeo, roastedMapleMat)
-    neckMesh.castShadow = true
-    group.add(neckMesh)
-  }
+  group.add(buildNeckShaft({
+    yStart: 0.012,
+    yEnd: NUT_Y + 0.006,
+    widthAtY: neckWidthAtY,
+    depthFn: (ty, y) => T.MathUtils.lerp(0.0165, 0.0145, ty) + (1 - T.MathUtils.smoothstep(y, 0.042, 0.112)) * 0.018,
+    material: roastedMapleMat,
+    segY: 36,
+    segU: 20,
+    uvScaleY: 2.2,
+    profileExp: 0.76
+  }))
 
-  // 15"-Radius Roasted Flamed Maple Fretboard
-  const fbGroup = new T.Group()
+  const fbGroup = buildFretboard({
+    yStart: FB_END_Y,
+    yEnd: NUT_Y,
+    widthAtY: neckWidthAtY,
+    surfaceZ: fbSurfaceZ,
+    baseZ: FB_BASE_Z,
+    endCapW: FB_END_W,
+    material: roastedMapleMat,
+    segY: 28,
+    uvScaleY: 2.4,
+    frets: 24,
+    fretY,
+    fretMat: chromeMat,
+    fretRadius: 0.00086,
+    fretLift: 0.0006,
+    fretInset: 0.0005,
+    fretSamples: 12,
+    dotFrets: [3, 5, 7, 9, 12, 15, 17, 19, 21, 24],
+    dotMat: pearlMat,
+    dotRadius: 0.0027,
+    sideDotFrets: [3, 5, 7, 9, 12, 15, 17, 19, 21, 24],
+    sideDotMat: pearlMat,
+    sideDotZ: FB_BASE_Z * 0.58,
+    sideDotDoubleSpacing: 0.0026
+  })
   group.add(fbGroup)
-
-  const fbSegX = 16, fbSegY = 28
-  const fbPos = [], fbUV = [], fbIdx = []
-  for (let j = 0; j <= fbSegY; j++) {
-    const ty = j / fbSegY
-    const y = T.MathUtils.lerp(FB_END_Y, NUT_Y, ty)
-    const halfW = neckWidthAtY(y) * 0.5
-    for (let i = 0; i <= fbSegX; i++) {
-      const u = i / fbSegX
-      const x = T.MathUtils.lerp(-halfW, halfW, u)
-      fbPos.push(x, y, fbSurfaceZ(x))
-      fbUV.push(u, ty * 2.4)
-    }
-  }
-  const fbStride = fbSegX + 1
-  for (let j = 0; j < fbSegY; j++) {
-    for (let i = 0; i < fbSegX; i++) {
-      const a = j * fbStride + i, b = a + 1, c = a + fbStride, d = c + 1
-      fbIdx.push(a, b, c, b, d, c)
-    }
-  }
-  const fbGeo = new T.BufferGeometry()
-  fbGeo.setAttribute('position', new T.Float32BufferAttribute(fbPos, 3))
-  fbGeo.setAttribute('uv', new T.Float32BufferAttribute(fbUV, 2))
-  fbGeo.setIndex(fbIdx)
-  fbGeo.computeVertexNormals()
-  const fbMesh = new T.Mesh(fbGeo, roastedMapleMat)
-  fbMesh.receiveShadow = true
-  fbGroup.add(fbMesh)
-
-  for (const s of [-1, 1]) {
-    const sPos = []
-    for (let i = 0; i <= 1; i++) {
-      const y = i === 0 ? FB_END_Y : NUT_Y
-      const x = s * neckWidthAtY(y) * 0.5
-      sPos.push(x, y, fbSurfaceZ(x), x, y, 0)
-    }
-    const sGeo = new T.BufferGeometry()
-    sGeo.setAttribute('position', new T.Float32BufferAttribute(sPos, 3))
-    sGeo.setIndex(s > 0 ? [0, 1, 2, 1, 3, 2] : [1, 0, 2, 3, 1, 2])
-    sGeo.computeVertexNormals()
-    fbGroup.add(new T.Mesh(sGeo, roastedMapleMat))
-  }
-  const fbCap = new T.Mesh(new T.BoxGeometry(FB_END_W, 0.0022, FB_BASE_Z + 0.0014), roastedMapleMat)
-  fbCap.position.set(0, FB_END_Y, (FB_BASE_Z + 0.0014) * 0.5)
-  fbGroup.add(fbCap)
 
   // Music Man Gold Spoke-Wheel Truss Rod Adjuster right at the heel end of the 24th fret (Photo 12!)
   const wheel = new T.Mesh(new T.CylinderGeometry(0.0052, 0.0052, 0.0044, 20), goldMat)
@@ -525,39 +469,6 @@ export function buildRichardsonCutlass() {
   wheelHole.rotation.x = Math.PI / 2
   wheelHole.position.set(0, FB_END_Y - 0.0038, 0.0049)
   group.add(wheelHole)
-
-  // 24 Stainless Frets + Centered White/Pearloid Dot Inlays (double at 12 & 24, Photos 11 & 13!)
-  const dotGeo = new T.CylinderGeometry(0.0027, 0.0027, 0.00045, 20)
-  dotGeo.rotateX(Math.PI / 2)
-  const sdGeo = new T.CylinderGeometry(0.0010, 0.0010, 0.0006, 12)
-  sdGeo.rotateZ(Math.PI / 2)
-
-  for (let n = 1; n <= 24; n++) {
-    const fy = fretY(n)
-    const halfW = neckWidthAtY(fy) * 0.5 - 0.0005
-    const pts = []
-    for (let k = 0; k <= 12; k++) {
-      const x = T.MathUtils.lerp(-halfW, halfW, k / 12)
-      pts.push(new T.Vector3(x, fy, fbSurfaceZ(x) + 0.0006))
-    }
-    fbGroup.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 12, 0.00086, 8, false), chromeMat))
-
-    if ([3, 5, 7, 9, 12, 15, 17, 19, 21, 24].includes(n)) {
-      const yMid = (fretY(n - 1) + fy) * 0.5
-      const xs = n % 12 === 0 ? [-0.0115, 0.0115] : [0]
-      for (const dx of xs) {
-        const dot = new T.Mesh(dotGeo, pearlMat)
-        dot.position.set(dx, yMid, fbSurfaceZ(dx) + 0.00008)
-        fbGroup.add(dot)
-      }
-      const xEdge = -neckWidthAtY(yMid) * 0.5 - 0.0002
-      for (const dy of n % 12 === 0 ? [-0.0026, 0.0026] : [0]) {
-        const sd = new T.Mesh(sdGeo, pearlMat)
-        sd.position.set(xEdge, yMid + dy, FB_BASE_Z * 0.58)
-        fbGroup.add(sd)
-      }
-    }
-  }
 
   // 43mm Black Compensated Music Man Nut
   const nutMesh = new T.Mesh(new RoundedBoxGeometry(NUT_W + 0.0005, 0.0042, 0.0064, 2, 0.0006), blackPlastic)
@@ -595,18 +506,16 @@ export function buildRichardsonCutlass() {
   ]
 
   // Cream/gold "ERNIE BALL MUSIC MAN" + cursive "Cutlass" crest logo (Photo 13!)
-  const headLogoTex = makeDecal(512, 1024, (ctx, w, h) => {
+  const headLogo = createDecalMesh(0.048, 0.120, 512, 1024, (ctx, w, h) => {
     ctx.fillStyle = '#f3e5c4'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    // Cursive "Cutlass" script on rounded upper tip
     ctx.save()
     ctx.translate(w * 0.62, h * 0.145)
     ctx.rotate(-0.24)
     ctx.font = 'italic 700 66px "Snell Roundhand", "Brush Script MT", Georgia, serif'
     ctx.fillText('Cutlass', 0, 0)
     ctx.restore()
-    // Vertical "ERNIE BALL / MUSIC MAN" along center spine
     ctx.save()
     ctx.translate(w * 0.50, h * 0.62)
     ctx.rotate(-Math.PI / 2)
@@ -616,10 +525,6 @@ export function buildRichardsonCutlass() {
     ctx.fillText('ERNIE BALL', -44, -22)
     ctx.restore()
   })
-  const headLogo = new T.Mesh(
-    new T.PlaneGeometry(0.048, 0.120),
-    new T.MeshBasicMaterial({ map: headLogoTex, transparent: true, alphaTest: 0.05, depthWrite: false })
-  )
   headLogo.position.set(0.001, 0.072, 0.0005)
   head.add(headLogo)
 
@@ -726,16 +631,12 @@ export function buildRichardsonCutlass() {
   }
 
   // Engraved "Music Man" script on the front gold bridge lip (Photo 12!)
-  const mmBridgeTex = makeDecal(512, 128, (ctx, w, h) => {
+  const mmBridgeLabel = createDecalMesh(0.038, 0.0095, 512, 128, (ctx, w, h) => {
     ctx.fillStyle = '#4e3b14'
     ctx.font = 'italic 700 66px Georgia, serif'
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
     ctx.fillText('Music Man', w / 2, h / 2)
-  })
-  const mmBridgeLabel = new T.Mesh(
-    new T.PlaneGeometry(0.038, 0.0095),
-    new T.MeshBasicMaterial({ map: mmBridgeTex, transparent: true, alphaTest: 0.08, depthWrite: false })
-  )
+  }, { alphaTest: 0.08 })
   mmBridgeLabel.position.set(-0.002, 0.0105, 0.0067)
   tremGroup.add(mmBridgeLabel)
 
@@ -770,20 +671,12 @@ export function buildRichardsonCutlass() {
       group.add(hs)
     }
 
-    const sMat = i < 3 ? woundStringMat : plainStringMat
-    const pBack = new T.Vector3(s.xBridge, s.yBridge - 0.011, s.zBridge - 0.0024)
-    const pSaddle = new T.Vector3(s.xBridge, s.yBridge, s.zBridge)
-    const pNut = new T.Vector3(s.xNut, s.yNut, s.zNut)
-    const pPost = posts[i]
-
-    for (const [a, b] of [[pBack, pSaddle], [pSaddle, pNut], [pNut, pPost]]) {
-      const dir = new T.Vector3().subVectors(b, a)
-      const len = dir.length()
-      const sMesh = new T.Mesh(new T.CylinderGeometry(s.radius, s.radius, len, 8, 1), sMat)
-      sMesh.position.copy(a).addScaledVector(dir, 0.5)
-      sMesh.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), dir.normalize())
-      group.add(sMesh)
-    }
+    addStringSegments(group, [
+      new T.Vector3(s.xBridge, s.yBridge - 0.011, s.zBridge - 0.0024),
+      new T.Vector3(s.xBridge, s.yBridge, s.zBridge),
+      new T.Vector3(s.xNut, s.yNut, s.zNut),
+      posts[i]
+    ], s.radius, i < 3 ? woundStringMat : plainStringMat)
   })
 
   // --------------------------------------------------------------------------
@@ -814,19 +707,7 @@ export function buildRichardsonCutlass() {
 
   // Two Polished Gold Knurled Metal Dome Knobs (Volume w/ 20dB boost + Tone w/ coil tap, Photo 12!)
   for (const [kx, ky] of [[0.104, -0.118], [0.120, -0.174]]) {
-    const kg = new T.Group()
-    kg.position.set(kx, ky, 0)
-    group.add(kg)
-
-    const kAO = createContactShadow(0.032, 0.032, 0.54)
-    kAO.position.z = 0.0003; kg.add(kAO)
-
-    const cyl = new T.Mesh(new T.CylinderGeometry(0.0096, 0.0098, 0.0145, 32), knurledGoldMat)
-    cyl.rotation.x = Math.PI / 2; cyl.position.z = 0.0080; cyl.castShadow = true; kg.add(cyl)
-    const dome = new T.Mesh(new T.SphereGeometry(0.0096, 28, 14), goldMat)
-    dome.scale.z = 0.28
-    dome.position.z = 0.0152
-    kg.add(dome)
+    addDomeKnob(group, { pos: [kx, ky, 0], bodyMat: knurledGoldMat, topMat: goldMat, shadowOpacity: 0.54 })
   }
 
   // --------------------------------------------------------------------------
@@ -864,9 +745,7 @@ export function buildRichardsonCutlass() {
   group.add(ctrlCover)
 
   // Recessed 9V active 20dB boost battery box
-  const battBox = new T.Mesh(new RoundedBoxGeometry(0.064, 0.030, 0.0028, 2, 0.0015), blackPlastic)
-  battBox.position.set(-0.006, -0.226, backZ - 0.0010)
-  group.add(battBox)
+  addBatteryBox(group, { pos: [-0.006, -0.226, backZ - 0.0010], w: 0.064, h: 0.030, radius: 0.0015, material: blackPlastic })
 
   // Gold Rim Output Jack (lower treble bout) & Gold Strap Pins
   const jackGroup = new T.Group()
@@ -879,14 +758,7 @@ export function buildRichardsonCutlass() {
   jHole.rotation.x = Math.PI / 2; jHole.position.z = 0.001; jackGroup.add(jHole)
 
   for (const [px, py, rotZ] of [[-0.116, 0.163, 0.08], [-0.008, -0.302, Math.PI]]) {
-    const pin = new T.Group()
-    pin.position.set(px, py, -BODY_THICK * 0.5)
-    pin.rotation.z = rotZ
-    group.add(pin)
-    const stem = new T.Mesh(new T.CylinderGeometry(0.0036, 0.0048, 0.0085, 18), goldMat)
-    stem.position.y = 0.004; pin.add(stem)
-    const cap = new T.Mesh(new T.CylinderGeometry(0.0062, 0.0040, 0.0038, 20), goldMat)
-    cap.position.y = 0.009; pin.add(cap)
+    addStrapPin(group, { pos: [px, py, -BODY_THICK * 0.5], rotZ, material: goldMat, capRBot: 0.0040, capH: 0.0038 })
   }
 
   return group

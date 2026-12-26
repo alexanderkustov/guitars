@@ -1,8 +1,8 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { carvedBody, armPlane } from './carvedBody.js'
-import { inlineTuners } from './headstocks.js'
-import { createWoodMaterial, createContactShadow, getLacquerMicroMaps, mulberry32 } from './materials.js'
+import { carvedBody, armPlane } from '../lib/carvedBody.js'
+import { inlineTuners } from '../lib/headstocks.js'
+import { createWoodMaterial, createContactShadow, getLacquerMicroMaps, mulberry32 } from '../lib/materials.js'
 
 // Classic JP7 with the chrome piezo bridge and matching head. Dimensions in
 // mm from the end of the rosewood board. The 10 mm roll surrounds this face.

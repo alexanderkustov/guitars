@@ -1,7 +1,9 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { carvedBody } from './carvedBody.js'
-import { bobbinGeometry } from './pickups.js'
+import { carvedBody } from '../lib/carvedBody.js'
+import { bobbinGeometry } from '../lib/pickups.js'
+import { createScaleMetrics, buildNeckShaft, buildFretboard, addStringSegments } from '../lib/neckBuilder.js'
+import { createCanvasTexture, createDecalMesh, addStrapPin, addCavityPlate, createScrewGeometry, sampleBodyRim } from '../lib/hardware.js'
 import {
   heightCanvasToNormalTexture,
   getWoodPBR,
@@ -10,7 +12,7 @@ import {
   createPlasticMaterial,
   createContactShadow,
   mulberry32
-} from './materials.js'
+} from '../lib/materials.js'
 
 // ============================================================================
 // GIBSON LES PAUL BFG — TRANSPARENT CHERRY (2007–2008)
@@ -29,31 +31,29 @@ import {
 //   Les Paul BFG script and 3+3 satin-chrome Grover kidney-bean tuners
 // ============================================================================
 
-const SCALE = 0.62865
-const BRIDGE_Y = -0.145
 const TAIL_Y = -0.186
-const NUT_Y = BRIDGE_Y + SCALE // +0.48365
 const BODY_THICK = 0.056       // 56mm at carved archtop crown (~44mm at outer rim)
 const NUT_W = 0.043
 const FB_END_W = 0.057
-const FB_RADIUS = 0.305        // 12" Gibson fretboard radius
 const FB_BASE_Z = 0.0074
-const FB_CROWN = 0.0022
-
-function fretY(n) {
-  return NUT_Y - SCALE * (1 - Math.pow(2, -n / 12))
-}
-const FB_END_Y = fretY(22) - 0.006 // ~ +0.0253
-
-function neckWidthAtY(y) {
-  const t = T.MathUtils.clamp((NUT_Y - y) / (NUT_Y - FB_END_Y), 0, 1)
-  return T.MathUtils.lerp(NUT_W, FB_END_W, t)
-}
-
-function fbSurfaceZ(x) {
-  const drop = FB_RADIUS - Math.sqrt(Math.max(0.0001, FB_RADIUS * FB_RADIUS - x * x))
-  return FB_BASE_Z + FB_CROWN - drop
-}
+const {
+  bridgeY: BRIDGE_Y,
+  nutY: NUT_Y,
+  fbEndY: FB_END_Y,
+  fretY,
+  neckWidthAtY,
+  fbSurfaceZ
+} = createScaleMetrics({
+  scale: 0.62865,
+  bridgeY: -0.145,
+  nutW: NUT_W,
+  fbEndW: FB_END_W,
+  frets: 22,
+  fbEndMargin: 0.006,
+  radius: 0.305,
+  fbBaseZ: FB_BASE_Z,
+  fbCrown: 0.0022
+})
 
 // Classic Gibson Les Paul single-cutaway silhouette (mm relative to y=0, +3mm roll)
 const LP_OUTLINE_MM = [
@@ -279,18 +279,6 @@ function createBfgMahoganyTextures() {
   return { map, normalMap }
 }
 
-function makeCanvasTex(w, h, draw) {
-  const c = document.createElement('canvas')
-  c.width = w; c.height = h
-  const ctx = c.getContext('2d')
-  ctx.clearRect(0, 0, w, h)
-  draw(ctx, w, h)
-  const tex = new T.CanvasTexture(c)
-  tex.colorSpace = T.SRGBColorSpace
-  tex.anisotropy = 8
-  return tex
-}
-
 // ============================================================================
 // 2. BUILD GIBSON LES PAUL BFG (TRANSPARENT CHERRY)
 // ============================================================================
@@ -383,8 +371,7 @@ export function buildLesPaulBfg() {
   const woundStringMat = new T.MeshStandardMaterial({ color: 0xcbd0d8, metalness: 0.92, roughness: 0.30 })
   const plainStringMat = new T.MeshStandardMaterial({ color: 0xedf1f7, metalness: 0.98, roughness: 0.14 })
 
-  const screwGeo = new T.CylinderGeometry(0.0014, 0.0014, 0.001, 10)
-  screwGeo.rotateX(Math.PI / 2)
+  const screwGeo = createScrewGeometry(0.0014, 0.001)
 
   // --------------------------------------------------------------------------
   // A. CARVED ARCHTOP LES PAUL BODY (RAW CHERRY MAPLE CAP + DARK MAHOGANY BACK)
@@ -405,111 +392,35 @@ export function buildLesPaulBfg() {
   // --------------------------------------------------------------------------
   // B. SET-IN MAHOGANY NECK + UNBOUND ROSEWOOD BOARD (22 FRETS, NO INLAYS!)
   // --------------------------------------------------------------------------
-  {
-    const segY = 30, segU = 18
-    const positions = [], uvs = [], indices = []
-    for (let j = 0; j <= segY; j++) {
-      const ty = j / segY
-      const y = T.MathUtils.lerp(0.068, NUT_Y + 0.006, ty)
-      const halfW = neckWidthAtY(y) * 0.5
-      const heelBlend = Math.pow(1 - T.MathUtils.clamp(ty * 4.5, 0, 1), 2)
-      const neckDepth = T.MathUtils.lerp(0.0215, 0.0175, ty) + heelBlend * 0.028
-      for (let i = 0; i <= segU; i++) {
-        const u = i / segU, theta = Math.PI * u
-        positions.push(-Math.cos(theta) * halfW, y, -Math.pow(Math.sin(theta), 0.78) * neckDepth)
-        uvs.push(u, ty * 2.0)
-      }
-    }
-    const stride = segU + 1
-    for (let j = 0; j < segY; j++) {
-      for (let i = 0; i < segU; i++) {
-        const a = j * stride + i, b = a + 1, c = a + stride, d = c + 1
-        indices.push(a, c, b, b, c, d)
-      }
-    }
-    const neckGeo = new T.BufferGeometry()
-    neckGeo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
-    neckGeo.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2))
-    neckGeo.setIndex(indices)
-    neckGeo.computeVertexNormals()
-    const neckMesh = new T.Mesh(neckGeo, mahoganyMat)
-    neckMesh.castShadow = true
-    group.add(neckMesh)
-  }
+  group.add(buildNeckShaft({
+    yStart: 0.068,
+    yEnd: NUT_Y + 0.006,
+    widthAtY: neckWidthAtY,
+    depthFn: ty => T.MathUtils.lerp(0.0215, 0.0175, ty) + Math.pow(1 - T.MathUtils.clamp(ty * 4.5, 0, 1), 2) * 0.028,
+    material: mahoganyMat
+  }))
 
-  // Unbound 12"-radius Rosewood Fretboard
-  const fbGroup = new T.Group()
+  const fbGroup = buildFretboard({
+    yStart: FB_END_Y,
+    yEnd: NUT_Y,
+    widthAtY: neckWidthAtY,
+    surfaceZ: fbSurfaceZ,
+    baseZ: FB_BASE_Z,
+    sideBottomZ: -0.002,
+    endCapW: FB_END_W,
+    endCapHeight: FB_BASE_Z + 0.004,
+    endCapCenterZ: (FB_BASE_Z - 0.002) * 0.5,
+    material: rosewoodMat,
+    frets: 22,
+    fretY,
+    fretMat: fretChromeMat,
+    fretRadius: 0.00086,
+    fretLift: 0.0006,
+    fretInset: 0.0005,
+    sideDotFrets: [3, 5, 7, 9, 12, 15, 17, 19, 21],
+    sideDotMat: creamPlastic
+  })
   group.add(fbGroup)
-
-  const fbSegX = 16, fbSegY = 24
-  const fbPos = [], fbUV = [], fbIdx = []
-  for (let j = 0; j <= fbSegY; j++) {
-    const ty = j / fbSegY
-    const y = T.MathUtils.lerp(FB_END_Y, NUT_Y, ty)
-    const halfW = neckWidthAtY(y) * 0.5
-    for (let i = 0; i <= fbSegX; i++) {
-      const u = i / fbSegX
-      const x = T.MathUtils.lerp(-halfW, halfW, u)
-      fbPos.push(x, y, fbSurfaceZ(x))
-      fbUV.push(u, ty * 2.2)
-    }
-  }
-  const fbStride = fbSegX + 1
-  for (let j = 0; j < fbSegY; j++) {
-    for (let i = 0; i < fbSegX; i++) {
-      const a = j * fbStride + i, b = a + 1, c = a + fbStride, d = c + 1
-      fbIdx.push(a, b, c, b, d, c)
-    }
-  }
-  const fbGeo = new T.BufferGeometry()
-  fbGeo.setAttribute('position', new T.Float32BufferAttribute(fbPos, 3))
-  fbGeo.setAttribute('uv', new T.Float32BufferAttribute(fbUV, 2))
-  fbGeo.setIndex(fbIdx)
-  fbGeo.computeVertexNormals()
-  const fbMesh = new T.Mesh(fbGeo, rosewoodMat)
-  fbMesh.receiveShadow = true
-  fbGroup.add(fbMesh)
-
-  for (const s of [-1, 1]) {
-    const sPos = []
-    for (let i = 0; i <= 1; i++) {
-      const y = i === 0 ? FB_END_Y : NUT_Y
-      const x = s * neckWidthAtY(y) * 0.5
-      sPos.push(x, y, fbSurfaceZ(x), x, y, -0.002)
-    }
-    const sGeo = new T.BufferGeometry()
-    sGeo.setAttribute('position', new T.Float32BufferAttribute(sPos, 3))
-    sGeo.setIndex(s > 0 ? [0, 1, 2, 1, 3, 2] : [1, 0, 2, 3, 1, 2])
-    sGeo.computeVertexNormals()
-    fbGroup.add(new T.Mesh(sGeo, rosewoodMat))
-  }
-  const fbCap = new T.Mesh(new T.BoxGeometry(FB_END_W, 0.0022, FB_BASE_Z + 0.004), rosewoodMat)
-  fbCap.position.set(0, FB_END_Y, (FB_BASE_Z - 0.002) * 0.5)
-  fbGroup.add(fbCap)
-
-  // 22 Medium-Jumbo Frets + White Side Dots ONLY (no face inlays on BFG!)
-  const sdGeo = new T.CylinderGeometry(0.0010, 0.0010, 0.0006, 12)
-  sdGeo.rotateZ(Math.PI / 2)
-  for (let n = 1; n <= 22; n++) {
-    const fy = fretY(n)
-    const halfW = neckWidthAtY(fy) * 0.5 - 0.0005
-    const pts = []
-    for (let k = 0; k <= 10; k++) {
-      const x = T.MathUtils.lerp(-halfW, halfW, k / 10)
-      pts.push(new T.Vector3(x, fy, fbSurfaceZ(x) + 0.0006))
-    }
-    fbGroup.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 12, 0.00086, 8, false), fretChromeMat))
-
-    if ([3, 5, 7, 9, 12, 15, 17, 19, 21].includes(n)) {
-      const yMid = (fretY(n - 1) + fy) * 0.5
-      const xEdge = -neckWidthAtY(yMid) * 0.5 - 0.0002
-      for (const dy of n === 12 ? [-0.0028, 0.0028] : [0]) {
-        const sd = new T.Mesh(sdGeo, creamPlastic)
-        sd.position.set(xEdge, yMid + dy, FB_BASE_Z * 0.56)
-        fbGroup.add(sd)
-      }
-    }
-  }
 
   // 43mm Black Nut
   const nutMesh = new T.Mesh(new RoundedBoxGeometry(NUT_W + 0.0006, 0.0046, 0.0068, 2, 0.0007), blackPlastic)
@@ -551,7 +462,7 @@ export function buildLesPaulBfg() {
   headGroup.add(new T.Mesh(headBackGeo, mahoganyMat))
 
   // Silver-grey silkscreen "Gibson" + vertical "Les Paul BFG" (matches Photo 3!)
-  const headDecalTex = makeCanvasTex(512, 1024, (ctx, w, h) => {
+  const headDecal = createDecalMesh(0.068, 0.145, 512, 1024, (ctx, w, h) => {
     ctx.fillStyle = '#d4d6dc'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
@@ -567,10 +478,6 @@ export function buildLesPaulBfg() {
     ctx.fillText('BFG', 105, 34)
     ctx.restore()
   })
-  const headDecal = new T.Mesh(
-    new T.PlaneGeometry(0.068, 0.145),
-    new T.MeshBasicMaterial({ map: headDecalTex, transparent: true, alphaTest: 0.05, depthWrite: false })
-  )
   headDecal.position.set(0, 0.088, 0.0006)
   headGroup.add(headDecal)
 
@@ -811,7 +718,7 @@ export function buildLesPaulBfg() {
     tg.quaternion.copy(topSlopeQuat(tx, ty))
     group.add(tg)
 
-    const chipTex = makeCanvasTex(256, 256, (ctx, w, h) => {
+    const chipTex = createCanvasTexture(256, 256, (ctx, w, h) => {
       ctx.fillStyle = '#efe0bc'
       ctx.beginPath(); ctx.arc(w / 2, h / 2, w * 0.48, 0, Math.PI * 2); ctx.fill()
       ctx.strokeStyle = 'rgba(120, 96, 62, 0.35)'
@@ -899,16 +806,11 @@ export function buildLesPaulBfg() {
   ctrlShape.quadraticCurveTo( 0.062, -0.012,  0.038, -0.056)
   ctrlShape.quadraticCurveTo(-0.006, -0.066, -0.048, -0.038)
   ctrlShape.quadraticCurveTo(-0.060,  0.008, -0.040,  0.048)
-  const ctrlPlate = new T.Mesh(
-    new T.ExtrudeGeometry(ctrlShape, { depth: 0.002, bevelEnabled: true, bevelSize: 0.0004, bevelThickness: 0.0004 }),
-    blackPlastic
-  )
-  ctrlPlate.position.set(0.095, -0.196, backZ - 0.0018)
-  group.add(ctrlPlate)
-  for (const [sx, sy] of [[0.060, -0.154], [0.138, -0.164], [0.130, -0.246], [0.052, -0.230]]) {
-    const sc = new T.Mesh(screwGeo, agedChromeMat)
-    sc.position.set(sx, sy, backZ - 0.0024); group.add(sc)
-  }
+  addCavityPlate(group, {
+    shape: ctrlShape, pos: [0.095, -0.196, backZ - 0.0018], bevel: 0.0004,
+    material: blackPlastic, screwGeo, screwMat: agedChromeMat, screwZ: backZ - 0.0024,
+    screws: [[0.060, -0.154], [0.138, -0.164], [0.130, -0.246], [0.052, -0.230]]
+  })
 
   // Circular rear upper-bout toggle cover
   const togCover = new T.Mesh(new T.CylinderGeometry(0.028, 0.028, 0.002, 28), blackPlastic)
@@ -923,25 +825,10 @@ export function buildLesPaulBfg() {
 
   // Side Output Jack Plate on lower treble rim (aligned to exact body spline tangent & mid-wall Z)
   {
-    const rimCurve = new T.CatmullRomCurve3(LP_OUTLINE_MM.map(([x, y]) => new T.Vector3(x * 0.001, y * 0.001, 0)), true)
-    let bestT = 0, bestD = Infinity
-    for (let k = 0; k < 400; k++) {
-      const t = k / 400
-      const p = rimCurve.getPoint(t)
-      const d = Math.hypot(p.x - 0.156, p.y + 0.244)
-      if (d < bestD) { bestD = d; bestT = t }
-    }
-    const jp = rimCurve.getPoint(bestT)
-    const jt = rimCurve.getTangent(bestT)
-    let jnx = jt.y, jny = -jt.x
-    if (jnx < 0) { jnx = -jnx; jny = -jny }
-    const nLen = Math.hypot(jnx, jny)
-    jnx /= nLen; jny /= nLen
-
+    const rim = sampleBodyRim(LP_OUTLINE_MM, 0.156, -0.244, { rimRadius: 0.0025 })
     const jackGroup = new T.Group()
-    const rimMidZ = (topZ(jp.x, jp.y) - BODY_THICK) * 0.5
-    jackGroup.position.set(jp.x + jnx * 0.0025, jp.y + jny * 0.0025, rimMidZ)
-    jackGroup.rotation.set(Math.PI / 2, 0, Math.atan2(jnx, -jny), 'ZXY')
+    jackGroup.position.set(rim.x, rim.y, (topZ(rim.baseX, rim.baseY) - BODY_THICK) * 0.5)
+    jackGroup.rotation.set(Math.PI / 2, 0, rim.rotZ, 'ZXY')
     group.add(jackGroup)
 
     const jPlate = new T.Mesh(new RoundedBoxGeometry(0.026, 0.026, 0.0018, 2, 0.0009), agedChromeMat)
@@ -960,16 +847,8 @@ export function buildLesPaulBfg() {
     jHole.rotation.x = Math.PI / 2; jHole.position.z = 0.0026; jackGroup.add(jHole)
   }
 
-  // Aged-Chrome Strap Buttons
   for (const [px, py, rotZ] of [[-0.088, 0.120, 0.35], [0, -0.317, Math.PI]]) {
-    const pin = new T.Group()
-    pin.position.set(px, py, -BODY_THICK * 0.56)
-    pin.rotation.z = rotZ
-    group.add(pin)
-    const stem = new T.Mesh(new T.CylinderGeometry(0.0036, 0.0048, 0.0085, 16), agedChromeMat)
-    stem.position.y = 0.004; pin.add(stem)
-    const cap = new T.Mesh(new T.CylinderGeometry(0.0064, 0.0042, 0.0035, 18), agedChromeMat)
-    cap.position.y = 0.009; pin.add(cap)
+    addStrapPin(group, { pos: [px, py, -BODY_THICK * 0.56], rotZ, material: agedChromeMat, capRTop: 0.0064 })
   }
 
   // --------------------------------------------------------------------------
@@ -979,22 +858,12 @@ export function buildLesPaulBfg() {
   for (let i = 0; i < 6; i++) {
     const xBridge = (i - 2.5) * saddleSpacing
     const xNut = (i - 2.5) * nutSpacing
-    const r = stringRadii[i]
-    const sMat = i < 3 ? woundStringMat : plainStringMat
-
-    const pTail = new T.Vector3(xBridge, TAIL_Y, tailZ + 0.0112)
-    const pSaddle = new T.Vector3(xBridge, BRIDGE_Y + xBridge * 0.032, tomZ + 0.0158)
-    const pNut = new T.Vector3(xNut, NUT_Y + 0.0022, fbSurfaceZ(xNut) + 0.0024)
-    const pPost = tunerPostWorld[i]
-
-    for (const [a, b] of [[pTail, pSaddle], [pSaddle, pNut], [pNut, pPost]]) {
-      const dir = new T.Vector3().subVectors(b, a)
-      const len = dir.length()
-      const sMesh = new T.Mesh(new T.CylinderGeometry(r, r, len, 8, 1), sMat)
-      sMesh.position.copy(a).addScaledVector(dir, 0.5)
-      sMesh.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), dir.normalize())
-      group.add(sMesh)
-    }
+    addStringSegments(group, [
+      new T.Vector3(xBridge, TAIL_Y, tailZ + 0.0112),
+      new T.Vector3(xBridge, BRIDGE_Y + xBridge * 0.032, tomZ + 0.0158),
+      new T.Vector3(xNut, NUT_Y + 0.0022, fbSurfaceZ(xNut) + 0.0024),
+      tunerPostWorld[i]
+    ], stringRadii[i], i < 3 ? woundStringMat : plainStringMat)
   }
 
   return group

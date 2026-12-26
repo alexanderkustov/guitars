@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { bobbinGeometry } from './pickups.js';
-import { getLacquerMicroMaps } from './materials.js';
+import { bobbinGeometry } from '../lib/pickups.js';
+import { getLacquerMicroMaps } from '../lib/materials.js';
 
 export function buildIceman() {
   // =========================================================================

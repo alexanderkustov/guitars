@@ -11,7 +11,7 @@ export const instruments = [
     shape: 'iceman',
     swatch: 'linear-gradient(135deg, #f8f9fb 0%, #e4e6eb 72%, #181a1f 100%)',
     tags: ['6-string', 'C standard', 'Fixed'],
-    load: () => import('./iceman.js').then(m => m.buildIceman()),
+    load: () => import('./guitars/iceman.js').then(m => m.buildIceman()),
     summary: 'C standard · Setup & Specs',
     details: [
       ['Tuning · low to high', 'C · F · B♭ · E♭ · G · C'],
@@ -32,7 +32,7 @@ export const instruments = [
     shape: 'rg',
     swatch: 'linear-gradient(135deg, #fafbf8 0%, #e7e9e4 76%, #22242a 100%)',
     tags: ['6-string', 'Hardtail', 'HSH'],
-    load: () => import('./ibanez.js').then(m => m.buildPGM301()),
+    load: () => import('./guitars/ibanez.js').then(m => m.buildPGM301()),
     summary: 'Paul Gilbert · PGM301 MIJ',
     details: [
       ['Origin & Era', 'Made in Japan (FujiGen) · 2003–2008'],
@@ -54,7 +54,7 @@ export const instruments = [
     shape: 'rg',
     swatch: 'linear-gradient(160deg, #27c258 0%, #117a32 52%, #0a2915 100%)',
     tags: ['6-string', 'Hardtail', 'Fluence'],
-    load: () => import('./lhm1.js').then(m => m.buildLHM1()),
+    load: () => import('./guitars/lhm1.js').then(m => m.buildLHM1()),
     summary: 'Luke Hoskin · LHM1',
     details: [
       ['Artist & Line', 'Luke Hoskin (Protest the Hero) · Premium (2019)'],
@@ -76,7 +76,7 @@ export const instruments = [
     shape: 'rg',
     swatch: 'linear-gradient(135deg, #f5eb16 0%, #e4d600 72%, #17181c 100%)',
     tags: ['6-string', 'Edge trem', 'HSH'],
-    load: () => import('./ibanez.js').then(m => m.buildRG550Genesis()),
+    load: () => import('./guitars/ibanez.js').then(m => m.buildRG550Genesis()),
     summary: 'Genesis · Desert Sun Yellow',
     details: [
       ['Origin & Era', 'Made in Japan (FujiGen) · 1987 reissue'],
@@ -98,7 +98,7 @@ export const instruments = [
     shape: 'slim',
     swatch: 'linear-gradient(135deg, #dcff14 0%, #a9df00 72%, #3a4f00 100%)',
     tags: ['6-string', 'ZR trem', 'Holy Divers'],
-    load: () => import('./ibanez.js').then(m => m.buildS1XXV()),
+    load: () => import('./guitars/ibanez.js').then(m => m.buildS1XXV()),
     summary: 'S1XXV · S Series 25th Anniversary',
     details: [
       ['Edition & Year', 'Ibanez S1XXV (2012) · S-Series 25th Anniversary'],
@@ -120,7 +120,7 @@ export const instruments = [
     shape: 'strat',
     swatch: 'linear-gradient(135deg, #fbf0cf 0%, #ebd8a3 72%, #c9b27a 100%)',
     tags: ['6-string', 'Scalloped', 'SSS'],
-    load: () => import('./fenderYjm.js').then(m => m.buildFenderYjmWhite()),
+    load: () => import('./guitars/fenderYjm.js').then(m => m.buildFenderYjmWhite()),
     summary: 'Yngwie Malmsteen · USA',
     details: [
       ['Origin & Series', 'Made in USA (Corona) · Yngwie Malmsteen Stratocaster'],
@@ -141,7 +141,7 @@ export const instruments = [
     shape: 'strat',
     swatch: 'linear-gradient(135deg, #de1529 0%, #9c0716 62%, #55030b 100%)',
     tags: ['6-string', 'Scalloped', 'SSS'],
-    load: () => import('./fenderYjm.js').then(m => m.buildFenderYjmRed()),
+    load: () => import('./guitars/fenderYjm.js').then(m => m.buildFenderYjmRed()),
     summary: 'Yngwie Malmsteen · MIJ',
     details: [
       ['Origin & Series', 'Crafted in Japan · ST71-YJM Yngwie Malmsteen Signature'],
@@ -162,7 +162,7 @@ export const instruments = [
     shape: 'slim',
     swatch: 'linear-gradient(135deg, #ff851b 0%, #e85d00 65%, #993400 100%)',
     tags: ['6-string', 'Scalloped', 'Floyd'],
-    load: () => import('./charvel89.js').then(m => m.buildCharvel1989()),
+    load: () => import('./guitars/charvel89.js').then(m => m.buildCharvel1989()),
     summary: 'Super Dinky · MIJ 1989',
     details: [
       ['Origin & Era', 'Made in Japan (Chushin Gakki) · 1989'],
@@ -183,7 +183,7 @@ export const instruments = [
     shape: 'single',
     swatch: 'linear-gradient(135deg, #df7872 0%, #c6363a 52%, #7c1c20 100%)',
     tags: ['6-string', 'P-90 / Zebra', 'Raw Cherry'],
-    load: () => import('./lesPaulBfg.js').then(m => m.buildLesPaulBfg()),
+    load: () => import('./guitars/lesPaulBfg.js').then(m => m.buildLesPaulBfg()),
     summary: 'Les Paul BFG · Transparent Cherry',
     details: [
       ['Origin & Era', 'Made in USA (Nashville) · 2007–2008'],
@@ -205,7 +205,7 @@ export const instruments = [
     shape: 'double',
     swatch: 'linear-gradient(135deg, #4b1575 0%, #9b5292 48%, #7a3e3c 76%, #240c36 100%)',
     tags: ['6-string', 'Buckeye Burl', 'Gold Trem'],
-    load: () => import('./richardsonCutlass.js').then(m => m.buildRichardsonCutlass()),
+    load: () => import('./guitars/richardsonCutlass.js').then(m => m.buildRichardsonCutlass()),
     summary: 'Jason Richardson · Majora Purple',
     details: [
       ['Artist & Model', 'Ernie Ball Music Man Jason Richardson Signature Cutlass 6'],
@@ -227,7 +227,7 @@ export const instruments = [
     shape: 'rg',
     swatch: 'linear-gradient(135deg, #faf014 0%, #e8d300 70%, #8f7e00 100%)',
     tags: ['7-string', 'Lo-Pro Edge 7', 'Desert Yellow'],
-    load: () => import('./ibanez.js').then(m => m.buildRG752M()),
+    load: () => import('./guitars/ibanez.js').then(m => m.buildRG752M()),
     summary: 'Prestige 7-String · Desert Yellow',
     details: [
       ['Origin & Line', 'Made in Japan (FujiGen) · Prestige (2019–2020)'],
@@ -249,7 +249,7 @@ export const instruments = [
     shape: 'blade',
     swatch: 'linear-gradient(135deg, #98a2b2 0%, #525968 50%, #1d2028 100%)',
     tags: ['7-string', 'Floyd 7', 'EMG 707'],
-    load: () => import('./rc7x.js').then(m => m.buildRC7X()),
+    load: () => import('./guitars/rc7x.js').then(m => m.buildRC7X()),
     summary: 'Dean Custom Run · RC7X Lazer',
     details: [
       ['Edition', 'Dean Custom Run (DCR) RC7X Lazer · ~150 made'],
@@ -270,7 +270,7 @@ export const instruments = [
     shape: 'headless',
     swatch: 'linear-gradient(135deg, #ffd41f 0%, #ebb400 68%, #8f6a00 100%)',
     tags: ['7-string', 'Headless', 'Multiscale'],
-    load: () => import('./kiesel.js').then(m => m.buildKieselZeus()),
+    load: () => import('./guitars/kiesel.js').then(m => m.buildKieselZeus()),
     summary: 'Headless · 7-string Multiscale',
     details: [
       ['Origin & Model', 'Made in USA (Escondido, CA) · Kiesel Zeus ZM7'],
@@ -292,7 +292,7 @@ export const instruments = [
     shape: 'jp',
     swatch: 'linear-gradient(135deg, #00b5b0 0%, #1f4d7a 42%, #6d35ad 78%, #984cd4 100%)',
     tags: ['7-string', 'Piezo', 'Mystic Dream'],
-    load: () => import('./jp7.js').then(m => m.buildJP7()),
+    load: () => import('./guitars/jp7.js').then(m => m.buildJP7()),
     summary: 'John Petrucci · JP7 Piezo',
     details: [
       ['Body', 'Basswood · Sculpted arm scoop · Mystic Dream gloss'],
@@ -314,7 +314,7 @@ export const instruments = [
     shape: 'nylon',
     swatch: 'radial-gradient(circle at 48% 58%, #9e2f36 0%, #5d1322 52%, #19050b 100%)',
     tags: ['Nylon', 'Thinline', 'Piezo'],
-    load: () => import('./cordoba.js').then(m => m.buildCordobaStage()),
+    load: () => import('./guitars/cordoba.js').then(m => m.buildCordobaStage()),
     summary: 'Córdoba Stage · Thinline Nylon',
     details: [
       ['Model & Style', 'Córdoba Stage · Chambered thinline nylon hybrid'],
@@ -335,7 +335,7 @@ export const instruments = [
     shape: 'nylon',
     swatch: 'linear-gradient(135deg, #e5c388 0%, #cf9f61 68%, #64301f 100%)',
     tags: ['Nylon', 'RMC Piezo', '13-Pin Synth'],
-    load: () => import('./godinAcs.js').then(m => m.buildGodinAcs()),
+    load: () => import('./guitars/godinAcs.js').then(m => m.buildGodinAcs()),
     summary: 'Godin ACS SA · Natural Semi-Gloss',
     details: [
       ['Origin & Serial', 'Hand-crafted in Canada · Assembled in USA · 2008 (#08073226)'],
@@ -351,7 +351,7 @@ export const instruments = [
 
 export async function loadInstrument(spec) {
   if (spec.placeholder) {
-    const { buildPlaceholder } = await import('./placeholders.js')
+    const { buildPlaceholder } = await import('./guitars/placeholders.js')
     return buildPlaceholder(spec)
   }
   if (spec.load) return spec.load()

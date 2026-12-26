@@ -1,5 +1,7 @@
-import { ibanezDecal, ibanezHead, inlineTuners } from './headstocks.js'
-import { rgBody, aanjHeelLift } from './rgBody.js'
+import { ibanezDecal, ibanezHead, inlineTuners } from '../lib/headstocks.js'
+import { rgBody, aanjHeelLift } from '../lib/rgBody.js'
+import { createScaleMetrics, buildNeckShaft, buildFretboard, addStringSegments } from '../lib/neckBuilder.js'
+import { roundedRectShape } from '../lib/hardware.js'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {
@@ -9,8 +11,9 @@ import {
   getPebbledPlasticMaps,
   applyFlamedChatoyanceShader,
   createMetalMaterial,
-  createContactShadow
-} from './materials.js'
+  createContactShadow,
+  mulberry32
+} from '../lib/materials.js'
 
 // ============================================================================
 // ULTRA-DETAILED IBANEZ LHM1 (LUKE HOSKIN SIGNATURE) 3D MODEL
@@ -27,61 +30,30 @@ import {
 //   ball-ends, 9V battery box, gold-signed Luke Hoskin plate, CE jack cover
 // ============================================================================
 
-const SCALE = 0.648
-const BRIDGE_Y = -0.155
-const NUT_Y = BRIDGE_Y + SCALE // +0.493
 const TOP_THICK = 0.0046       // 4.6mm Flamed Maple cap
 const BACK_THICK = 0.0394      // 39.4mm Nyatoh body back (44mm total)
 const BODY_THICK = TOP_THICK + BACK_THICK
 const NUT_W = 0.043
 const FB_END_W = 0.058
-const FB_RADIUS = 0.400
 const FB_BASE_Z = 0.0052
-const FB_CROWN = 0.0020
-
-function fretY(n) {
-  return NUT_Y - SCALE * (1 - Math.pow(2, -n / 12))
-}
-const FB_END_Y = fretY(24) - 0.0075
-
-function neckWidthAtY(y) {
-  const t = T.MathUtils.clamp((NUT_Y - y) / (NUT_Y - FB_END_Y), 0, 1)
-  return T.MathUtils.lerp(NUT_W, FB_END_W, t)
-}
-
-function fbSurfaceZ(x) {
-  const drop = FB_RADIUS - Math.sqrt(Math.max(0.0001, FB_RADIUS * FB_RADIUS - x * x))
-  return FB_BASE_Z + FB_CROWN - drop
-}
-
-function mulberry32(seed) {
-  let a = seed >>> 0
-  return () => {
-    a |= 0
-    a = (a + 0x6d2b79f5) | 0
-    let t = Math.imul(a ^ (a >>> 15), 1 | a)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
-
-function roundedRectShape(w, h, r) {
-  const hw = w * 0.5
-  const hh = h * 0.5
-  const cr = Math.min(r, hw, hh)
-  const s = new T.Shape()
-  s.moveTo(-hw + cr, -hh)
-  s.lineTo(hw - cr, -hh)
-  s.quadraticCurveTo(hw, -hh, hw, -hh + cr)
-  s.lineTo(hw, hh - cr)
-  s.quadraticCurveTo(hw, hh, hw - cr, hh)
-  s.lineTo(-hw + cr, hh)
-  s.quadraticCurveTo(-hw, hh, -hw, hh - cr)
-  s.lineTo(-hw, -hh + cr)
-  s.quadraticCurveTo(-hw, -hh, -hw + cr, -hh)
-  s.closePath()
-  return s
-}
+const {
+  bridgeY: BRIDGE_Y,
+  nutY: NUT_Y,
+  fbEndY: FB_END_Y,
+  fretY,
+  neckWidthAtY,
+  fbSurfaceZ
+} = createScaleMetrics({
+  scale: 0.648,
+  bridgeY: -0.155,
+  nutW: NUT_W,
+  fbEndW: FB_END_W,
+  frets: 24,
+  fbEndMargin: 0.0075,
+  radius: 0.400,
+  fbBaseZ: FB_BASE_Z,
+  fbCrown: 0.0020
+})
 
 // ============================================================================
 // 1. HIGH-RES PROCEDURAL PBR TEXTURES
@@ -708,180 +680,58 @@ export function buildLHM1() {
   // --------------------------------------------------------------------------
   // B. 3-PIECE SATIN MAPLE WIZARD NECK + SCULPTED AANJ HEEL
   // --------------------------------------------------------------------------
-  function buildNeckBack() {
-    const segY = 32
-    const segU = 18
-    const positions = []
-    const uvs = []
-    const indices = []
-
-    const neckStartY = FB_END_Y + 0.008
-    const neckEndY = NUT_Y + 0.006
-
-    for (let j = 0; j <= segY; j++) {
-      const ty = j / segY
-      const y = T.MathUtils.lerp(neckStartY, neckEndY, ty)
-      const halfW = neckWidthAtY(y) * 0.5
-      const heelBlend = Math.pow(1 - T.MathUtils.clamp(ty * 4.4, 0, 1), 2)
-      const neckDepth = T.MathUtils.lerp(0.0155, 0.0128, ty) + heelBlend * 0.012
-
-      for (let i = 0; i <= segU; i++) {
-        const u = i / segU
-        const theta = Math.PI * u
-        const x = -Math.cos(theta) * halfW
-        const z = -Math.pow(Math.sin(theta), 0.72) * neckDepth
-        positions.push(x, y, z)
-        uvs.push(u, ty * 2.2)
-      }
-    }
-
-    const stride = segU + 1
-    for (let j = 0; j < segY; j++) {
-      for (let i = 0; i < segU; i++) {
-        const a = j * stride + i
-        const b = a + 1
-        const c = a + stride
-        const d = c + 1
-        indices.push(a, c, b, b, c, d)
-      }
-    }
-
-    const geo = new T.BufferGeometry()
-    geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
-    geo.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2))
-    geo.setIndex(indices)
-    geo.computeVertexNormals()
-    const mesh = new T.Mesh(geo, satinMapleMat)
-    mesh.castShadow = true
-    mesh.receiveShadow = true
-    return mesh
-  }
-  group.add(buildNeckBack())
+  group.add(buildNeckShaft({
+    yStart: FB_END_Y + 0.008,
+    yEnd: NUT_Y + 0.006,
+    widthAtY: neckWidthAtY,
+    depthFn: ty => T.MathUtils.lerp(0.0155, 0.0128, ty) + Math.pow(1 - T.MathUtils.clamp(ty * 4.4, 0, 1), 2) * 0.012,
+    material: satinMapleMat,
+    segY: 32,
+    uvScaleY: 2.2,
+    profileExp: 0.72,
+    receiveShadow: true
+  }))
 
   // --------------------------------------------------------------------------
   // C. CURVED 400MM-RADIUS STREAKY EBONY FRETBOARD + 24 FRETS + GOLD OFFSET DOTS
   // --------------------------------------------------------------------------
-  const fbGroup = new T.Group()
-  group.add(fbGroup)
-
-  const fbSegX = 16
-  const fbSegY = 24
-  const fbPos = []
-  const fbUV = []
-  const fbIdx = []
-  for (let j = 0; j <= fbSegY; j++) {
-    const ty = j / fbSegY
-    const y = T.MathUtils.lerp(FB_END_Y, NUT_Y, ty)
-    const halfW = neckWidthAtY(y) * 0.5
-    for (let i = 0; i <= fbSegX; i++) {
-      const u = i / fbSegX
-      const x = T.MathUtils.lerp(-halfW, halfW, u)
-      fbPos.push(x, y, fbSurfaceZ(x))
-      fbUV.push(u, ty * 2.4)
-    }
-  }
-  const fbStride = fbSegX + 1
-  for (let j = 0; j < fbSegY; j++) {
-    for (let i = 0; i < fbSegX; i++) {
-      const a = j * fbStride + i
-      const b = a + 1
-      const c = a + fbStride
-      const d = c + 1
-      fbIdx.push(a, b, c, b, d, c)
-    }
-  }
-  const fbGeo = new T.BufferGeometry()
-  fbGeo.setAttribute('position', new T.Float32BufferAttribute(fbPos, 3))
-  fbGeo.setAttribute('uv', new T.Float32BufferAttribute(fbUV, 2))
-  fbGeo.setIndex(fbIdx)
-  fbGeo.computeVertexNormals()
-  const fbMesh = new T.Mesh(fbGeo, ebonyMat)
-  fbMesh.receiveShadow = true
-  fbGroup.add(fbMesh)
-
-  for (const s of [-1, 1]) {
-    const sPos = []
-    for (let i = 0; i <= 1; i++) {
-      const y = i === 0 ? FB_END_Y : NUT_Y
-      const x = s * neckWidthAtY(y) * 0.5
-      sPos.push(x, y, fbSurfaceZ(x), x, y, 0)
-    }
-    const sGeo = new T.BufferGeometry()
-    sGeo.setAttribute('position', new T.Float32BufferAttribute(sPos, 3))
-    sGeo.setIndex(s > 0 ? [0, 1, 2, 1, 3, 2] : [1, 0, 2, 3, 1, 2])
-    sGeo.computeVertexNormals()
-    fbGroup.add(new T.Mesh(sGeo, ebonyMat))
-  }
-  const fbCap = new T.Mesh(new T.BoxGeometry(FB_END_W, 0.002, FB_BASE_Z + 0.0014), ebonyMat)
-  fbCap.position.set(0, FB_END_Y, (FB_BASE_Z + 0.0014) * 0.5)
-  fbGroup.add(fbCap)
-
-  // 24 Curved Jumbo Frets
-  for (let n = 1; n <= 24; n++) {
-    const fy = fretY(n)
-    const halfW = neckWidthAtY(fy) * 0.5 - 0.0005
-    const pts = []
-    for (let k = 0; k <= 10; k++) {
-      const x = T.MathUtils.lerp(-halfW, halfW, k / 10)
-      pts.push(new T.Vector3(x, fy, fbSurfaceZ(x) + 0.0006))
-    }
-    const fGeo = new T.TubeGeometry(new T.CatmullRomCurve3(pts), 12, 0.00088, 8, false)
-    fbGroup.add(new T.Mesh(fGeo, fretWireMat))
-  }
-
-  // Exact Gold Step-Offset Dot Inlays (matching Photo 1!)
-  const inlayGeo = new T.CylinderGeometry(0.0020, 0.0020, 0.0005, 18)
-  inlayGeo.rotateX(Math.PI / 2)
-
-  for (const f of [3, 5, 7, 9, 12, 15, 17, 19, 21, 24]) {
-    const yMid = (fretY(f - 1) + fretY(f)) * 0.5
-    const halfW = neckWidthAtY(yMid) * 0.5
-    if (f < 12) {
-      const x = -halfW + 0.0072
-      const dot = new T.Mesh(inlayGeo, polishedGoldMat)
-      dot.position.set(x, yMid, fbSurfaceZ(x) + 0.0001)
-      fbGroup.add(dot)
-    } else if (f === 12) {
-      for (const xOff of [0.0068, 0.0145]) {
-        const x = -halfW + xOff
-        const dot = new T.Mesh(inlayGeo, polishedGoldMat)
-        dot.position.set(x, yMid, fbSurfaceZ(x) + 0.0001)
-        fbGroup.add(dot)
-      }
-    } else if (f < 24) {
-      const x = halfW - 0.0072
-      const dot = new T.Mesh(inlayGeo, polishedGoldMat)
-      dot.position.set(x, yMid, fbSurfaceZ(x) + 0.0001)
-      fbGroup.add(dot)
-    } else {
-      for (const xOff of [0.0068, 0.0145]) {
-        const x = halfW - xOff
-        const dot = new T.Mesh(inlayGeo, polishedGoldMat)
-        dot.position.set(x, yMid, fbSurfaceZ(x) + 0.0001)
-        fbGroup.add(dot)
-      }
-    }
-  }
-
-  // Luminescent glow-in-the-dark side dots on bass fretboard edge
-  const sideDotGeo = new T.CylinderGeometry(0.0010, 0.0010, 0.0006, 12)
-  sideDotGeo.rotateZ(Math.PI / 2)
   const luminlayMat = new T.MeshStandardMaterial({
     color: 0xe6ffe8,
     emissive: 0x5eff88,
     emissiveIntensity: 0.45,
     roughness: 0.3
   })
-  for (const f of [3, 5, 7, 9, 12, 15, 17, 19, 21, 24]) {
-    const yMid = (fretY(f - 1) + fretY(f)) * 0.5
-    const xEdge = -neckWidthAtY(yMid) * 0.5 - 0.0002
-    const offsets = (f === 12 || f === 24) ? [-0.0028, 0.0028] : [0]
-    for (const dy of offsets) {
-      const sd = new T.Mesh(sideDotGeo, luminlayMat)
-      sd.position.set(xEdge, yMid + dy, FB_BASE_Z * 0.58)
-      fbGroup.add(sd)
-    }
-  }
+  const fbGroup = buildFretboard({
+    yStart: FB_END_Y,
+    yEnd: NUT_Y,
+    widthAtY: neckWidthAtY,
+    surfaceZ: fbSurfaceZ,
+    baseZ: FB_BASE_Z,
+    endCapW: FB_END_W,
+    endCapDepth: 0.002,
+    material: ebonyMat,
+    uvScaleY: 2.4,
+    frets: 24,
+    fretY,
+    fretMat: fretWireMat,
+    fretRadius: 0.00088,
+    fretLift: 0.0006,
+    fretInset: 0.0005,
+    dotFrets: [3, 5, 7, 9, 12, 15, 17, 19, 21, 24],
+    dotMat: polishedGoldMat,
+    dotRadius: 0.0020,
+    dotPositions: (f, wMid) => {
+      const halfW = wMid * 0.5
+      if (f < 12) return [-halfW + 0.0072]
+      if (f === 12) return [-halfW + 0.0068, -halfW + 0.0145]
+      if (f < 24) return [halfW - 0.0072]
+      return [halfW - 0.0068, halfW - 0.0145]
+    },
+    sideDotFrets: [3, 5, 7, 9, 12, 15, 17, 19, 21, 24],
+    sideDotMat: luminlayMat,
+    sideDotZ: FB_BASE_Z * 0.58
+  })
+  group.add(fbGroup)
 
   // Black Plastic Nut
   const nutMesh = new T.Mesh(new T.BoxGeometry(NUT_W + 0.0004, 0.0044, 0.0054), matteBlackPlasticMat)
@@ -1372,25 +1222,12 @@ export function buildLHM1() {
   for (let i = 0; i < 6; i++) {
     const xNut = (i - 2.5) * nutSpacing
     const xBridge = saddleX[i]
-    const zNut = fbSurfaceZ(xNut) + 0.0022
-    const zBridge = 0.0132
-    const mat = i < 3 ? woundStringMat : plainStringMat
-    const r = stringRadii[i]
-
-    const pTail = new T.Vector3(xBridge, BRIDGE_Y - 0.012, 0.0055)
-    const pSaddle = new T.Vector3(xBridge, BRIDGE_Y, zBridge)
-    const pNut = new T.Vector3(xNut, NUT_Y + 0.0022, zNut)
-    const pPost = tunerPostPositions[i]
-
-    for (const [a, b] of [[pTail, pSaddle], [pSaddle, pNut], [pNut, pPost]]) {
-      const dir = new T.Vector3().subVectors(b, a)
-      const len = dir.length()
-      const sGeo = new T.CylinderGeometry(r, r, len, 8, 1)
-      const sMesh = new T.Mesh(sGeo, mat)
-      sMesh.position.copy(a).addScaledVector(dir, 0.5)
-      sMesh.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), dir.normalize())
-      group.add(sMesh)
-    }
+    addStringSegments(group, [
+      new T.Vector3(xBridge, BRIDGE_Y - 0.012, 0.0055),
+      new T.Vector3(xBridge, BRIDGE_Y, 0.0132),
+      new T.Vector3(xNut, NUT_Y + 0.0022, fbSurfaceZ(xNut) + 0.0022),
+      tunerPostPositions[i]
+    ], stringRadii[i], i < 3 ? woundStringMat : plainStringMat)
   }
 
   return group

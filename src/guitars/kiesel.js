@@ -1,5 +1,6 @@
-import { stringAction } from './stringAction.js'
-import { carvedBody } from './carvedBody.js'
+import { stringAction } from '../lib/stringAction.js'
+import { carvedBody } from '../lib/carvedBody.js'
+import { roundedRectShape } from '../lib/hardware.js'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {
@@ -11,7 +12,7 @@ import {
   createPlasticMaterial,
   createContactShadow,
   mulberry32
-} from './materials.js'
+} from '../lib/materials.js'
 
 // ============================================================================
 // ULTRA-DETAILED KIESEL ZEUS 7-STRING MULTISCALE (ZM7) — PHOTO-MATCHED BUILD
@@ -81,23 +82,6 @@ function neckWidthAtY(y) {
 function fbSurfaceZ(x) {
   const drop = FB_RADIUS - Math.sqrt(Math.max(0.0001, FB_RADIUS * FB_RADIUS - x * x))
   return FB_BASE_Z + FB_CROWN - drop
-}
-
-function roundedRectShape(w, h, r) {
-  const hw = w * 0.5, hh = h * 0.5
-  const cr = Math.min(r, hw, hh)
-  const s = new T.Shape()
-  s.moveTo(-hw + cr, -hh)
-  s.lineTo(hw - cr, -hh)
-  s.quadraticCurveTo(hw, -hh, hw, -hh + cr)
-  s.lineTo(hw, hh - cr)
-  s.quadraticCurveTo(hw, hh, hw - cr, hh)
-  s.lineTo(-hw + cr, hh)
-  s.quadraticCurveTo(-hw, hh, -hw, hh - cr)
-  s.lineTo(-hw, -hh + cr)
-  s.quadraticCurveTo(-hw, -hh, -hw + cr, -hh)
-  s.closePath()
-  return s
 }
 
 // ============================================================================

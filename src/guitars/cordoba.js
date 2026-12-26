@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { createScaleMetrics, buildNeckShaft, buildFretboard, addStringSegments } from '../lib/neckBuilder.js'
+import { addStrapPin, addCavityPlate, addBatteryBox, createScrewGeometry } from '../lib/hardware.js'
 import {
   heightCanvasToNormalTexture,
   getLacquerMicroMaps,
@@ -10,7 +12,7 @@ import {
   createPlasticMaterial,
   createContactShadow,
   mulberry32
-} from './materials.js'
+} from '../lib/materials.js'
 
 // ============================================================================
 // ULTRA-DETAILED CÓRDOBA STAGE (GARNET / WINE EDGE BURST) THINLINE NYLON
@@ -28,49 +30,30 @@ import {
 //   recessed 9V Fishman Stage battery box & electronics cavity cover
 // ============================================================================
 
-const SCALE = 0.650
-const BRIDGE_Y = -0.156
-const NUT_Y = BRIDGE_Y + SCALE // +0.494
 const TOP_THICK = 0.0045
 const BACK_THICK = 0.0355
 const BODY_THICK = TOP_THICK + BACK_THICK // 40mm (1.5") slim chambered thinline!
 const NUT_W = 0.048            // 48mm Córdoba Fusion nut width
 const FB_END_W = 0.060
-const FB_RADIUS = 0.406        // 16" (406mm) Fusion fretboard radius
 const FB_BASE_Z = 0.0054
-const FB_CROWN = 0.0019
-
-function fretY(n) {
-  return NUT_Y - SCALE * (1 - Math.pow(2, -n / 12))
-}
-const FB_END_Y = fretY(22) - 0.008 // 22 frets! (~ +0.020)
-
-function neckWidthAtY(y) {
-  const t = T.MathUtils.clamp((NUT_Y - y) / (NUT_Y - FB_END_Y), 0, 1)
-  return T.MathUtils.lerp(NUT_W, FB_END_W, t)
-}
-
-function fbSurfaceZ(x) {
-  const drop = FB_RADIUS - Math.sqrt(Math.max(0.0001, FB_RADIUS * FB_RADIUS - x * x))
-  return FB_BASE_Z + FB_CROWN - drop
-}
-
-function roundedRectShape(w, h, r) {
-  const hw = w * 0.5, hh = h * 0.5
-  const cr = Math.min(r, hw, hh)
-  const s = new T.Shape()
-  s.moveTo(-hw + cr, -hh)
-  s.lineTo(hw - cr, -hh)
-  s.quadraticCurveTo(hw, -hh, hw, -hh + cr)
-  s.lineTo(hw, hh - cr)
-  s.quadraticCurveTo(hw, hh, hw - cr, hh)
-  s.lineTo(-hw + cr, hh)
-  s.quadraticCurveTo(-hw, hh, -hw, hh - cr)
-  s.lineTo(-hw, -hh + cr)
-  s.quadraticCurveTo(-hw, -hh, -hw + cr, -hh)
-  s.closePath()
-  return s
-}
+const {
+  bridgeY: BRIDGE_Y,
+  nutY: NUT_Y,
+  fbEndY: FB_END_Y,
+  fretY,
+  neckWidthAtY,
+  fbSurfaceZ
+} = createScaleMetrics({
+  scale: 0.650,
+  bridgeY: -0.156,
+  nutW: NUT_W,
+  fbEndW: FB_END_W,
+  frets: 22,
+  fbEndMargin: 0.008,
+  radius: 0.406,
+  fbBaseZ: FB_BASE_Z,
+  fbCrown: 0.0019
+})
 
 // ============================================================================
 // 1. PROCEDURAL PBR TEXTURES (GARNET WINE FLAMED MAPLE, MAHOGANY, PAU FERRO, ARCHES)
@@ -447,8 +430,7 @@ export function buildCordobaStage() {
     clearcoatRoughness: 0.08
   })
 
-  const tinyScrewGeo = new T.CylinderGeometry(0.0014, 0.0014, 0.0009, 10)
-  tinyScrewGeo.rotateX(Math.PI / 2)
+  const tinyScrewGeo = createScrewGeometry(0.0014)
 
   // --------------------------------------------------------------------------
   // A. TWO-LAYER THINLINE CHAMBERED BODY (FLAMED MAPLE TOP W/ 3 TRUE SOUNDHOLES + MAHOGANY BACK)
@@ -518,115 +500,36 @@ export function buildCordobaStage() {
   // --------------------------------------------------------------------------
   // B. SET-IN MAHOGANY FUSION NECK + CARVED CLASSICAL HEEL
   // --------------------------------------------------------------------------
-  {
-    const segY = 30, segU = 18
-    const positions = [], uvs = [], indices = []
-    for (let j = 0; j <= segY; j++) {
-      const ty = j / segY
-      const y = T.MathUtils.lerp(0.110, NUT_Y + 0.006, ty)
-      const halfW = neckWidthAtY(y) * 0.5
-      // Smooth sculpted set-in classical heel transition into body!
-      const heelBlend = Math.pow(1 - T.MathUtils.clamp(ty * 4.6, 0, 1), 2)
-      const neckDepth = T.MathUtils.lerp(0.0175, 0.0155, ty) + heelBlend * 0.022
-      for (let i = 0; i <= segU; i++) {
-        const u = i / segU, theta = Math.PI * u
-        positions.push(-Math.cos(theta) * halfW, y, -Math.pow(Math.sin(theta), 0.78) * neckDepth)
-        uvs.push(u, ty * 2.0)
-      }
-    }
-    const stride = segU + 1
-    for (let j = 0; j < segY; j++) {
-      for (let i = 0; i < segU; i++) {
-        const a = j * stride + i, b = a + 1, c = a + stride, d = c + 1
-        indices.push(a, c, b, b, c, d)
-      }
-    }
-    const neckGeo = new T.BufferGeometry()
-    neckGeo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
-    neckGeo.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2))
-    neckGeo.setIndex(indices)
-    neckGeo.computeVertexNormals()
-    const neckMesh = new T.Mesh(neckGeo, mahoganyMat)
-    neckMesh.castShadow = true
-    group.add(neckMesh)
-  }
+  group.add(buildNeckShaft({
+    yStart: 0.110,
+    yEnd: NUT_Y + 0.006,
+    widthAtY: neckWidthAtY,
+    depthFn: ty => T.MathUtils.lerp(0.0175, 0.0155, ty) + Math.pow(1 - T.MathUtils.clamp(ty * 4.6, 0, 1), 2) * 0.022,
+    material: mahoganyMat
+  }))
 
   // --------------------------------------------------------------------------
   // C. 16"-RADIUS PAU FERRO FRETBOARD (22 FRETS, 48MM BONE NUT, SIDE DOTS)
   // --------------------------------------------------------------------------
-  const fbGroup = new T.Group()
+  const fbGroup = buildFretboard({
+    yStart: FB_END_Y,
+    yEnd: NUT_Y,
+    widthAtY: neckWidthAtY,
+    surfaceZ: fbSurfaceZ,
+    baseZ: FB_BASE_Z,
+    endCapW: FB_END_W,
+    material: pauFerroMat,
+    frets: 22,
+    fretY,
+    fretMat: chromeMat,
+    fretRadius: 0.00082,
+    fretLift: 0.00055,
+    fretInset: 0.0006,
+    sideDotFrets: [5, 7, 9, 12, 15, 17],
+    sideDotMat: boneMat,
+    sideDotZ: FB_BASE_Z * 0.58
+  })
   group.add(fbGroup)
-
-  const fbSegX = 16, fbSegY = 24
-  const fbPos = [], fbUV = [], fbIdx = []
-  for (let j = 0; j <= fbSegY; j++) {
-    const ty = j / fbSegY
-    const y = T.MathUtils.lerp(FB_END_Y, NUT_Y, ty)
-    const halfW = neckWidthAtY(y) * 0.5
-    for (let i = 0; i <= fbSegX; i++) {
-      const u = i / fbSegX
-      const x = T.MathUtils.lerp(-halfW, halfW, u)
-      fbPos.push(x, y, fbSurfaceZ(x))
-      fbUV.push(u, ty * 2.2)
-    }
-  }
-  const fbStride = fbSegX + 1
-  for (let j = 0; j < fbSegY; j++) {
-    for (let i = 0; i < fbSegX; i++) {
-      const a = j * fbStride + i, b = a + 1, c = a + fbStride, d = c + 1
-      fbIdx.push(a, b, c, b, d, c)
-    }
-  }
-  const fbGeo = new T.BufferGeometry()
-  fbGeo.setAttribute('position', new T.Float32BufferAttribute(fbPos, 3))
-  fbGeo.setAttribute('uv', new T.Float32BufferAttribute(fbUV, 2))
-  fbGeo.setIndex(fbIdx)
-  fbGeo.computeVertexNormals()
-  const fbMesh = new T.Mesh(fbGeo, pauFerroMat)
-  fbMesh.receiveShadow = true
-  fbGroup.add(fbMesh)
-
-  for (const s of [-1, 1]) {
-    const sPos = []
-    for (let i = 0; i <= 1; i++) {
-      const y = i === 0 ? FB_END_Y : NUT_Y
-      const x = s * neckWidthAtY(y) * 0.5
-      sPos.push(x, y, fbSurfaceZ(x), x, y, 0)
-    }
-    const sGeo = new T.BufferGeometry()
-    sGeo.setAttribute('position', new T.Float32BufferAttribute(sPos, 3))
-    sGeo.setIndex(s > 0 ? [0, 1, 2, 1, 3, 2] : [1, 0, 2, 3, 1, 2])
-    sGeo.computeVertexNormals()
-    fbGroup.add(new T.Mesh(sGeo, pauFerroMat))
-  }
-  const fbCap = new T.Mesh(new T.BoxGeometry(FB_END_W, 0.0022, FB_BASE_Z + 0.0014), pauFerroMat)
-  fbCap.position.set(0, FB_END_Y, (FB_BASE_Z + 0.0014) * 0.5)
-  fbGroup.add(fbCap)
-
-  // 22 Curved Nickel-Silver Frets
-  for (let n = 1; n <= 22; n++) {
-    const fy = fretY(n)
-    const halfW = neckWidthAtY(fy) * 0.5 - 0.0006
-    const pts = []
-    for (let k = 0; k <= 10; k++) {
-      const x = T.MathUtils.lerp(-halfW, halfW, k / 10)
-      pts.push(new T.Vector3(x, fy, fbSurfaceZ(x) + 0.00055))
-    }
-    fbGroup.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 12, 0.00082, 8, false), chromeMat))
-  }
-
-  // Subtle Pearloid Side Dots along bass edge (frets 5, 7, 9, 12, 15, 17)
-  const sdGeo = new T.CylinderGeometry(0.0010, 0.0010, 0.0006, 12)
-  sdGeo.rotateZ(Math.PI / 2)
-  for (const f of [5, 7, 9, 12, 15, 17]) {
-    const yMid = (fretY(f - 1) + fretY(f)) * 0.5
-    const xEdge = -neckWidthAtY(yMid) * 0.5 - 0.0002
-    for (const dy of f === 12 ? [-0.0028, 0.0028] : [0]) {
-      const sd = new T.Mesh(sdGeo, boneMat)
-      sd.position.set(xEdge, yMid + dy, FB_BASE_Z * 0.58)
-      fbGroup.add(sd)
-    }
-  }
 
   // 48mm Compensated Bone Nut
   const nutMesh = new T.Mesh(new RoundedBoxGeometry(NUT_W + 0.0006, 0.0052, 0.0068, 2, 0.0008), boneMat)
@@ -830,24 +733,14 @@ export function buildCordobaStage() {
   const backZ = -BODY_THICK - 0.0002
 
   // Matte-black recessed 9V Fishman Stage battery compartment
-  const batt = new T.Mesh(new RoundedBoxGeometry(0.068, 0.034, 0.0032, 2, 0.0022), blackPlastic)
-  batt.position.set(-0.010, -0.236, backZ - 0.0008)
-  group.add(batt)
+  addBatteryBox(group, { pos: [-0.010, -0.236, backZ - 0.0008], w: 0.068, h: 0.034, depth: 0.0032, radius: 0.0022, material: blackPlastic })
 
   // Matte-black control cavity cover on mahogany back
-  const ctrlPlate = new T.Mesh(
-    new T.ExtrudeGeometry(roundedRectShape(0.072, 0.116, 0.018), { depth: 0.0022, bevelEnabled: true, bevelSize: 0.0005, bevelThickness: 0.0005 }),
-    blackPlastic
-  )
-  ctrlPlate.position.set(0.092, -0.148, backZ - 0.0020)
-  ctrlPlate.rotation.z = 0.24
-  group.add(ctrlPlate)
-
-  for (const [cx, cy] of [[0.068, -0.098], [0.118, -0.106], [0.116, -0.194], [0.064, -0.186]]) {
-    const sc = new T.Mesh(tinyScrewGeo, goldMat)
-    sc.position.set(cx, cy, backZ - 0.0028)
-    group.add(sc)
-  }
+  addCavityPlate(group, {
+    w: 0.072, h: 0.116, r: 0.018, pos: [0.092, -0.148, backZ - 0.0020], rotZ: 0.24, depth: 0.0022,
+    material: blackPlastic, screwGeo: tinyScrewGeo, screwMat: goldMat, screwZ: backZ - 0.0028,
+    screws: [[0.068, -0.098], [0.118, -0.106], [0.116, -0.194], [0.064, -0.186]]
+  })
 
   // Gold Endpin Output Jack (bottom butt) & Gold Upper Strap Button
   const endJack = new T.Group()
@@ -859,14 +752,10 @@ export function buildCordobaStage() {
   const jHole = new T.Mesh(new T.CylinderGeometry(0.0034, 0.0034, 0.004, 14), darkChamberMat)
   jHole.position.y = 0.0095; endJack.add(jHole)
 
-  const upperPin = new T.Group()
-  upperPin.position.set(-0.034, 0.140, -BODY_THICK * 0.55)
-  upperPin.rotation.z = 1.25
-  group.add(upperPin)
-  const uStem = new T.Mesh(new T.CylinderGeometry(0.0038, 0.003, 0.0075, 14), goldMat)
-  uStem.position.y = 0.004; upperPin.add(uStem)
-  const uCap = new T.Mesh(new T.CylinderGeometry(0.0064, 0.0056, 0.003, 16), goldMat)
-  uCap.position.y = 0.0085; upperPin.add(uCap)
+  addStrapPin(group, {
+    pos: [-0.034, 0.140, -BODY_THICK * 0.55], rotZ: 1.25, material: goldMat,
+    stemRTop: 0.0038, stemRBot: 0.003, stemH: 0.0075, capRTop: 0.0064, capRBot: 0.0056, capH: 0.003
+  })
 
   // --------------------------------------------------------------------------
   // H. 6 CLASSICAL NYLON STRINGS (3 SILVER-WOUND BASS + 3 CLEAR-IVORY TREBLE)
@@ -881,25 +770,17 @@ export function buildCordobaStage() {
     const r = i < 3 ? (0.00064 - i * 0.00007) : (0.00054 - (i - 3) * 0.00006)
     const sMat = i < 3 ? silverWoundMat : clearNylonMat
 
-    // Tie-wrap loop behind the bone saddle
     const tieWrap = new T.Mesh(new T.TorusGeometry(0.0032, r * 1.15, 8, 12), sMat)
     tieWrap.rotation.y = Math.PI / 2
     tieWrap.position.set(xBridge, BRIDGE_Y - 0.017, 0.0096)
     group.add(tieWrap)
 
-    const pTie = new T.Vector3(xBridge, BRIDGE_Y - 0.016, 0.0102)
-    const pSaddle = new T.Vector3(xBridge, BRIDGE_Y, zSaddle)
-    const pNut = new T.Vector3(xNut, NUT_Y + 0.0024, zNut)
-    const pRoller = rollerPositions[i]
-
-    for (const [a, b] of [[pTie, pSaddle], [pSaddle, pNut], [pNut, pRoller]]) {
-      const dir = new T.Vector3().subVectors(b, a)
-      const len = dir.length()
-      const sMesh = new T.Mesh(new T.CylinderGeometry(r, r, len, 8, 1), sMat)
-      sMesh.position.copy(a).addScaledVector(dir, 0.5)
-      sMesh.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), dir.normalize())
-      group.add(sMesh)
-    }
+    addStringSegments(group, [
+      new T.Vector3(xBridge, BRIDGE_Y - 0.016, 0.0102),
+      new T.Vector3(xBridge, BRIDGE_Y, zSaddle),
+      new T.Vector3(xNut, NUT_Y + 0.0024, zNut),
+      rollerPositions[i]
+    ], r, sMat)
   }
 
   return group

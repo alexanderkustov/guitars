@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { carvedBody } from './carvedBody.js'
+import { carvedBody } from '../lib/carvedBody.js'
+import { createScaleMetrics, buildNeckShaft, buildFretboard, addStringSegments } from '../lib/neckBuilder.js'
+import { createCanvasTexture, createDecalMesh, addStrapPin, addCavityPlate, createScrewGeometry } from '../lib/hardware.js'
 import {
   heightCanvasToNormalTexture,
   getWoodPBR,
@@ -8,7 +10,7 @@ import {
   createPlasticMaterial,
   createContactShadow,
   mulberry32
-} from './materials.js'
+} from '../lib/materials.js'
 
 // ============================================================================
 // GODIN MULTIAC ACS NYLON SA (NATURAL SEMI-GLOSS · 2008 · #08073226)
@@ -25,30 +27,28 @@ import {
 // - 4-bolt contoured heel, dual back access covers, 1/4" + 13-pin synth jacks
 // ============================================================================
 
-const SCALE = 0.648
-const BRIDGE_Y = -0.158
-const NUT_Y = BRIDGE_Y + SCALE // +0.490
 const BODY_THICK = 0.044
 const NUT_W = 0.0476
 const FB_END_W = 0.059
-const FB_RADIUS = 0.406
 const FB_BASE_Z = 0.0054
-const FB_CROWN = 0.0018
-
-function fretY(n) {
-  return NUT_Y - SCALE * (1 - Math.pow(2, -n / 12))
-}
-const FB_END_Y = fretY(22) - 0.007 // ~ +0.0168
-
-function neckWidthAtY(y) {
-  const t = T.MathUtils.clamp((NUT_Y - y) / (NUT_Y - FB_END_Y), 0, 1)
-  return T.MathUtils.lerp(NUT_W, FB_END_W, t)
-}
-
-function fbSurfaceZ(x) {
-  const drop = FB_RADIUS - Math.sqrt(Math.max(0.0001, FB_RADIUS * FB_RADIUS - x * x))
-  return FB_BASE_Z + FB_CROWN - drop
-}
+const {
+  bridgeY: BRIDGE_Y,
+  nutY: NUT_Y,
+  fbEndY: FB_END_Y,
+  fretY,
+  neckWidthAtY,
+  fbSurfaceZ
+} = createScaleMetrics({
+  scale: 0.648,
+  bridgeY: -0.158,
+  nutW: NUT_W,
+  fbEndW: FB_END_W,
+  frets: 22,
+  fbEndMargin: 0.007,
+  radius: 0.406,
+  fbBaseZ: FB_BASE_Z,
+  fbCrown: 0.0018
+})
 
 // Flat-face outline in mm relative to y=0 (6mm edge roll added around perimeter)
 const GODIN_OUTLINE_MM = [
@@ -83,23 +83,6 @@ const GODIN_OUTLINE_MM = [
   [-114, 150], // Full rounded upper bass bout (houses RMC rosette)
   [ -66, 152]
 ]
-
-function roundedRectShape(w, h, r) {
-  const hw = w * 0.5, hh = h * 0.5
-  const cr = Math.min(r, hw, hh)
-  const s = new T.Shape()
-  s.moveTo(-hw + cr, -hh)
-  s.lineTo(hw - cr, -hh)
-  s.quadraticCurveTo(hw, -hh, hw, -hh + cr)
-  s.lineTo(hw, hh - cr)
-  s.quadraticCurveTo(hw, hh, hw - cr, hh)
-  s.lineTo(-hw + cr, hh)
-  s.quadraticCurveTo(-hw, hh, -hw, hh - cr)
-  s.lineTo(-hw, -hh + cr)
-  s.quadraticCurveTo(-hw, -hh, -hw + cr, -hh)
-  s.closePath()
-  return s
-}
 
 // ============================================================================
 // 1. PROCEDURAL PBR TEXTURES
@@ -250,18 +233,6 @@ function createGodinMahoganyTextures() {
   return { map, normalMap }
 }
 
-function createScriptDecal(w, h, draw) {
-  const canvas = document.createElement('canvas')
-  canvas.width = w; canvas.height = h
-  const ctx = canvas.getContext('2d')
-  ctx.clearRect(0, 0, w, h)
-  draw(ctx, w, h)
-  const tex = new T.CanvasTexture(canvas)
-  tex.colorSpace = T.SRGBColorSpace
-  tex.anisotropy = 8
-  return tex
-}
-
 // ============================================================================
 // 2. BUILD GODIN MULTIAC ACS NYLON SA
 // ============================================================================
@@ -385,7 +356,7 @@ export function buildGodinAcs() {
   group.add(ctrlGroup)
 
   // Dark crosshatched acoustic mesh texture inside the 10 circular rosette holes
-  const meshTex = createScriptDecal(64, 64, (ctx, w, h) => {
+  const meshTex = createCanvasTexture(64, 64, (ctx, w, h) => {
     ctx.fillStyle = '#0c0b0d'
     ctx.fillRect(0, 0, w, h)
     ctx.strokeStyle = '#383436'
@@ -458,7 +429,7 @@ export function buildGodinAcs() {
   }
 
   // Vertical black cursive "Godin" body signature along the bass side of the fretboard
-  const bodyGodinTex = createScriptDecal(256, 512, (ctx, w, h) => {
+  const bodyLogo = createDecalMesh(0.022, 0.046, 256, 512, (ctx, w, h) => {
     ctx.save()
     ctx.translate(w * 0.52, h * 0.50)
     ctx.rotate(-Math.PI / 2)
@@ -469,132 +440,42 @@ export function buildGodinAcs() {
     ctx.fillText('Godin', 0, 4)
     ctx.restore()
   })
-  const bodyLogo = new T.Mesh(
-    new T.PlaneGeometry(0.022, 0.046),
-    new T.MeshBasicMaterial({ map: bodyGodinTex, transparent: true, depthWrite: false, alphaTest: 0.05 })
-  )
   bodyLogo.position.set(-0.043, 0.068, 0.0003)
   group.add(bodyLogo)
 
   // --------------------------------------------------------------------------
   // C. MAHOGANY NECK + 4-BOLT CONTOURED HEEL + RICHLITE FRETBOARD (22 FRETS)
   // --------------------------------------------------------------------------
-  {
-    const segY = 30, segU = 18
-    const positions = [], uvs = [], indices = []
-    for (let j = 0; j <= segY; j++) {
-      const ty = j / segY
-      const y = T.MathUtils.lerp(0.095, NUT_Y + 0.006, ty)
-      const halfW = neckWidthAtY(y) * 0.5
-      const heelBlend = Math.pow(1 - T.MathUtils.clamp(ty * 4.8, 0, 1), 2)
-      const neckDepth = T.MathUtils.lerp(0.0172, 0.0155, ty) + heelBlend * 0.022
-      for (let i = 0; i <= segU; i++) {
-        const u = i / segU, theta = Math.PI * u
-        positions.push(-Math.cos(theta) * halfW, y, -Math.pow(Math.sin(theta), 0.78) * neckDepth)
-        uvs.push(u, ty * 2.0)
-      }
-    }
-    const stride = segU + 1
-    for (let j = 0; j < segY; j++) {
-      for (let i = 0; i < segU; i++) {
-        const a = j * stride + i, b = a + 1, c = a + stride, d = c + 1
-        indices.push(a, c, b, b, c, d)
-      }
-    }
-    const neckGeo = new T.BufferGeometry()
-    neckGeo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
-    neckGeo.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2))
-    neckGeo.setIndex(indices)
-    neckGeo.computeVertexNormals()
-    const neckMesh = new T.Mesh(neckGeo, mahoganyMat)
-    neckMesh.castShadow = true
-    group.add(neckMesh)
-  }
+  group.add(buildNeckShaft({
+    yStart: 0.095,
+    yEnd: NUT_Y + 0.006,
+    widthAtY: neckWidthAtY,
+    depthFn: ty => T.MathUtils.lerp(0.0172, 0.0155, ty) + Math.pow(1 - T.MathUtils.clamp(ty * 4.8, 0, 1), 2) * 0.022,
+    material: mahoganyMat
+  }))
 
-  // 16"-Radius Jet-Black Richlite Fretboard
-  const fbGroup = new T.Group()
+  const fbGroup = buildFretboard({
+    yStart: FB_END_Y,
+    yEnd: NUT_Y,
+    widthAtY: neckWidthAtY,
+    surfaceZ: fbSurfaceZ,
+    baseZ: FB_BASE_Z,
+    endCapW: FB_END_W,
+    material: richliteMat,
+    frets: 22,
+    fretY,
+    fretMat: chromeMat,
+    fretRadius: 0.0008,
+    fretLift: 0.00055,
+    fretInset: 0.0006,
+    dotFrets: [3, 5, 7, 9, 12, 15, 17, 19, 21],
+    dotMat: pearloidMat,
+    dotRadius: 0.00135,
+    dotPositions: (n, wMid) => n === 12 ? [-wMid * 0.34, wMid * 0.34] : [-wMid * 0.34],
+    sideDotFrets: [3, 5, 7, 9, 12, 15, 17, 19, 21],
+    sideDotMat: pearloidMat
+  })
   group.add(fbGroup)
-
-  const fbSegX = 16, fbSegY = 24
-  const fbPos = [], fbUV = [], fbIdx = []
-  for (let j = 0; j <= fbSegY; j++) {
-    const ty = j / fbSegY
-    const y = T.MathUtils.lerp(FB_END_Y, NUT_Y, ty)
-    const halfW = neckWidthAtY(y) * 0.5
-    for (let i = 0; i <= fbSegX; i++) {
-      const u = i / fbSegX
-      const x = T.MathUtils.lerp(-halfW, halfW, u)
-      fbPos.push(x, y, fbSurfaceZ(x))
-      fbUV.push(u, ty * 2.2)
-    }
-  }
-  const fbStride = fbSegX + 1
-  for (let j = 0; j < fbSegY; j++) {
-    for (let i = 0; i < fbSegX; i++) {
-      const a = j * fbStride + i, b = a + 1, c = a + fbStride, d = c + 1
-      fbIdx.push(a, b, c, b, d, c)
-    }
-  }
-  const fbGeo = new T.BufferGeometry()
-  fbGeo.setAttribute('position', new T.Float32BufferAttribute(fbPos, 3))
-  fbGeo.setAttribute('uv', new T.Float32BufferAttribute(fbUV, 2))
-  fbGeo.setIndex(fbIdx)
-  fbGeo.computeVertexNormals()
-  const fbMesh = new T.Mesh(fbGeo, richliteMat)
-  fbMesh.receiveShadow = true
-  fbGroup.add(fbMesh)
-
-  for (const s of [-1, 1]) {
-    const sPos = []
-    for (let i = 0; i <= 1; i++) {
-      const y = i === 0 ? FB_END_Y : NUT_Y
-      const x = s * neckWidthAtY(y) * 0.5
-      sPos.push(x, y, fbSurfaceZ(x), x, y, 0)
-    }
-    const sGeo = new T.BufferGeometry()
-    sGeo.setAttribute('position', new T.Float32BufferAttribute(sPos, 3))
-    sGeo.setIndex(s > 0 ? [0, 1, 2, 1, 3, 2] : [1, 0, 2, 3, 1, 2])
-    sGeo.computeVertexNormals()
-    fbGroup.add(new T.Mesh(sGeo, richliteMat))
-  }
-  const fbCap = new T.Mesh(new T.BoxGeometry(FB_END_W, 0.0022, FB_BASE_Z + 0.0014), richliteMat)
-  fbCap.position.set(0, FB_END_Y, (FB_BASE_Z + 0.0014) * 0.5)
-  fbGroup.add(fbCap)
-
-  // 22 Nickel-Silver Frets + Small Bass-Side Offset Pearloid Dots (matching Photos 4 & 6!)
-  const dotGeo = new T.CylinderGeometry(0.00135, 0.00135, 0.0005, 16)
-  dotGeo.rotateX(Math.PI / 2)
-  const sdGeo = new T.CylinderGeometry(0.0010, 0.0010, 0.0006, 12)
-  sdGeo.rotateZ(Math.PI / 2)
-
-  for (let n = 1; n <= 22; n++) {
-    const fy = fretY(n)
-    const halfW = neckWidthAtY(fy) * 0.5 - 0.0006
-    const pts = []
-    for (let k = 0; k <= 10; k++) {
-      const x = T.MathUtils.lerp(-halfW, halfW, k / 10)
-      pts.push(new T.Vector3(x, fy, fbSurfaceZ(x) + 0.00055))
-    }
-    fbGroup.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 12, 0.0008, 8, false), chromeMat))
-
-    if ([3, 5, 7, 9, 12, 15, 17, 19, 21].includes(n)) {
-      const yMid = (fretY(n - 1) + fy) * 0.5
-      const wMid = neckWidthAtY(yMid)
-      // Tiny crisp bass-side offset dots (double dot on 12th fret!)
-      const xs = n === 12 ? [-wMid * 0.34, wMid * 0.34] : [-wMid * 0.34]
-      for (const dx of xs) {
-        const dot = new T.Mesh(dotGeo, pearloidMat)
-        dot.position.set(dx, yMid, fbSurfaceZ(dx) + 0.0001)
-        fbGroup.add(dot)
-      }
-      const xEdge = -wMid * 0.5 - 0.0002
-      for (const dy of n === 12 ? [-0.0028, 0.0028] : [0]) {
-        const sd = new T.Mesh(sdGeo, pearloidMat)
-        sd.position.set(xEdge, yMid + dy, FB_BASE_Z * 0.56)
-        fbGroup.add(sd)
-      }
-    }
-  }
 
   // 47.6mm Tusq/Ivory Nut
   const nutMesh = new T.Mesh(new RoundedBoxGeometry(NUT_W + 0.0005, 0.005, 0.0066, 2, 0.0008), ivoryMat)
@@ -659,22 +540,18 @@ export function buildGodinAcs() {
   headGroup.add(new T.Mesh(headBackGeo, mahoganyMat))
 
   // Front "Godin" cursive script on top crown
-  const headFrontLogoTex = createScriptDecal(512, 256, (ctx, w, h) => {
+  const headFrontLogo = createDecalMesh(0.052, 0.026, 512, 256, (ctx, w, h) => {
     ctx.fillStyle = '#ede7da'
     ctx.font = 'italic 600 94px "Snell Roundhand", "Brush Script MT", Georgia, serif'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     ctx.fillText('Godin', w * 0.5, h * 0.54)
   })
-  const headFrontLogo = new T.Mesh(
-    new T.PlaneGeometry(0.052, 0.026),
-    new T.MeshBasicMaterial({ map: headFrontLogoTex, transparent: true, alphaTest: 0.05, depthWrite: false })
-  )
   headFrontLogo.position.set(0, 0.150, 0.0006)
   headGroup.add(headFrontLogo)
 
   // Back headstock markings matching Photo 1: "Multiac / ACS SA", serial "08073226", "Assembled in the USA..."
-  const headBackTex = createScriptDecal(512, 1024, (ctx, w, h) => {
+  const headBackDecal = createDecalMesh(0.064, 0.162, 512, 1024, (ctx, w, h) => {
     ctx.fillStyle = '#e5cf9d'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
@@ -703,10 +580,6 @@ export function buildGodinAcs() {
     ctx.font = '700 26px Georgia, serif'
     ctx.fillText('Canada', w * 0.5, h * 0.215)
   })
-  const headBackDecal = new T.Mesh(
-    new T.PlaneGeometry(0.064, 0.162),
-    new T.MeshBasicMaterial({ map: headBackTex, transparent: true, alphaTest: 0.05, depthWrite: false })
-  )
   headBackDecal.rotation.y = Math.PI
   headBackDecal.position.set(0, 0.086, -HEAD_THICK - 0.0005)
   headGroup.add(headBackDecal)
@@ -810,8 +683,7 @@ export function buildGodinAcs() {
   // F. BACK HARDWARE (4-BOLT HEEL, DUAL ACCESS PLATES, 1/4" & 13-PIN SYNTH JACK)
   // --------------------------------------------------------------------------
   const backZ = -BODY_THICK - 0.0001
-  const screwGeo = new T.CylinderGeometry(0.0015, 0.0015, 0.0009, 10)
-  screwGeo.rotateX(Math.PI / 2)
+  const screwGeo = createScrewGeometry(0.0015)
 
   // 4-bolt contoured heel (recessed chrome ferrules + Phillips bolts, matching Photo 7!)
   for (const [bx, by] of [[-0.014, 0.118], [0.015, 0.112], [-0.018, 0.088], [0.012, 0.078]]) {
@@ -825,33 +697,17 @@ export function buildGodinAcs() {
     group.add(head)
   }
 
-  // Upper bass bout preamp access cover plate (matching Photo 7!)
-  const upperCover = new T.Mesh(
-    new T.ExtrudeGeometry(roundedRectShape(0.084, 0.088, 0.008), { depth: 0.002, bevelEnabled: true, bevelSize: 0.0005, bevelThickness: 0.0005 }),
-    blackPlastic
-  )
-  upperCover.position.set(-0.086, 0.072, backZ - 0.0018)
-  group.add(upperCover)
-  for (const [sx, sy] of [[-0.122, 0.109], [-0.050, 0.109], [-0.122, 0.072], [-0.050, 0.072], [-0.122, 0.035], [-0.050, 0.035]]) {
-    const sc = new T.Mesh(screwGeo, chromeMat)
-    sc.position.set(sx, sy, backZ - 0.0024)
-    group.add(sc)
-  }
-
-  // Lower center-back RMC piezo electronics cover plate (matching Photo 7!)
-  const lowerCover = new T.Mesh(
-    new T.ExtrudeGeometry(roundedRectShape(0.140, 0.054, 0.007), { depth: 0.002, bevelEnabled: true, bevelSize: 0.0005, bevelThickness: 0.0005 }),
-    blackPlastic
-  )
-  lowerCover.position.set(-0.006, -0.156, backZ - 0.0018)
-  group.add(lowerCover)
-  for (const sx of [-0.070, -0.006, 0.058]) {
-    for (const sy of [-0.134, -0.178]) {
-      const sc = new T.Mesh(screwGeo, chromeMat)
-      sc.position.set(sx, sy, backZ - 0.0024)
-      group.add(sc)
-    }
-  }
+  // Upper bass bout preamp access cover plate & lower RMC piezo cover (Photo 7!)
+  addCavityPlate(group, {
+    w: 0.084, h: 0.088, r: 0.008, pos: [-0.086, 0.072, backZ - 0.0018],
+    material: blackPlastic, screwGeo, screwMat: chromeMat, screwZ: backZ - 0.0024,
+    screws: [[-0.122, 0.109], [-0.050, 0.109], [-0.122, 0.072], [-0.050, 0.072], [-0.122, 0.035], [-0.050, 0.035]]
+  })
+  addCavityPlate(group, {
+    w: 0.140, h: 0.054, r: 0.007, pos: [-0.006, -0.156, backZ - 0.0018],
+    material: blackPlastic, screwGeo, screwMat: chromeMat, screwZ: backZ - 0.0024,
+    screws: [[-0.070, -0.134], [-0.070, -0.178], [-0.006, -0.134], [-0.006, -0.178], [0.058, -0.134], [0.058, -0.178]]
+  })
 
   // Dual rim output plate on lower treble bout: 1/4" Guitar Out + 13-pin Roland GK Synth Access port
   const jackGroup = new T.Group()
@@ -860,27 +716,17 @@ export function buildGodinAcs() {
   group.add(jackGroup)
   const jPlate = new T.Mesh(new RoundedBoxGeometry(0.056, 0.024, 0.0024, 2, 0.0015), blackPlastic)
   jackGroup.add(jPlate)
-  // 1/4" Jack
   const qJack = new T.Mesh(new T.CylinderGeometry(0.0052, 0.0052, 0.004, 16), chromeMat)
   qJack.rotation.x = Math.PI / 2; qJack.position.set(-0.014, 0, 0.0018); jackGroup.add(qJack)
   const qHole = new T.Mesh(new T.CylinderGeometry(0.0031, 0.0031, 0.0044, 14), darkRecessMat)
   qHole.rotation.x = Math.PI / 2; qHole.position.set(-0.014, 0, 0.0022); jackGroup.add(qHole)
-  // 13-pin Synth DIN port
   const dinRing = new T.Mesh(new T.CylinderGeometry(0.0074, 0.0074, 0.004, 20), chromeMat)
   dinRing.rotation.x = Math.PI / 2; dinRing.position.set(0.012, 0, 0.0018); jackGroup.add(dinRing)
   const dinRecess = new T.Mesh(new T.CylinderGeometry(0.0056, 0.0056, 0.0044, 18), darkRecessMat)
   dinRecess.rotation.x = Math.PI / 2; dinRecess.position.set(0.012, 0, 0.0022); jackGroup.add(dinRecess)
 
-  // Chrome Strap Pins
   for (const [px, py, rotZ] of [[-0.088, 0.156, 0.25], [0, -0.303, Math.PI]]) {
-    const pin = new T.Group()
-    pin.position.set(px, py, -BODY_THICK * 0.5)
-    pin.rotation.z = rotZ
-    group.add(pin)
-    const stem = new T.Mesh(new T.CylinderGeometry(0.0036, 0.0046, 0.0085, 16), chromeMat)
-    stem.position.y = 0.004; pin.add(stem)
-    const cap = new T.Mesh(new T.CylinderGeometry(0.0062, 0.0042, 0.0035, 18), chromeMat)
-    cap.position.y = 0.009; pin.add(cap)
+    addStrapPin(group, { pos: [px, py, -BODY_THICK * 0.5], rotZ, material: chromeMat, stemRBot: 0.0046 })
   }
 
   // --------------------------------------------------------------------------
@@ -894,25 +740,17 @@ export function buildGodinAcs() {
     const r = i < 3 ? (0.00062 - i * 0.00006) : (0.00052 - (i - 3) * 0.00006)
     const sMat = i < 3 ? silverWoundMat : clearNylonMat
 
-    // Tie loop tucked behind RMC saddle
     const tieLoop = new T.Mesh(new T.TorusGeometry(0.0028, r * 1.15, 8, 12), sMat)
     tieLoop.rotation.y = Math.PI / 2
     tieLoop.position.set(xBridge, BRIDGE_Y - 0.0125, 0.0102)
     group.add(tieLoop)
 
-    const pTie = new T.Vector3(xBridge, BRIDGE_Y - 0.012, 0.0108)
-    const pSaddle = new T.Vector3(xBridge, BRIDGE_Y, zSaddle)
-    const pNut = new T.Vector3(xNut, NUT_Y + 0.0024, zNut)
-    const pRoller = rollerPositions[i]
-
-    for (const [a, b] of [[pTie, pSaddle], [pSaddle, pNut], [pNut, pRoller]]) {
-      const dir = new T.Vector3().subVectors(b, a)
-      const len = dir.length()
-      const sMesh = new T.Mesh(new T.CylinderGeometry(r, r, len, 8, 1), sMat)
-      sMesh.position.copy(a).addScaledVector(dir, 0.5)
-      sMesh.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), dir.normalize())
-      group.add(sMesh)
-    }
+    addStringSegments(group, [
+      new T.Vector3(xBridge, BRIDGE_Y - 0.012, 0.0108),
+      new T.Vector3(xBridge, BRIDGE_Y, zSaddle),
+      new T.Vector3(xNut, NUT_Y + 0.0024, zNut),
+      rollerPositions[i]
+    ], r, sMat)
   }
 
   return group

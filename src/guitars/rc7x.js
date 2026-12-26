@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { createScaleMetrics } from '../lib/neckBuilder.js'
+import { roundedRectShape } from '../lib/hardware.js'
 import {
   heightCanvasToNormalTexture,
   getKnurledMetalNormalMap,
@@ -9,7 +11,7 @@ import {
   createPlasticMaterial,
   createContactShadow,
   mulberry32
-} from './materials.js'
+} from '../lib/materials.js'
 
 // ============================================================================
 // ULTRA-DETAILED DEAN CUSTOM RUN RUSTY COOLEY RC7X LAZER (XENOCIDE) 7-STRING
@@ -26,47 +28,28 @@ import {
 // - 7-in-line matching laser-etched Dean headstock, Grover tuners, 9V box back
 // ============================================================================
 
-const SCALE = 0.648
-const BRIDGE_Y = -0.158
-const NUT_Y = BRIDGE_Y + SCALE // +0.490
 const BODY_THICK = 0.043
 const NUT_W = 0.048
 const FB_END_W = 0.068
-const FB_RADIUS = 0.400
 const FB_BASE_Z = 0.0052
-const FB_CROWN = 0.0019
-
-function fretY(n) {
-  return NUT_Y - SCALE * (1 - Math.pow(2, -n / 12))
-}
-const FB_END_Y = fretY(24) - 0.0075
-
-function neckWidthAtY(y) {
-  const t = T.MathUtils.clamp((NUT_Y - y) / (NUT_Y - FB_END_Y), 0, 1)
-  return T.MathUtils.lerp(NUT_W, FB_END_W, t)
-}
-
-function fbSurfaceZ(x) {
-  const drop = FB_RADIUS - Math.sqrt(Math.max(0.0001, FB_RADIUS * FB_RADIUS - x * x))
-  return FB_BASE_Z + FB_CROWN - drop
-}
-
-function roundedRectShape(w, h, r) {
-  const hw = w * 0.5, hh = h * 0.5
-  const cr = Math.min(r, hw, hh)
-  const s = new T.Shape()
-  s.moveTo(-hw + cr, -hh)
-  s.lineTo(hw - cr, -hh)
-  s.quadraticCurveTo(hw, -hh, hw, -hh + cr)
-  s.lineTo(hw, hh - cr)
-  s.quadraticCurveTo(hw, hh, hw - cr, hh)
-  s.lineTo(-hw + cr, hh)
-  s.quadraticCurveTo(-hw, hh, -hw, hh - cr)
-  s.lineTo(-hw, -hh + cr)
-  s.quadraticCurveTo(-hw, -hh, -hw + cr, -hh)
-  s.closePath()
-  return s
-}
+const {
+  bridgeY: BRIDGE_Y,
+  nutY: NUT_Y,
+  fbEndY: FB_END_Y,
+  fretY,
+  neckWidthAtY,
+  fbSurfaceZ
+} = createScaleMetrics({
+  scale: 0.648,
+  bridgeY: -0.158,
+  nutW: NUT_W,
+  fbEndW: FB_END_W,
+  frets: 24,
+  fbEndMargin: 0.0075,
+  radius: 0.400,
+  fbBaseZ: FB_BASE_Z,
+  fbCrown: 0.0019
+})
 
 // ============================================================================
 // 1. 1024x1024 XENOCIDE BIOMECHANICAL LASER-ETCHING PBR TEXTURES

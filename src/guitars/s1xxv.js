@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { mulberry32 } from './materials.js'
+import { mulberry32 } from '../lib/materials.js'
 
 // Both bobbins share a single print. Build the web off centre and let the
 // coils clip it at their rounded ends and along the gap between them.
