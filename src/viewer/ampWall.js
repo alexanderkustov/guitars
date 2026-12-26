@@ -521,6 +521,8 @@ export function createAmpWall() {
   const map = new T.CanvasTexture(blurred)
   map.colorSpace = T.SRGBColorSpace
   map.wrapS = map.wrapT = T.RepeatWrapping
+  map.generateMipmaps = false
+  map.minFilter = T.LinearFilter
 
   // Bake soft self-lit tube & LED bloom map at quarter resolution
   const glowCanvas = document.createElement('canvas')
@@ -533,6 +535,8 @@ export function createAmpWall() {
   const glowMap = new T.CanvasTexture(glowCanvas)
   glowMap.colorSpace = T.SRGBColorSpace
   glowMap.wrapS = glowMap.wrapT = T.RepeatWrapping
+  glowMap.generateMipmaps = false
+  glowMap.minFilter = T.LinearFilter
 
   return { map, glowMap }
 }
