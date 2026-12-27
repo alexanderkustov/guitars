@@ -88,7 +88,7 @@ export const instruments = [
     category: '7-string',
     strings: 7,
     shape: 'blade',
-    swatch: 'linear-gradient(135deg, #98a2b2 0%, #525968 50%, #1d2028 100%)',
+    swatch: 'linear-gradient(135deg, #3c4048 0%, #22252b 52%, #0e0f13 100%)',
     tags: ['7-string', 'Floyd 7', 'EMG 707'],
     load: () => import('./guitars/rc7x.js').then(m => m.buildRC7X()),
     summary: 'Dean Custom Run · RC7X Lazer',
@@ -109,7 +109,7 @@ export const instruments = [
     modifications: null,
     describe: ({ neck, fretboard, bridge, pickups }) => [
       ['Edition', 'Dean Custom Run (DCR) RC7X Lazer · ~150 made'],
-      ['Top & Finish', 'Biomechanical Xenocide laser-etched silver top · Black back'],
+      ['Top & Finish', 'Biomechanical Xenocide laser-etched black top · Solid black back'],
       ['Neck & Board', `Cooley Spec slim ${neck} · ${fretboard} board · Black eclipse inlays`],
       ['Headstock', '7-in-line matching laser-etched Dean · Grover tuners'],
       ['Bridge & Nut', `Recessed ${bridge.model} · 48mm locking nut`],
@@ -274,16 +274,16 @@ export const instruments = [
   },
   {
     id: 'rg550',
-    name: 'Ibanez RG550 Genesis',
+    name: 'Ibanez RG550MXX · 20th Anniversary',
     manufacturer: 'Ibanez',
     category: '6-string',
     strings: 6,
     shape: 'rg',
     swatch: 'linear-gradient(135deg, #f5eb16 0%, #e4d600 72%, #17181c 100%)',
     tags: ['6-string', 'Edge trem', 'HSH'],
-    load: () => import('./guitars/ibanez.js').then(m => m.buildRG550Genesis()),
-    summary: 'Genesis · Desert Sun Yellow',
-    year: null,
+    load: () => import('./guitars/ibanez.js').then(m => m.buildRG550MXX()),
+    summary: 'RG550 20th Anniversary · Desert Sun Yellow',
+    year: 2007,
     reissueOf: 1987,
     country: 'Japan',
     factory: {
@@ -293,17 +293,17 @@ export const instruments = [
       bridge: { type: 'locking-tremolo', model: 'Ibanez Edge' },
       pickups: {
         configuration: 'HSH',
-        neck: pickup('Ibanez', 'V7'),
+        neck: pickup('Ibanez', 'V1'),
         middle: pickup('Ibanez', 'S1'),
-        bridge: pickup('Ibanez', 'V8')
+        bridge: pickup('Ibanez', 'V2')
       }
     },
     tuning: null,
     modifications: null,
-    describe: ({ country, reissueOf, body, neck, fretboard, fretCount, bridge, pickups }) => [
-      ['Origin & Era', `Made in ${country} (FujiGen) · ${reissueOf} reissue`],
+    describe: ({ country, year, reissueOf, body, neck, fretboard, fretCount, bridge, pickups }) => [
+      ['Origin & Era', `Made in ${country} (FujiGen) · ${year} (${reissueOf} 20th Anniversary reissue)`],
       ['Body', `Ibanez RG ${body} · Desert Sun Yellow · 3-ply guard`],
-      ['Neck & Back', `5-pc ${neck} Super Wizard · ${reissueOf} Tilt-Joint plate`],
+      ['Neck & Back', `5-pc ${neck} ${reissueOf} Wizard (KTS titanium rods) · Tilt-Joint plate`],
       ['Fretboard', `${fretboard} · 430mmR · ${fretCount} jumbo frets · Black dots`],
       ['Headstock', 'Matching DY · Retro RG Series logo · Black Gotoh'],
       ['Bridge', `Original ${bridge.model} locking tremolo · Top-Lok III`],
@@ -506,33 +506,33 @@ export const instruments = [
     category: '6-string',
     strings: 6,
     shape: 'double',
-    swatch: 'linear-gradient(135deg, #4b1575 0%, #9b5292 48%, #7a3e3c 76%, #240c36 100%)',
+    swatch: 'linear-gradient(135deg, #1b0724 0%, #5b1d5d 36%, #944f72 62%, #3a0d47 85%, #120418 100%)',
     tags: ['6-string', 'Buckeye Burl', 'Gold Trem'],
     load: () => import('./guitars/richardsonCutlass.js').then(m => m.buildRichardsonCutlass()),
     summary: 'Jason Richardson · Majora Purple',
     year: null,
-    country: null,
+    country: 'USA',
     factory: {
       scaleLengthMm: 648,
       fretCount: 24,
       materials: { body: 'Alder', top: 'Buckeye Burl', neck: 'Maple', fretboard: 'Maple' },
-      bridge: { type: 'tremolo', model: 'Music Man Modern' },
+      bridge: { type: 'tremolo', model: 'Custom Music Man floating tremolo' },
       pickups: {
         configuration: 'HH',
-        set: pickup('Music Man', '6-string humbuckers')
+        set: pickup('Music Man', 'Custom Ceramic humbuckers')
       }
     },
     tuning: null,
     modifications: null,
     describe: ({ body, top, neck, fretCount, bridge, pickups }) => [
       ['Artist & Model', 'Ernie Ball Music Man Jason Richardson Signature Cutlass 6'],
-      ['Top & Finish', `${top} · Gloss Majora Purple · Natural blonde edge`],
-      ['Body & Back', `${body} · Sculpted lower horn & belly cut · 5-bolt contoured heel`],
-      ['Neck & Board', `Roasted Figured Flamed ${neck} · 15"R · ${fretCount} stainless frets · White dots`],
-      ['Headstock', '4+2 Roasted Flamed Maple · Cutlass crest · Gold Schaller locking'],
-      ['Bridge', `Polished Gold ${bridge.model} floating tremolo · Push-in gold arm`],
-      ['Pickups', `Custom ${pickupName(pickups.set)} · White bobbins · Gold poles`],
-      ['Controls', 'Gold 3-way toggle · Knurled Gold Vol (20dB boost) & Tone (coil tap)']
+      ['Top & Finish', `${top} · Gloss Majora Purple · Natural wood binding`],
+      ['Body & Back', `Translucent purple ${body.toLowerCase()} · Contoured forearm & belly cut · 5-bolt black Artist Series plate`],
+      ['Neck & Board', `Figured roasted ${neck.toLowerCase()} · Oil & wax · 15"R · ${fretCount} stainless frets · 43mm nut`],
+      ['Headstock', '4+2 Figured roasted maple · Cutlass logo · Gold Schaller M6-IND locking'],
+      ['Bridge', `Gold-plated ${bridge.model} · Push-in gold arm`],
+      ['Pickups', `HH ${pickupName(pickups.set)} · White bobbins · Gold poles`],
+      ['Controls', 'Active preamp w/ Silent Circuit · Push/push Vol (+20dB) & Tone (coil split) · 3-way toggle']
     ]
   },
   {

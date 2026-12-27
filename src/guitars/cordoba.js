@@ -5,9 +5,9 @@ import { addStrapPin, addCavityPlate, addBatteryBox, createScrewGeometry } from 
 import {
   heightCanvasToNormalTexture,
   getLacquerMicroMaps,
-  getPebbledPlasticMaps,
   getWoodPBR,
   applyFlamedChatoyanceShader,
+  createBlackPlasticMaterial,
   createMetalMaterial,
   createPlasticMaterial,
   createContactShadow,
@@ -350,11 +350,10 @@ export function buildCordobaStage() {
   const pauFerroPBR = getWoodPBR('rosewood')
   const walnutPBR = getWoodPBR('walnut')
   const lacquerMicro = getLacquerMicroMaps()
-  const pebbled = getPebbledPlasticMaps()
 
   const goldMat = createMetalMaterial('gold')
   const chromeMat = createMetalMaterial('chrome')
-  const blackPlastic = createPlasticMaterial(0x141519, true)
+  const blackPlastic = createBlackPlasticMaterial()
   const boneMat = createPlasticMaterial(0xf5ebd2, false)
   const darkChamberMat = new T.MeshStandardMaterial({ color: 0x090504, roughness: 0.92 })
   const spruceInteriorMat = new T.MeshStandardMaterial({ color: 0x7b5634, roughness: 0.85 })

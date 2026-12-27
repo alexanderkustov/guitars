@@ -6,6 +6,7 @@ import { createCanvasTexture, createDecalMesh, addStrapPin, addCavityPlate, crea
 import {
   heightCanvasToNormalTexture,
   getWoodPBR,
+  createBlackPlasticMaterial,
   createMetalMaterial,
   createPlasticMaterial,
   createContactShadow,
@@ -300,7 +301,7 @@ export function buildGodinAcs() {
   const chromeMat = createMetalMaterial('chrome')
   const brassMat = createMetalMaterial('satinGold')
   const rmcSaddleMat = new T.MeshStandardMaterial({ color: 0xcab98e, metalness: 0.85, roughness: 0.26 })
-  const blackPlastic = createPlasticMaterial(0x141519, true)
+  const blackPlastic = createBlackPlasticMaterial()
   const darkRecessMat = new T.MeshStandardMaterial({ color: 0x09090c, roughness: 0.92 })
   const pearloidMat = new T.MeshPhysicalMaterial({
     color: 0xf4f2eb,

@@ -96,6 +96,13 @@ test('hotspot specifications cover every guitar and component without missing or
   const s1Pickups = hotspotSpec(byId.s1xxv, 'pickups')
   assert.match(Object.fromEntries(s1Pickups.rows).Neck, /Bare Knuckle Holy Diver/)
   assert.match(Object.fromEntries(s1Pickups.rows).Neck, /Ibanez INF1/)
+
+  const rg550Body = Object.fromEntries(hotspotSpec(byId.rg550, 'body').rows)
+  assert.equal(rg550Body['Origin & era'], 'Made in Japan · 2007 · 1987 reissue')
+  const rg550Pickups = Object.fromEntries(hotspotSpec(byId.rg550, 'pickups').rows)
+  assert.equal(rg550Pickups.Neck, 'Ibanez V1')
+  assert.equal(rg550Pickups.Middle, 'Ibanez S1')
+  assert.equal(rg550Pickups.Bridge, 'Ibanez V2')
 })
 
 test('hotspot anchors follow the builder transform and slot pivot, and tolerate unknown IDs', () => {

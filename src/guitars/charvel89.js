@@ -11,6 +11,7 @@ import {
   getKnurledMetalNormalMap,
   getPebbledPlasticMaps,
   getWoodPBR,
+  createBlackPlasticMaterial,
   createMetalMaterial,
   createPlasticMaterial,
   createContactShadow,
@@ -332,7 +333,7 @@ export function buildCharvel1989() {
   knurledBlack.normalMap = getKnurledMetalNormalMap()
   knurledBlack.normalScale = new T.Vector2(0.8, 0.8)
 
-  const blackPlastic = createPlasticMaterial(0x131418, true)
+  const blackPlastic = createBlackPlasticMaterial()
   const glossBlackHead = new T.MeshPhysicalMaterial({
     color: 0x0d0e12,
     roughness: 0.16,

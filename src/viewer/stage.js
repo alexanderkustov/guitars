@@ -5,6 +5,7 @@ import { instruments as collection, loadInstrument } from '../collection.js';
 import { createQuality, pixelRatio } from './quality.js';
 import { createModelCache } from './modelCache.js';
 import { optimizeModel } from './optimizeModel.js';
+import { createLuthierRig } from './luthierRig.js';
 import { cameraTargets, fitView, hotspotAnchors, interpolateView } from './cameraPresets.js';
 
 export function createStage(canvas, context, { navigate, hideHint, onReady, onFailure, onModelFailure, onHotspotsUpdate }) {
@@ -56,6 +57,7 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
   const interpolated = { focus: new THREE.Vector3() };
   let view = 'home';
   let transition = null;
+  let rig = null;
 
   controls.addEventListener('start', () => {
     if (transition) transition.manualZoom = true;
@@ -274,6 +276,7 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
   }
 
   function select(index, step = 0) {
+    clearRig();
     transition = null;
     current = index;
     studio.setInstrument(collection[index].id);
@@ -523,6 +526,11 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
       }
     }
 
+    if (rig) {
+      const { changed, moving } = rig.update(dt, motion.matches);
+      stageChanged ||= changed;
+      stageMoving ||= moving;
+    }
     if (stageChanged) studio.markShadowsDirty();
     // Pan the camera and its orbit target together. Manual wheel and pinch
     // zoom remain relative to the selected part as the instrument rotates.
@@ -544,10 +552,18 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
       onReady(view);
     }
     projectHotspots(slot);
+    rig?.project(camera, window.innerWidth, window.innerHeight);
 
     if (moving) {
       rafId = requestAnimationFrame(animate);
     }
+  }
+
+  function clearRig() {
+    if (!rig) return;
+    rig.restore();
+    rig = null;
+    requestRender(true);
   }
 
   onResize();
@@ -557,6 +573,14 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
   return {
     select: guard(select),
     setView: guard(changeView),
+    openLuthier: guard((initial, onProject) => {
+      rig = createLuthierRig(collection[current].slot, initial, onProject);
+    }),
+    adjustHardware: guard(state => {
+      rig?.set(state);
+      requestRender();
+    }),
+    closeLuthier: guard(clearRig),
     cycleStudio: guard(() => {
       const next = (presetKeys.indexOf(studio.getPreset()) + 1) % presetKeys.length;
       setStudio(presetKeys[next]);

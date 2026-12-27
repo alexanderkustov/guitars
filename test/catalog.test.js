@@ -46,13 +46,19 @@ test('filters use the installed bridge and tolerate undocumented hardware', () =
 })
 
 test('year sorts use the first production year, keeping undated reissues last in both directions', () => {
-  const dated = ['charvel-1989', 'pgm301', 'les-paul-bfg', 'godin-acs', 's1xxv', 'rg752m', 'lhm1']
+  const dated = ['charvel-1989', 'pgm301', 'rg550', 'les-paul-bfg', 'godin-acs', 's1xxv', 'rg752m', 'lhm1']
   const oldest = ids({}, '', 'oldest')
   const newest = ids({}, '', 'newest')
   assert.deepEqual(oldest.slice(0, dated.length), dated)
-  assert.deepEqual(newest.slice(0, dated.length), ['rg752m', 'lhm1', ...dated.slice(0, -2).reverse()])
-  assert.ok(oldest.indexOf('rg550') >= dated.length)
+  assert.deepEqual(newest.slice(0, dated.length), [
+    'rg752m', 'lhm1', 's1xxv', 'godin-acs', 'rg550', 'les-paul-bfg', 'pgm301', 'charvel-1989'
+  ])
   assert.deepEqual(newest.slice(dated.length), oldest.slice(dated.length))
+
+  const undatedReissue = catalogItem({ ...instruments[0], id: 'reissue', year: null, reissueOf: 1987 }, 0)
+  const datedItem = catalogItem({ ...instruments[0], id: 'dated', year: 2007 }, 1)
+  assert.deepEqual(queryCatalog([undatedReissue, datedItem], '', {}, 'oldest').results, [datedItem, undatedReissue])
+  assert.deepEqual(queryCatalog([undatedReissue, datedItem], '', {}, 'newest').results, [datedItem, undatedReissue])
 })
 
 test('manufacturer and model sorts keep the stage order and original indices intact', () => {

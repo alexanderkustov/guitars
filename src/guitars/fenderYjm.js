@@ -8,6 +8,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import {
   getLacquerMicroMaps,
   getWoodPBR,
+  createBlackPlasticMaterial,
   createMetalMaterial,
   createPlasticMaterial,
   createContactShadow,
@@ -365,7 +366,7 @@ function buildFenderYjmStrat(variant = 'red') {
   guardWhiteMat.normalScale.setScalar(0.012)
   guardWhiteMat.roughnessMap = null
   guardWhiteMat.roughness = 0.29
-  const guardBlackMat = createPlasticMaterial(0x141518, false)
+  const guardBlackMat = createBlackPlasticMaterial()
   // MIJ Candy Apple Red: aged yellow-cream pickups & knobs; USA Vintage White: crisp white DiMarzio pickups & light-parchment knobs!
   const pickupCoverMat = createPlasticMaterial(isRed ? 0xe8e0ad : 0xf2f3ef, false)
   const knobPlasticMat = createPlasticMaterial(isRed ? 0xe8e0b2 : 0xf1ede1, false)

@@ -8,8 +8,8 @@ import {
   heightCanvasToNormalTexture,
   getLacquerMicroMaps,
   getKnurledMetalNormalMap,
-  getPebbledPlasticMaps,
   applyFlamedChatoyanceShader,
+  createBlackPlasticMaterial,
   createMetalMaterial,
   createContactShadow,
   mulberry32
@@ -453,15 +453,8 @@ function createLukeHoskinPlateTexture() {
   canvas.width = w; canvas.height = h
   const ctx = canvas.getContext('2d')
 
-  ctx.fillStyle = '#151619'
+  ctx.fillStyle = '#14141a'
   ctx.fillRect(0, 0, w, h)
-
-  const rand = mulberry32(31415)
-  for (let i = 0; i < 6000; i++) {
-    const v = 16 + Math.round(rand() * 14)
-    ctx.fillStyle = `rgba(${v},${v},${v + 2},0.35)`
-    ctx.fillRect(rand() * w, rand() * h, 2, 2)
-  }
 
   ctx.save()
   ctx.translate(w * 0.50, h * 0.51)
@@ -501,7 +494,7 @@ function createJackPlateTexture() {
   canvas.width = w; canvas.height = h
   const ctx = canvas.getContext('2d')
 
-  ctx.fillStyle = '#151619'
+  ctx.fillStyle = '#14141a'
   ctx.fillRect(0, 0, w, h)
 
   ctx.save()
@@ -556,7 +549,6 @@ export function buildLHM1() {
 
   // Front 4.6mm Flamed Maple Top — Deep Gloss Transparent Green Gradation + Real Chatoyance Shader!
   const lacquerMicro = getLacquerMicroMaps()
-  const pebbled = getPebbledPlasticMaps()
   const mapleTopFaceMat = applyFlamedChatoyanceShader(
     new T.MeshPhysicalMaterial({
       map: topTex.map,
@@ -636,16 +628,7 @@ export function buildLHM1() {
 
   const fluenceSideMat = satinGoldMat
 
-  const matteBlackPlasticMat = new T.MeshPhysicalMaterial({
-    color: 0x131418,
-    roughness: 0.62,
-    roughnessMap: pebbled.roughnessMap,
-    normalMap: pebbled.normalMap,
-    normalScale: new T.Vector2(0.08, 0.08),
-    metalness: 0.02,
-    clearcoat: 0.05,
-    clearcoatRoughness: 0.55
-  })
+  const matteBlackPlasticMat = createBlackPlasticMaterial()
 
   const darkCavityMat = new T.MeshStandardMaterial({
     color: 0x07080a,
@@ -1119,16 +1102,7 @@ export function buildLHM1() {
     }
     uv.needsUpdate = true
   }
-  const lukePlateMat = new T.MeshPhysicalMaterial({
-    map: lukePlateTex,
-    normalMap: pebbled.normalMap,
-    normalScale: new T.Vector2(0.22, 0.22),
-    roughnessMap: pebbled.roughnessMap,
-    roughness: 0.48,
-    metalness: 0.16,
-    clearcoat: 0.14,
-    clearcoatRoughness: 0.36
-  })
+  const lukePlateMat = createBlackPlasticMaterial({ map: lukePlateTex })
   const ctrlPlate = new T.Mesh(ctrlGeo, [lukePlateMat, matteBlackPlasticMat])
   ctrlPlate.position.z = backZ - 0.0022
   group.add(ctrlPlate)
@@ -1158,16 +1132,7 @@ export function buildLHM1() {
       uv.setXY(i, u, v)
     }
   }
-  const jackPlateMat = new T.MeshPhysicalMaterial({
-    map: jackPlateTex,
-    normalMap: pebbled.normalMap,
-    normalScale: new T.Vector2(0.22, 0.22),
-    roughnessMap: pebbled.roughnessMap,
-    roughness: 0.50,
-    metalness: 0.04,
-    clearcoat: 0.12,
-    clearcoatRoughness: 0.38
-  })
+  const jackPlateMat = createBlackPlasticMaterial({ map: jackPlateTex })
   const jackCover = new T.Mesh(jackBackGeo, [jackPlateMat, matteBlackPlasticMat])
   jackCover.position.set(0.094, -0.236, backZ - 0.0022)
   jackCover.rotation.z = 0.78

@@ -2,7 +2,8 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { carvedBody, armPlane } from '../lib/carvedBody.js'
 import { inlineTuners } from '../lib/headstocks.js'
-import { createWoodMaterial, createContactShadow, getLacquerMicroMaps, mulberry32 } from '../lib/materials.js'
+import { partGroup } from '../lib/luthierParts.js'
+import { createBlackPlasticMaterial, createWoodMaterial, createContactShadow, getLacquerMicroMaps, mulberry32 } from '../lib/materials.js'
 
 // Classic JP7 with the chrome piezo bridge and matching head. Dimensions in
 // mm from the end of the rosewood board. The 10 mm roll surrounds this face.
@@ -141,7 +142,7 @@ export function buildJP7() {
   const rosewood = createWoodMaterial('rosewood')
   const chrome = new T.MeshStandardMaterial({ color: 0xe1e2e4, metalness: 0.87, roughness: 0.18 })
   const steel = new T.MeshStandardMaterial({ color: 0xbcc0c6, metalness: 0.78, roughness: 0.35 })
-  const black = new T.MeshStandardMaterial({ color: 0x14141a, roughness: 0.43 })
+  const black = createBlackPlasticMaterial()
   const recess = new T.MeshStandardMaterial({ color: 0x040407, roughness: 0.85 })
   const gloss = new T.MeshPhysicalMaterial({ color: 0x0a090d, roughness: 0.19, clearcoat: 1, clearcoatRoughness: 0.09 })
   const pearl = new T.MeshPhysicalMaterial({ color: 0xe4e3d6, roughness: 0.23, iridescence: 0.34 })
@@ -274,18 +275,19 @@ export function buildJP7() {
 
   // Direct-mount LiquiFire and Crunch Lab. The bridge blade faces the neck.
   for (const [y,blade] of [[-28,false],[-109,true]]) {
+    const pickup = partGroup(group, blade ? 'bridgePickup' : 'neckPickup', v(0,y,0))
     plate(0,y,0.35,85,42,2,9,recess)
     for (const x of [-43,43]) {
       disc(x,y,0.5,6.3,1.6,recess)
-      screw(x,y,1.6)
+      screw(x,0,1.6,pickup)
     }
     for (const dy of [-9.2,9.2]) {
-      plate(0,y+dy,5,78,18.2,10,9,black)
-      if (blade && dy > 0) box(0,y+dy,10.25,66,3.7,1.5,0.6,steel)
+      plate(0,dy,5,78,18.2,10,9,black,pickup)
+      if (blade && dy > 0) box(0,dy,10.25,66,3.7,1.5,0.6,steel,pickup)
       else for (let i = -3; i <= 3; i++) {
         const x = i * (blade ? 10.1 : 9.5)
-        disc(x,y+dy,10,2.45,1.2,steel)
-        disc(x,y+dy,10.63,1.15,0.16,recess,6)
+        disc(x,dy,10,2.45,1.2,steel,24,pickup)
+        disc(x,dy,10.63,1.15,0.16,recess,6,pickup)
       }
     }
   }
@@ -297,8 +299,13 @@ export function buildJP7() {
   shadow.position.copy(v(5,bridgeY-10,0.1))
   group.add(shadow)
   plate(5,bridgeY-9,0.7,103,53,2.2,6,recess)
-  plate(5,bridgeY-9,4.2,98,47,6,5,chrome)
-  box(5,bridgeY-24,9,95,15,10,4,chrome)
+  // Rock the entire deck around the line through the two stationary studs.
+  const bridge = partGroup(group, 'bridge', v(0,bridgeY+10,7.3))
+  const deck = new T.Group()
+  deck.position.copy(bridge.position).negate()
+  bridge.add(deck)
+  plate(5,bridgeY-9,4.2,98,47,6,5,chrome,deck)
+  box(5,bridgeY-24,9,95,15,10,4,chrome,deck)
   for (const x of [-37,42]) {
     disc(x,bridgeY+10,7.3,4.6,2.4,chrome)
     disc(x,bridgeY+10,8.6,2.2,0.4,recess,6)
@@ -307,44 +314,47 @@ export function buildJP7() {
     ctx.fillStyle = '#28282b'
     ctx.font = 'italic bold 4px Georgia'
     ctx.fillText('Music Man',20,3.5)
-  })
-  disc(44,bridgeY-16,13,5.9,2.2,chrome)
-  disc(44,bridgeY-16,14.2,4.2,0.4,recess)
+  },deck)
+  disc(44,bridgeY-16,13,5.9,2.2,chrome,24,deck)
+  disc(44,bridgeY-16,14.2,4.2,0.4,recess,24,deck)
+  const tails = partGroup(deck, 'tails')
+  const strings = partGroup(group, 'strings')
   for (let i = 0; i < 7; i++) {
     const x = (i-3)*spacing
     const y = bridgeY - (6-i)*0.48
-    box(x,y-5,9.25,9.7,18,5,1.2,steel)
-    box(x,y,11.7,8.7,4,2,0.7,chrome)
-    box(x,y,12.6,1.7,3.8,0.5,0.2,black)
-    for (const dx of [-3.1,3.1]) disc(x+dx,y-5,11.8,0.89,0.45,recess,6)
+    box(x,y-5,9.25,9.7,18,5,1.2,steel,deck)
+    box(x,y,11.7,8.7,4,2,0.7,chrome,deck)
+    box(x,y,12.6,1.7,3.8,0.5,0.2,black,deck)
+    for (const dx of [-3.1,3.1]) disc(x+dx,y-5,11.8,0.89,0.45,recess,6,deck)
     const nx = (i-3)*6.72
     const r = [0.71,0.585,0.46,0.33,0.22,0.165,0.13][i]/1000
     const nut = v(nx,nutY+1.7,crown(nx)+2.42)
     const points = [v(x,y-10,10.5),v(x,y,13.3),nut,posts[i]]
     for (let j = 1; j < points.length; j++) {
-      add(new T.TubeGeometry(new T.LineCurve3(points[j-1],points[j]),1,r,8),i < 4 ? steel : chrome)
+      const span = add(new T.TubeGeometry(new T.LineCurve3(points[j-1],points[j]),1,r,8),
+        i < 4 ? steel : chrome,0,0,0,j === 1 ? tails : strings)
+      if (j === 2) span.userData.tremoloSpan = { saddle: points[1], nut }
     }
   }
 
   // Upper horn selects piezo / both / magnetic. The lower switch selects
   // the magnetic pickups. The three knobs follow the treble-side arc.
-  for (const [x,y] of [[-77,46],[78,-78]]) {
+  for (const [name,x,y] of [['source',-77,46],['pickup',78,-78]]) {
     disc(x,y,0.75,8.3,1.5,chrome)
     disc(x,y,2.2,6,2.4,steel,6)
-    const lever = new T.Group()
-    lever.position.copy(v(x,y,3))
+    const lever = partGroup(group, name, v(x,y,3))
     lever.rotation.x = 0.35
     lever.rotation.y = -0.23
-    group.add(lever)
     disc(0,0,6,2,13,chrome,16,lever)
     box(0,0,14,5,5,9,2.3,chrome,lever)
   }
-  for (const [x,y] of [[103,-122],[123,-170],[118,-221]]) {
+  for (const [name,x,y] of [['volume',103,-122],['tone',123,-170],['piezoVolume',118,-221]]) {
     disc(x,y,0.65,11.5,1.3,recess)
-    disc(x,y,7,10.4,12,gloss,36)
-    const knob = add(new T.SphereGeometry(0.0104,32,16),gloss,x,y,13)
+    const dial = partGroup(group, name, v(x,y,0))
+    disc(0,0,7,10.4,12,gloss,36,dial)
+    const knob = add(new T.SphereGeometry(0.0104,32,16),gloss,0,0,13,dial)
     knob.scale.z = 0.52
-    disc(x-6,y+6,16,0.66,0.9,pearl)
+    disc(-6,6,16,0.66,0.9,pearl,24,dial)
   }
 
   const back = -44.5
@@ -366,12 +376,13 @@ export function buildJP7() {
   },group,true)
 
   // Tremolo access cover and string-through openings.
-  plate(0,-122,back-0.8,92,154,2,5,cover)
-  for (const x of [-42,42]) for (const y of [-50,-122,-194]) screw(x,y,back-2)
+  const rear = partGroup(group, 'cover')
+  plate(0,-122,back-0.8,92,154,2,5,cover,rear)
+  for (const x of [-42,42]) for (const y of [-50,-122,-194]) screw(x,y,back-2,rear)
   for (let i = -3; i <= 3; i++) {
-    box(i*spacing,-166,back-1.9,7.8,14,0.6,0.3,recess)
-    disc(i*spacing,-166,back-2.24,2.6,0.3,steel)
-    disc(i*spacing,-166,back-2.45,1.3,0.2,recess)
+    box(i*spacing,-166,back-1.9,7.8,14,0.6,0.3,recess,rear)
+    disc(i*spacing,-166,back-2.24,2.6,0.3,steel,24,rear)
+    disc(i*spacing,-166,back-2.45,1.3,0.2,recess,24,rear)
   }
   const cavity = [[53,-69],[58,-55],[74,-51],[88,-57],[114,-109],
     [137,-161],[138,-194],[129,-222],[110,-228],[99,-220],[82,-163]]

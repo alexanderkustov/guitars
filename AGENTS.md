@@ -16,7 +16,8 @@ changing shared code.
 ## Find the right code
 
 - `index.html` holds the minimal page markup linking `src/viewer/styles.css`
-  and `src/viewer/main.js`.
+  and `src/viewer/main.js`. See [DESIGN.md](DESIGN.md) for the visual design
+  system, color and typography tokens, component rules and responsive layouts.
 - `src/viewer/main.js` owns selection, the finish-swatch rail, Collection
   overlay and fallback UI. Keep it independent of Three.js. It checks WebGL2
   before importing `src/viewer/stage.js`, which owns the scene, camera,

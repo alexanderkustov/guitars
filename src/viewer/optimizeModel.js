@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 // decals/shadows, custom shaders, or mirrored geometry winding.
 export function optimizeModel(root) {
   root.updateMatrixWorld(true)
-  const invRoot = root.matrixWorld.clone().invert()
+  const inverses = new Map([[root, root.matrixWorld.clone().invert()]])
   const relMatrix = new T.Matrix4()
   const box = new T.Box3()
   const size = new T.Vector3()
@@ -27,7 +27,13 @@ export function optimizeModel(root) {
     const mat = mesh.material
     if (!mesh.visible || !geo || !mat) continue
 
-    relMatrix.multiplyMatrices(invRoot, mesh.matrixWorld)
+    // Keep a pickup's screws with the pickup and a knob's indicator with the
+    // knob. The same material can occur on many independently moving parts.
+    let owner = mesh.parent
+    while (owner && owner !== root && !owner.userData.luthierPart) owner = owner.parent
+    if (!owner) continue
+    if (!inverses.has(owner)) inverses.set(owner, owner.matrixWorld.clone().invert())
+    relMatrix.multiplyMatrices(inverses.get(owner), mesh.matrixWorld)
 
     // Prune shadow casting on sub-texel micro-details (screws, fret wires,
     // polepieces, inlays, thin string segments) to speed up the shadow pass.
@@ -46,7 +52,7 @@ export function optimizeModel(root) {
     // Leave multi-material meshes, transparent decals/contact-shadows, custom
     // onBeforeCompile shaders, morphs, interleaved buffers, and negatively
     // scaled mirrored meshes untouched.
-    if (Array.isArray(mat)) continue
+    if (Array.isArray(mat) || mesh.userData.tremoloSpan) continue
     if (mat.transparent || mat.depthWrite === false || mat.onBeforeCompile !== T.Material.prototype.onBeforeCompile) continue
     // Three ignores geometry groups for a single material (e.g. cylinder
     // caps). Only merge whole draw ranges and never detach child hardware.
@@ -71,11 +77,11 @@ export function optimizeModel(root) {
     }
     const indexed = geo.index !== null ? 1 : 0
     const shadowFlags = (mesh.castShadow ? 2 : 0) | (mesh.receiveShadow ? 1 : 0)
-    const key = `${matId}|${attrSig.join(',')}|${indexed}|${shadowFlags}`
+    const key = `${owner.id}|${matId}|${attrSig.join(',')}|${indexed}|${shadowFlags}`
 
     let bucket = buckets.get(key)
     if (!bucket) {
-      bucket = { mat, castShadow: mesh.castShadow, receiveShadow: mesh.receiveShadow, items: [] }
+      bucket = { owner, mat, castShadow: mesh.castShadow, receiveShadow: mesh.receiveShadow, items: [] }
       buckets.set(key, bucket)
     }
     bucket.items.push({ mesh, matrix: relMatrix.clone() })
@@ -99,7 +105,7 @@ export function optimizeModel(root) {
     const batched = new T.Mesh(merged, bucket.mat)
     batched.castShadow = bucket.castShadow
     batched.receiveShadow = bucket.receiveShadow
-    root.add(batched)
+    bucket.owner.add(batched)
 
     for (const { mesh } of bucket.items) {
       mesh.parent?.remove(mesh)

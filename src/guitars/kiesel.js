@@ -8,8 +8,8 @@ import {
   getKnurledMetalNormalMap,
   getBrushedMetalMaps,
   getWoodPBR,
+  createBlackPlasticMaterial,
   createMetalMaterial,
-  createPlasticMaterial,
   createContactShadow,
   mulberry32
 } from '../lib/materials.js'
@@ -438,7 +438,7 @@ export function buildKieselZeus() {
   knurledBlack.normalMap = getKnurledMetalNormalMap()
   knurledBlack.normalScale = new T.Vector2(0.95, 0.95)
 
-  const blackPlastic = createPlasticMaterial(0x131418, true)
+  const blackPlastic = createBlackPlasticMaterial()
   const darkCavity = new T.MeshStandardMaterial({ color: 0x050608, roughness: 0.90 })
   const pearlDotMat = new T.MeshPhysicalMaterial({
     color: 0xf4f5f2,

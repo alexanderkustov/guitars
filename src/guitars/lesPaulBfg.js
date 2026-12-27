@@ -9,6 +9,7 @@ import {
   heightCanvasToNormalTexture,
   getWoodPBR,
   applyFlamedChatoyanceShader,
+  createBlackPlasticMaterial,
   createMetalMaterial,
   createPlasticMaterial,
   createContactShadow,
@@ -398,8 +399,7 @@ export function buildLesPaulBfg() {
   })
   const fretChromeMat = createMetalMaterial('chrome')
   const creamPlastic = createPlasticMaterial(0xf2e4c2, false)
-  const blackBobbinMat = createPlasticMaterial(0x16171c, false)
-  const blackPlastic = createPlasticMaterial(0x131418, true)
+  const blackPlastic = createBlackPlasticMaterial()
   const charcoalHeadMat = new T.MeshPhysicalMaterial({
     color: 0x2c2f36,
     roughness: 0.54,
@@ -667,7 +667,7 @@ export function buildLesPaulBfg() {
 
     // Zebra bobbins: TOP (neck-facing, +y) = BLACK slug coil; BOTTOM (bridge-facing, -y) = CREAM screw coil!
     const bobGeo = bobbinGeometry(0.0685, 0.0176, 0.0105)
-    const neckBobbin = new T.Mesh(bobGeo, blackBobbinMat)
+    const neckBobbin = new T.Mesh(bobGeo, blackPlastic)
     neckBobbin.position.set(0, 0.0092, 0.0072); neckBobbin.castShadow = true
     hb.add(neckBobbin)
 

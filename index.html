@@ -65,6 +65,9 @@
       <button type="button" id="zoom-out" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg></button>
       <button type="button" id="reset-view" aria-label="Reset view"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4.5 10a8 8 0 1 1 1 6.8"/></svg></button>
       <button type="button" id="neighbors" aria-pressed="false" aria-label="Show side guitars"><svg viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="18" rx="1.5"/><path d="M4 6H2v12h2M20 6h2v12h-2"/></svg></button>
+      <button hidden type="button" id="luthier-toggle" aria-label="Virtual luthier" aria-keyshortcuts="L" aria-controls="luthier" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 6.7a6 6 0 0 1-7.7 7.6l-6.6 6.6a2.55 2.55 0 0 1-3.6-3.6l6.6-6.6A6 6 0 0 1 17.3 3l-3.8 3.8.8 2.9 2.9.8Z"/></svg>
+      </button>
     </div>
     <div id="camera-views" popover role="group" aria-labelledby="camera-title">
       <div id="camera-title" class="eyebrow">Camera views</div>
@@ -77,6 +80,39 @@
       <button type="button" data-view="fretboard"><span>Fretboard</span><kbd>7</kbd></button>
       <button type="button" data-view="threeQuarter"><span>Three-quarter</span><kbd>8</kbd></button>
     </div>
+    <div id="luthier-handles" hidden></div>
+    <aside id="luthier" aria-label="Virtual luthier" hidden>
+      <div class="bench-head">
+        <div class="eyebrow">Virtual luthier</div>
+        <button type="button" id="luthier-reset">Reset all</button>
+        <button type="button" id="luthier-close" aria-label="Close virtual luthier">&times;</button>
+      </div>
+      <h2 id="bench-title"></h2>
+      <div class="bench-options bench-modes" role="group" aria-label="Luthier view">
+        <button type="button" data-mode="controls">Controls</button>
+        <button type="button" data-mode="wiring">Wiring</button>
+        <button type="button" data-mode="exploded">Exploded</button>
+      </div>
+      <div class="bench-scroll">
+        <div id="bench-switches"></div>
+        <div id="bench-controls">
+          <div id="bench-dials"></div>
+          <div class="bench-bottom">
+            <button type="button" id="bench-focus" aria-pressed="false">Bridge close-up</button>
+            <p id="bench-tip"></p>
+          </div>
+        </div>
+        <div id="bench-wiring" hidden>
+          <div id="bench-diagram"></div>
+          <p id="bench-output" aria-live="polite"></p>
+        </div>
+        <div id="bench-exploded" hidden>
+          <label class="bench-range">Separation<input type="range" id="bench-gap" min="0" max="100" value="100"><output for="bench-gap"></output></label>
+          <dl id="bench-parts"></dl>
+          <p>Drag to rotate. Strings lift out of view as the parts separate.</p>
+        </div>
+      </div>
+    </aside>
     <aside id="hotspot-card" aria-labelledby="hotspot-title" hidden>
       <div class="hotspot-head">
         <div class="eyebrow" id="hotspot-category"></div>

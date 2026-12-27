@@ -193,7 +193,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 }
 .hotspot-pin:focus-visible { outline-offset: 0; }
 .hotspot-pin.is-behind { opacity: .28; }
-.hotspot-pin.is-behind:hover,
 .hotspot-pin.is-behind:focus-visible,
 .hotspot-pin[aria-pressed="true"] { opacity: 1; }
 .hotspot-dot {
@@ -430,7 +429,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   font-weight: 600;
 }
 #camera-views button:focus-visible { outline-offset: -2px; }
-#camera-views button:hover { background: #ffffff0d; }
 #camera-views button[aria-pressed="true"] { background: #ffdb5317; color: var(--gold); }
 #camera-views kbd { color: inherit; }
 @supports not selector(:popover-open) {
@@ -442,6 +440,12 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
               linear-gradient(to bottom, #10100fd9, transparent 14%);
 }
 .detail #cycle-studio, .detail #hotspots-toggle, .detail .wordmark { text-shadow: 0 1px 5px #000; }
+#viewer:has(#cycle-studio.inspection) #facts,
+#viewer:has(#cycle-studio.inspection) #hint,
+#viewer:has(#cycle-studio.inspection) #viewer-notice { color: #e6e5de; }
+#viewer:has(#cycle-studio.inspection) #cycle-studio,
+#viewer:has(#cycle-studio.inspection) #hotspots-toggle,
+#viewer:has(#cycle-studio.inspection) .wordmark { text-shadow: 0 1px 4px #0006; }
 #hint, #viewer-notice {
   position: absolute;
   right: var(--gutter);
@@ -454,7 +458,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 #hint.hidden { opacity: 0; }
 #viewer #hint svg { width: 22px; height: 22px; }
 #retry { color: var(--gold); font-weight: 700; padding: 10px 0 10px 4px; }
-#retry:hover { text-decoration: underline; }
 .bottom-dock {
   bottom: 0;
   height: var(--dock);
@@ -516,14 +519,24 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   #hotspots-toggle[aria-checked="true"]:hover .switch-track { border-color: var(--gold); }
   .swatch-btn:hover .swatch-pill { transform: scale(1.2); }
   #tools button:hover::after { opacity: 1; }
+  #camera-views button:hover { background: #ffffff0d; }
+  #retry:hover { text-decoration: underline; }
+  .hotspot-pin.is-behind:hover { opacity: 1; }
   .hotspot-pin:hover .hotspot-dot { transform: scale(1.22); border-color: var(--gold); }
   .hotspot-pin:hover .hotspot-dot::after { background: var(--gold); }
   .hotspot-pin[aria-pressed="true"]:hover .hotspot-dot::after { background: #141413; }
   .hotspot-pin:hover .hotspot-tag { opacity: 1; }
   #hotspot-prev:hover, #hotspot-next:hover { background: #ffffff20; border-color: #ffffff88; color: var(--gold); }
+  .catalog-close:hover, #catalog-search-clear:hover { background: #ffffff20; }
+  .catalog-filter:hover, #catalog-sort:hover, #toggle-filters:hover { border-color: #ffffff88; }
+  #catalog-clear:enabled:hover, .catalog-empty button:hover { text-decoration: underline; }
+  #luthier button:hover { color: var(--gold); }
+  .bench-pin:hover { z-index: 1; background: #ffdb531a; }
+  .bench-pin:hover::after { opacity: 1; }
 }
 @media (pointer: coarse) {
   .hotspot-pin { width: 44px; height: 44px; margin: -22px 0 0 -22px; }
+  #hotspot-prev, #hotspot-next, #hotspot-close { width: 40px; height: 40px; }
 }
 
 #setup {
@@ -680,7 +693,6 @@ dd { margin-top: 6px; line-height: 1.6; }
   line-height: 1;
 }
 #catalog-close { margin-left: 6px; width: 42px; height: 42px; }
-.catalog-close:hover, #catalog-search-clear:hover { background: #ffffff20; }
 .catalog-filters {
   padding: 18px var(--inset);
   border-bottom: 1px solid #ffffff1c;
@@ -700,7 +712,6 @@ dd { margin-top: 6px; line-height: 1.6; }
   color: var(--gold);
 }
 .catalog-filter select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
-.catalog-filter:hover, #catalog-sort:hover, #toggle-filters:hover { border-color: #ffffff88; }
 #toggle-filters { display: none; }
 #catalog-clear, .catalog-empty button {
   margin-left: auto;
@@ -710,7 +721,6 @@ dd { margin-top: 6px; line-height: 1.6; }
   min-height: 36px;
 }
 #catalog-clear:disabled { color: #97978f; cursor: default; }
-#catalog-clear:enabled:hover, .catalog-empty button:hover { text-decoration: underline; }
 
 .catalog-body {
   padding: 20px var(--inset) 24px;
@@ -914,7 +924,8 @@ kbd {
   :root { --dock: clamp(72px, 10vh, 95px); --gutter: 5vw; }
   #viewer { background: radial-gradient(ellipse at 50% 40%, #44423d, #1d1d1c 47%, #0e0e0d 85%); }
   #canvas-container::after {
-    background: linear-gradient(to top, #10100f calc(var(--dock) + 10vh), transparent calc(var(--dock) + 15vh));
+    background: linear-gradient(to top, #10100f calc(var(--dock) + 10vh), transparent calc(var(--dock) + 15vh)),
+                linear-gradient(to bottom, #10100fb8, transparent 10%);
   }
   .masthead { top: max(12px, env(safe-area-inset-top)); }
   #preview {
@@ -997,7 +1008,7 @@ kbd {
   #viewer-notice { font-size: 11px; }
 }
 @media (max-width: 460px) {
-  #hotspots-toggle { gap: 0; padding: 0 4px; }
+  #hotspots-toggle { gap: 0; padding: 0 7px; }
   #hotspots-toggle .switch-label {
     position: absolute;
     width: 1px;
@@ -1050,4 +1061,154 @@ kbd {
   *, *::before, *::after { transition: none !important; }
   .catalog-card:hover img { scale: none; }
   .swatch-btn:hover .swatch-pill, .hotspot-pin:hover .hotspot-dot { transform: none; }
+}
+
+/* Virtual luthier */
+#tools #luthier-toggle { color: var(--gold); }
+#tools #luthier-toggle[aria-expanded="true"] { background: var(--gold); color: #161610; }
+#tools #luthier-toggle::after { content: 'Virtual luthier · L'; }
+#tools #luthier-toggle[aria-expanded="true"]:focus-visible:not(:hover)::after { display: none; }
+.bench-open .caption, .bench-open #hint { display: none; }
+.bench-open #preview {
+  left: max(40%, 360px);
+  right: calc(var(--gutter) + 66px);
+  width: auto;
+  top: 85px;
+}
+#luthier {
+  position: absolute;
+  top: calc((100% - var(--dock) + 78px) / 2);
+  left: var(--gutter);
+  transform: translateY(-50%);
+  width: clamp(316px, 33vw, 394px);
+  max-height: calc(100dvh - var(--dock) - 110px);
+  display: flex;
+  flex-direction: column;
+  background: #191918f7;
+  backdrop-filter: blur(20px);
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+  padding: 16px 20px;
+  box-shadow: 0 24px 64px #0006;
+  font-size: 13px;
+}
+.bench-head, .bench-options, .bench-bottom { display: flex; align-items: center; gap: 6px; }
+.bench-head .eyebrow { font-size: 10px; letter-spacing: .17em; gap: 9px; margin-right: auto; }
+.bench-head .eyebrow::before { width: 18px; }
+#luthier-reset { color: var(--muted); font-size: 12px; padding: 6px; }
+#luthier-close { width: 32px; height: 32px; font-size: 23px; border-radius: 50%; background: #ffffff0d; }
+#bench-title { margin: 7px 0 15px; font: 400 36px/1 'Bebas Neue', sans-serif; }
+#luthier button { cursor: pointer; }
+#luthier :focus-visible { outline-offset: -2px; border-radius: 8px; }
+.bench-options button {
+  flex: 1; font-size: 12px; font-weight: 650; color: var(--muted);
+  height: 36px; border-radius: 8px;
+}
+.bench-options button[aria-pressed="true"] { color: var(--gold); background: #ffdb531a; }
+.bench-modes { padding: 4px; border-radius: 12px; background: #090908aa; margin-bottom: 9px; }
+#luthier .bench-modes [aria-pressed="true"] { background: var(--gold); color: #191911; }
+.bench-scroll {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff38 transparent;
+  overscroll-behavior: contain;
+}
+#bench-switches .bench-options { padding: 6px 0; border-bottom: 1px solid #ffffff1c; gap: 1px; }
+#bench-switches span { width: 24%; font-weight: 650; }
+#bench-dials { margin: 9px 0; }
+.bench-range {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(96px,32%) 1fr 30px;
+  gap: 10px;
+  min-height: 42px;
+  font-size: 13px;
+}
+.bench-range input {
+  min-width: 0;
+  width: 100%;
+  height: 34px;
+  accent-color: var(--gold);
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+.bench-range output { text-align: right; color: var(--gold); font-variant-numeric: tabular-nums; }
+#bench-gap { width: 95%; }
+.bench-bottom { gap: 14px; border-top: 1px solid #ffffff1c; padding-top: 14px; }
+#luthier p { color: var(--muted); font-size: 12px; line-height: 1.5; }
+#bench-focus {
+  flex: none; padding: 0 13px; height: 39px;
+  font-size: 12px; font-weight: 650; border: 1px solid var(--edge); border-radius: 24px;
+}
+#viewer #bench-diagram svg {
+  width: 100%; height: auto; max-height: 205px; display: block;
+  margin: 12px auto 8px; stroke-width: 1.6;
+}
+#bench-diagram g { color: #83837e; }
+#bench-diagram .live { color: var(--gold); }
+#bench-diagram :is(rect, path, circle) { stroke: currentColor; }
+#bench-diagram circle { fill: currentColor; }
+#bench-diagram rect { fill: currentColor; fill-opacity: .055; }
+#bench-diagram text { fill: currentColor; text-anchor: middle; font-size: 12px; stroke: none; font-weight: 650; }
+#bench-output { text-align: center; }
+#bench-parts {
+  margin: 4px 0 12px;
+  display: grid;
+  grid-template-columns: 28% 1fr;
+}
+#bench-parts > * { margin-top: 0; padding: 11px 0; border-top: 1px solid #ffffff1c; line-height: 1.45; }
+#bench-parts dt { color: var(--muted); padding: 13px 10px 11px 0; }
+#bench-parts dd { font-weight: 650; }
+#luthier-handles { position: absolute; inset: 0; pointer-events: none; }
+.bench-pin {
+  pointer-events: auto; position: absolute; left: -20px; top: -20px;
+  width: 40px; height: 40px; border-radius: 50%; cursor: ns-resize; touch-action: none;
+  border: 1.5px solid var(--gold); box-shadow: 0 0 0 1px #0009, inset 0 0 0 1px #0009;
+}
+.bench-pin.lever { cursor: pointer; }
+.bench-pin::before {
+  content: ''; position: absolute; left: calc(50% - 3px); top: -3.5px;
+  width: 6px; height: 6px; border-radius: 50%; background: var(--gold); box-shadow: 0 1px 4px #000a;
+  transform-origin: center 22px; transform: rotate(var(--angle));
+}
+.bench-pin::after {
+  content: attr(data-tip); position: absolute; bottom: calc(100% + 8px); right: 0;
+  color: var(--ivory); background: #121211ef; padding: 6px 10px; font-size: 12px;
+  border-radius: 9px; white-space: nowrap; pointer-events: none; opacity: 0;
+}
+.bench-pin:active { z-index: 1; background: #ffdb531a; }
+.bench-pin:active::after { opacity: 1; }
+@media (max-aspect-ratio: 1/1) {
+  #viewer.bench-open { --bench-height: min(49dvh, 424px); }
+  .bench-open .bottom-dock { display: none; }
+  .bench-open #preview {
+    inset: max(62px, 8%) 56px calc(var(--bench-height) + 18px) 14px;
+  }
+  .bench-open #tools { top: calc((100% - var(--bench-height)) / 2 + 20px); }
+  #luthier {
+    inset: auto 10px max(8px, env(safe-area-inset-bottom));
+    transform: none; width: auto; height: var(--bench-height); max-height: none;
+    padding: 10px 15px 14px;
+  }
+  #bench-title { font-size: 24px; margin: 0 0 6px; }
+  .bench-options button { height: 34px; }
+  .bench-modes { margin-bottom: 4px; }
+  #bench-switches .bench-options { padding-block: 3px; }
+  #bench-dials { margin: 2px 0; }
+  .bench-range { min-height: 35px; }
+  .bench-bottom { padding-top: 8px; gap: 10px; }
+  .bench-pin { width: 36px; height: 36px; left: -18px; top: -18px; }
+  .bench-pin::before { transform-origin: center 20px; }
+  .bench-pin::after { right: 50%; transform: translateX(50%); }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  #luthier { max-height: calc(100dvh - 70px); top: 58px; transform: none; width: 44%; padding: 9px 13px; }
+  #bench-title { display: none; }
+  .bench-open .bottom-dock { display: none; }
+  .bench-open #preview { inset: 56px 65px 10px 48%; }
+  .bench-open #tools { top: calc(50% + 20px); }
+}
+@media (pointer: coarse) {
+  #luthier-close { width: 40px; height: 40px; }
+  #luthier-reset { min-height: 40px; padding: 0 10px; }
 }

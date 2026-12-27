@@ -500,6 +500,14 @@ export function createMetalMaterial(kind = 'chrome') {
   return (cache[key] = mat)
 }
 
+export function createBlackPlasticMaterial(options = {}) {
+  return new T.MeshStandardMaterial({
+    color: options.map ? 0xffffff : 0x14141a,
+    roughness: 0.43,
+    ...options
+  })
+}
+
 export function createPlasticMaterial(color = 0x16171b, matte = true) {
   const pebbled = getPebbledPlasticMaps()
   return new T.MeshPhysicalMaterial({

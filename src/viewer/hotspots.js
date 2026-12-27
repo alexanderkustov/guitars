@@ -109,14 +109,14 @@ const configs = {
   },
   'richardson-cutlass-6': {
     anchors: {
-      tuners: [-18, 565, -1],
+      tuners: [-18, 574, -1],
       neck: [0, 247, 8],
-      body: [-104, -148, 2],
-      pickups: [0, -67, 13],
-      bridge: [4, -162, 12],
-      controls: [104, -122, 12]
+      body: [-104, -152, 2],
+      pickups: [0, -68, 13],
+      bridge: [3, -168, 12],
+      controls: [106, -125, 12]
     },
-    controlsBox: [98, -118, 10, 94, 152]
+    controlsBox: [104, -126, 10, 92, 136]
   },
   rg752m: {
     anchors: {
@@ -130,12 +130,12 @@ const configs = {
     anchors: {
       tuners: [-16, 608, -20],
       neck: [0, 245, 8],
-      body: [-106, -152, 2],
-      pickups: [0, -69, 13],
+      body: [-96, -158, 2],
+      pickups: [0, -75, 13],
       bridge: [0, -177, 12],
-      controls: [93, -155, 12]
+      controls: [87, -145, 12]
     },
-    controlsBox: [93, -155, 10, 78, 62]
+    controlsBox: [87, -145, 10, 72, 68]
   },
   'kiesel-zeus': {
     anchors: {
@@ -321,7 +321,7 @@ function formatOrigin(entry) {
   if (entry.assemblyCountry) parts.push(`Assembled in ${entry.assemblyCountry}`)
   if (entry.year) parts.push(String(entry.year))
   else if (entry.productionYears) parts.push(entry.productionYears.join('–'))
-  else if (entry.reissueOf) parts.push(`${entry.reissueOf} reissue`)
+  if (entry.reissueOf) parts.push(`${entry.reissueOf} reissue`)
   return parts.join(' · ') || null
 }
 

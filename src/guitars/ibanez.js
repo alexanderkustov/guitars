@@ -11,8 +11,8 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import {
   getLacquerMicroMaps,
   getKnurledMetalNormalMap,
-  getPebbledPlasticMaps,
   getWoodPBR,
+  createBlackPlasticMaterial,
   createMetalMaterial,
   createPlasticMaterial,
   createContactShadow,
@@ -24,7 +24,7 @@ import {
 // Shared precision architecture for all Ibanez RG & S-Series models:
 // - Ibanez Prestige RG752M-DY (7-string Neon Yellow, 5-pc Maple/Wenge, Lo-Pro Edge 7)
 // - Ibanez PGM301 (Paul Gilbert White, painted f-holes, reverse head, GTC101 hardtail, 5-pc Maple/Walnut)
-// - Ibanez RG550 Genesis (Desert Sun Yellow, 3-ply black guard, 1987 Tilt-Joint plate, Edge tremolo)
+// - Ibanez RG550MXX 20th Anniversary (Desert Sun Yellow, 3-ply black guard, 1987 Tilt-Joint plate, Edge tremolo)
 // - Ibanez S1XXV (25th Anniversary Saber, double-arched ultra-thin mahogany body, ZR + ZPS2 thumbwheel,
 //   "S 25th Anniversary" backplate, rosewood with yellow dots, custom Holy Divers)
 // ============================================================================
@@ -211,7 +211,7 @@ function createS1XXVBackplateTexture() {
   canvas.width = w; canvas.height = h
   const ctx = canvas.getContext('2d')
 
-  ctx.fillStyle = '#15161a'
+  ctx.fillStyle = '#14141a'
   ctx.fillRect(0, 0, w, h)
 
   // Subtle printed commemorative silver/neon-green "S 25th ANNIVERSARY" emblem on the backplate
@@ -305,15 +305,13 @@ export function buildIbanezModel(config) {
 
   // Shared PBR Materials
   const lacquerMicro = getLacquerMicroMaps()
-  const pebbled = getPebbledPlasticMaps()
   const hwMetal = createMetalMaterial(hardware === 'cosmo' ? 'cosmo' : 'black')
   const chromeMat = createMetalMaterial('chrome')
   const knurledHw = hwMetal.clone()
   knurledHw.normalMap = getKnurledMetalNormalMap()
   knurledHw.normalScale = new T.Vector2(0.8, 0.8)
 
-  const blackPlastic = createPlasticMaterial(0x131418, true)
-  const glossBlackPlastic = createPlasticMaterial(0x0f1014, false)
+  const blackPlastic = createBlackPlasticMaterial()
   const whitePlastic = createPlasticMaterial(0xf5f2e8, false)
   const darkCavity = new T.MeshStandardMaterial({ color: 0x060709, roughness: 0.85 })
   const yellowDotMat = createPlasticMaterial(0xffc322, false)
@@ -386,7 +384,7 @@ export function buildIbanezModel(config) {
   group.add(bodyMesh)
 
   // --------------------------------------------------------------------------
-  // B. EXACT PHOTO-TRACED 3-PLY BLACK/WHITE/BLACK PICKGUARD (RG550 GENESIS!)
+  // B. EXACT PHOTO-TRACED 3-PLY BLACK/WHITE/BLACK PICKGUARD (RG550MXX!)
   // --------------------------------------------------------------------------
   if (pickguard) {
     const gPts = [
@@ -436,10 +434,10 @@ export function buildIbanezModel(config) {
     whitePly.position.z = 0.0003
     group.add(whitePly)
 
-    // Gloss black top ply
+    // Black top ply
     const blackPly = new T.Mesh(
       new T.ExtrudeGeometry(gShape, { depth: 0.0012, bevelEnabled: true, bevelSize: 0.0003, bevelThickness: 0.0003, bevelSegments: 2 }),
-      glossBlackPlastic
+      blackPlastic
     )
     blackPly.position.z = 0.0010
     blackPly.receiveShadow = true
@@ -643,8 +641,7 @@ export function buildIbanezModel(config) {
     surface: fbSurfaceZ, fretHeight: 0.00148, bass: 0.0020, treble: 0.00155
   })
   const puWidth = strings * saddleSpacing + 0.006
-  const satinBlack = isSaber ? new T.MeshStandardMaterial({ color: 0x232228, roughness: 0.52 }) : null
-  const puMat = isSaber ? satinBlack : pickupColor === 'white' ? whitePlastic : blackPlastic
+  const puMat = isSaber ? blackPlastic : pickupColor === 'white' ? whitePlastic : blackPlastic
   const poleMat = pickupColor === 'white' ? hwMetal : chromeMat
   const zSurface = pickguard ? 0.0022 : 0.0
 
@@ -717,7 +714,7 @@ export function buildIbanezModel(config) {
       idx === 0 ? 0.0026 : idx === pickupTypes.length - 1 ? 0.002 : 0.0023)
     const lift = top - zSurface - 0.0119
     if (isSaber && !isH) middlePickupLabel(puG, top - 0.00105)
-    const poleFinish = isSaber ? (isH ? satinBlack : nickel) : poleMat
+    const poleFinish = isSaber ? (isH ? blackPlastic : nickel) : poleMat
     for (const dy of isH ? [-0.0092, 0.0092] : [0]) {
       const bobbin = isSaber && isH ? webCoil(bobbinGeo, dy, web) : new T.Mesh(bobbinGeo, puMat)
       bobbin.position.set(0, dy, 0.0054 + lift)
@@ -845,10 +842,10 @@ export function buildIbanezModel(config) {
 
     if (knobStyle === 'tophat' || knobStyle === 'strat') {
       // Authentic PGM301 Black Top-Hat or RG550 Black Skirted Strat Volume/Tone Knob!
-      const skirt = new T.Mesh(new T.CylinderGeometry(0.0112, 0.0126, 0.0040, 28), glossBlackPlastic)
+      const skirt = new T.Mesh(new T.CylinderGeometry(0.0112, 0.0126, 0.0040, 28), blackPlastic)
       skirt.rotation.x = Math.PI / 2; skirt.position.z = 0.0021
       kG.add(skirt)
-      const body = new T.Mesh(new T.CylinderGeometry(0.0086, 0.0096, 0.0108, 28), glossBlackPlastic)
+      const body = new T.Mesh(new T.CylinderGeometry(0.0086, 0.0096, 0.0108, 28), blackPlastic)
       body.rotation.x = Math.PI / 2; body.position.z = 0.0090; body.castShadow = true
       kG.add(body)
       if (knobStyle === 'strat') {
@@ -877,7 +874,7 @@ export function buildIbanezModel(config) {
     seatOnArch(bladeG)
     const surround = new T.Mesh(new T.ExtrudeGeometry(pickupCapsule(0.067, 0.015), {
       depth: 0.003, bevelThickness: 0.0008, bevelSize: 0.0008, bevelSegments: 4
-    }), satinBlack)
+    }), blackPlastic)
     surround.rotation.z = Math.PI / 2
     surround.position.z = -0.0036
     bladeG.add(surround)
@@ -934,7 +931,7 @@ export function buildIbanezModel(config) {
 
   // 1. Neck Joint on Back
   if (neckJoint === 'tilt-plate') {
-    // Classic 1987 RG550 Genesis Square Stamped Metal Tilt-Joint Plate!
+    // Classic 1987 RG550MXX Square Stamped Metal Tilt-Joint Plate!
     const plateMat = new T.MeshPhysicalMaterial({
       map: createRG550NeckPlateTexture(),
       metalness: 0.85,
@@ -1007,13 +1004,7 @@ export function buildIbanezModel(config) {
         u.setXY(i, 1 - (p.getX(i) - min.x) / (max.x - min.x), (p.getY(i) - min.y) / (max.y - min.y))
       }
     }
-    const zpsMat = new T.MeshPhysicalMaterial({
-      map: createS1XXVBackplateTexture(),
-      normalMap: pebbled.normalMap,
-      normalScale: new T.Vector2(0.16, 0.16),
-      roughnessMap: pebbled.roughnessMap,
-      roughness: 0.48
-    })
+    const zpsMat = createBlackPlasticMaterial({ map: createS1XXVBackplateTexture() })
     const zpsPlate = new T.Mesh(zpsGeo, [zpsMat, blackPlastic])
     // On arched Saber back, slightly tuck Z to match center spine thickness
     zpsPlate.position.set(0, -0.142, backZ - 0.0018)
@@ -1036,7 +1027,7 @@ export function buildIbanezModel(config) {
       group.add(sc)
     }
   } else {
-    // Classic RG Recessed Black Tremolo Spring Cavity Backplate (RG550 Genesis & RG752M!)
+    // Classic RG Recessed Black Tremolo Spring Cavity Backplate (RG550MXX & RG752M!)
     const tremW = 0.092, tremH = 0.142
     const tremPlate = new T.Mesh(
       new T.ExtrudeGeometry(roundedRectShape(tremW, tremH, 0.008), { depth: 0.0022, bevelEnabled: true, bevelSize: 0.0005, bevelThickness: 0.0005, bevelSegments: 2 }),
@@ -1153,7 +1144,7 @@ export function buildPGM301() {
   })
 }
 
-export function buildRG550Genesis() {
+export function buildRG550MXX() {
   return buildIbanezModel({
     modelId: 'rg550',
     strings: 6,
@@ -1171,7 +1162,7 @@ export function buildRG550Genesis() {
     knobStyle: 'strat',
     knobCount: 2,
     headLogoInk: '#101114',
-    headstockMark: { model: 'RG550' }
+    headstockMark: { model: 'RG550MXX' }
   })
 }
 

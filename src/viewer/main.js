@@ -1,6 +1,7 @@
 import { instruments as collection } from '../collection.js';
 import { catalogItem, filterLabel, filters, modelName, queryCatalog } from './catalog.js';
 import { HOTSPOT_ORDER, HOTSPOT_VIEWS, hotspotLabel, hotspotSpec } from './hotspots.js';
+import { createLuthierPanel } from './luthier.js';
 
 const container = document.getElementById('canvas-container');
 const viewer = document.getElementById('viewer');
@@ -18,6 +19,10 @@ const hotspotTitleEl = document.getElementById('hotspot-title');
 const hotspotSubtitleEl = document.getElementById('hotspot-subtitle');
 const hotspotSpecsEl = document.getElementById('hotspot-specs');
 const hint = document.getElementById('hint');
+const luthierToggle = document.getElementById('luthier-toggle');
+const luthier = createLuthierPanel(showLuthierView, () => closeLuthier(true));
+let currentView = 'home';
+let previousView = 'home';
 
 let hintHidden = false;
 function hideHint() {
@@ -283,6 +288,7 @@ function updateStage(step = 0) {
   const prevIdx = (current - 1 + n) % n;
   const nextIdx = (current + 1) % n;
   const entry = collection[current];
+  luthier.available(entry);
   cameraViews.querySelector('[data-view="headstock"] span').textContent =
     entry.shape === 'headless' ? 'String locks' : 'Headstock';
   cameraViews.querySelector('[data-view="pickups"] span').textContent =
@@ -319,6 +325,7 @@ function selectInstrument(targetIndex, stepHint = null) {
   const n = collection.length;
   const next = ((targetIndex % n) + n) % n;
   if (next === current) return;
+  closeLuthier();
   const forward = (next - current + n) % n;
   const backward = (current - next + n) % n;
   const dir = stepHint ?? (forward <= backward ? 1 : -1);
@@ -485,6 +492,7 @@ function stepHotspot(delta) {
 }
 
 function setHotspotsEnabled(enabled) {
+  if (enabled) closeLuthier();
   if (enabled && viewer.classList.contains('lineup')) setNeighbors(false);
   hotspotsEnabled = enabled;
   hotspotsToggle.setAttribute('aria-checked', String(enabled));
@@ -542,10 +550,35 @@ function updateHotspotPositions(positions, viewportWidth) {
 }
 
 function markView(button, viewName = button?.dataset.view) {
+  currentView = viewName ?? 'home';
+  if (luthier.open) luthier.cameraChanged(currentView);
   for (const view of views) view.setAttribute('aria-pressed', String(view === button));
   camera.classList.toggle('active', Boolean(button));
-  viewer.classList.toggle('detail', ['body', 'headstock', 'tuners', 'pickups', 'bridge', 'fretboard', 'controls'].includes(viewName));
+  viewer.classList.toggle('detail', ['body', 'headstock', 'tuners', 'pickups', 'bridge', 'fretboard', 'controls', 'exploded'].includes(viewName));
 }
+
+function showLuthierView(key) {
+  markView(views.find(button => button.dataset.view === key), key);
+  stage?.setView(key);
+}
+
+function closeLuthier(restoreFocus = false) {
+  if (!luthier.open) return;
+  luthier.stop();
+  showLuthierView(previousView);
+  if (restoreFocus) luthierToggle.focus({ preventScroll: true });
+}
+
+function toggleLuthier() {
+  if (luthier.open) return closeLuthier(true);
+  if (tools.hidden || luthierToggle.hidden) return;
+  cameraViews.hidePopover?.();
+  if (viewer.classList.contains('lineup')) setNeighbors(false);
+  if (hotspotsEnabled) setHotspotsEnabled(false);
+  previousView = currentView;
+  luthier.start(collection[current], stage);
+}
+luthierToggle.onclick = toggleLuthier;
 
 function chooseView(button) {
   cameraViews.hidePopover?.();
@@ -581,7 +614,12 @@ window.addEventListener('keydown', event => {
     setCatalogOpen(false);
     return;
   }
-  if (inInput) return;
+  if (inInput && !event.target.matches('#luthier input')) return;
+  if (luthier.open && event.key === 'Escape' && !catalogOpen && !cameraViews.matches(':popover-open')) {
+    closeLuthier(true);
+    return;
+  }
+  if (inInput && event.key.toLowerCase() !== 'l') return;
   if ((event.key === 'g' || event.key === 'G') && !(event.target instanceof HTMLSelectElement)) {
     event.preventDefault();
     setCatalogOpen(!catalogOpen);
@@ -598,6 +636,7 @@ window.addEventListener('keydown', event => {
     return;
   }
   if (cameraViews.hidePopover && cameraViews.matches(':popover-open')) return;
+  if (!event.repeat && event.key.toLowerCase() === 'l') toggleLuthier();
   if (event.key === 'Escape' && activeHotspot) {
     event.preventDefault();
     clearHotspot(true);
@@ -625,7 +664,10 @@ function setView(view, message = '') {
   retry.hidden = view !== 'static';
   light.hidden = hotspotsToggle.hidden = hint.hidden = tools.hidden = view !== 'interactive';
   if (tools.hidden) cameraViews.hidePopover?.();
-  if (view === 'static') markView(null);
+  if (view === 'static') {
+    luthier.stop();
+    markView(null);
+  }
   if (view === 'static' && neighbors.getAttribute('aria-pressed') === 'true') setNeighbors(false);
   syncHotspotsVisibility();
 }
@@ -714,6 +756,7 @@ setup.addEventListener('click', event => {
 document.getElementById('zoom-in').onclick = () => stage?.zoom(0.8);
 document.getElementById('zoom-out').onclick = () => stage?.zoom(1.25);
 document.getElementById('reset-view').onclick = () => {
+  luthier.stop();
   clearHotspot();
   markView(null);
   stage?.reset();
@@ -724,6 +767,7 @@ document.getElementById('hotspot-next').onclick = () => stepHotspot(1);
 document.getElementById('hotspot-close').onclick = () => clearHotspot(true);
 function setNeighbors(show) {
   if (show) {
+    closeLuthier();
     if (hotspotsEnabled) setHotspotsEnabled(false);
     else clearHotspot();
     markView(null);

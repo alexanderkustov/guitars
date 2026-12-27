@@ -1,6 +1,8 @@
 import * as THREE from 'three';
+import { armPlane } from '../lib/carvedBody.js';
 import { bobbinGeometry } from '../lib/pickups.js';
-import { getLacquerMicroMaps, mulberry32 } from '../lib/materials.js';
+import { partGroup } from '../lib/luthierParts.js';
+import { createBlackPlasticMaterial, getLacquerMicroMaps, mulberry32 } from '../lib/materials.js';
 
 export function buildIceman() {
   const rand = mulberry32(700);
@@ -315,21 +317,7 @@ export function buildIceman() {
     metalness: 0.72
   });
 
-  const blackPlasticMat = new THREE.MeshPhysicalMaterial({
-    color: 0x0f1012,
-    roughness: 0.34,
-    metalness: 0.04,
-    clearcoat: 0.45,
-    clearcoatRoughness: 0.22
-  });
-
-  const glossBlackPlasticMat = new THREE.MeshPhysicalMaterial({
-    color: 0x0c0d0f,
-    roughness: 0.16,
-    metalness: 0.02,
-    clearcoat: 0.95,
-    clearcoatRoughness: 0.07
-  });
+  const blackPlasticMat = createBlackPlasticMaterial();
 
   const fretWireMat = new THREE.MeshStandardMaterial({
     color: 0xd9dde2,
@@ -388,95 +376,96 @@ export function buildIceman() {
   const guitar = new THREE.Group();
 
   // =========================================================================
-  // 6. EXACT IBANEZ ICEMAN BODY SILHOUETTE + 3D GLOSS BLACK BINDING
+  // 6. SCULPTED IBANEZ ICEMAN BODY + FRONT-ONLY GLOSS BLACK BINDING
   // =========================================================================
-  function createIcemanBodyShape(inset = 0) {
-    // High-precision silhouette traced from the exact Iceman reference profile:
-    const pts = [
-      // Neck pocket top-left to top-right
-      [-0.023,  0.096],
-      [ 0.023,  0.096],
-      // Treble cutaway descent into deep U-pocket
-      [ 0.025,  0.055],
-      [ 0.026,  0.034],
-      [ 0.030,  0.019],
-      [ 0.040,  0.009],
-      [ 0.055,  0.006],
-      [ 0.074,  0.010],
-      [ 0.095,  0.022],
-      // Sweeping inner curve up the long Iceman horn
-      [ 0.132,  0.072],
-      [ 0.146,  0.100],
-      // Distinct inward barb / hook notch under the horn tip
-      [ 0.128,  0.106],
-      // Outer arc over the rounded-pointed horn crest
-      [ 0.156,  0.140],
-      [ 0.194,  0.160],
-      [ 0.214,  0.154],
-      [ 0.210,  0.120],
-      // Long sweeping outer edge down from horn into treble waist
-      [ 0.172,  0.046],
-      [ 0.134, -0.028],
-      [ 0.118, -0.078],
-      [ 0.124, -0.128],
-      // Lower-right flare
-      [ 0.158, -0.205],
-      [ 0.194, -0.278],
-      [ 0.198, -0.326],
-      [ 0.168, -0.358],
-      // Concave lower-right sweep into the sharp bottom beak
-      [ 0.098, -0.382],
-      [ 0.040, -0.398],
-      [ 0.015, -0.416],
-      [ 0.005, -0.436],
-      // Sharp bottom beak tip -> broad sweeping lower-left bout
-      [-0.038, -0.418],
-      [-0.112, -0.396],
-      [-0.176, -0.366],
-      [-0.206, -0.324],
-      [-0.204, -0.268],
-      // Rising up into the bass-side waist
-      [-0.166, -0.184],
-      [-0.132, -0.112],
-      [-0.128, -0.064],
-      [-0.146, -0.016],
-      // Angled bass-side upper shoulder
-      [-0.174,  0.036],
-      [-0.168,  0.047],
-      [-0.146,  0.055],
-      [-0.104,  0.064],
-      [-0.066,  0.072],
-      [-0.043,  0.079],
-      [-0.031,  0.086],
-      [-0.026,  0.092]
-    ];
+  // Refined silhouette matching the ICT700 profile: smooth neck-through bass
+  // fillet, steeper angled bass shoulder, fluid waist/lower-bout S-curves,
+  // sleek horn barb, and clean treble cutaway rising directly into the neck.
+  const bodyControlPts = [
+    // Neck-through junction (flush with neck shaft width ±27.3mm once 1.8mm roll is added)
+    [-0.0255,  0.114], // 0: bass neck junction (sharp)
+    [ 0.0000,  0.114], // 1: centerline inside neck
+    [ 0.0255,  0.114], // 2: treble neck junction (sharp)
+    [ 0.0260,  0.088], // 3: treble neck edge
+    [ 0.0264,  0.064], // 4: start of exposed front binding & treble cutaway
+    // Treble cutaway U-pocket rising smoothly from neck side
+    [ 0.030,  0.046],
+    [ 0.038,  0.028],
+    [ 0.052,  0.019],
+    [ 0.070,  0.019],
+    [ 0.090,  0.030],
+    // Sweeping inner curve up the long Iceman horn
+    [ 0.122,  0.072],
+    [ 0.143,  0.106],
+    // Sleek inward barb / hook notch under the horn tip (sharp corner)
+    [ 0.125,  0.111], // 12
+    // Outer arc over the rounded horn crest
+    [ 0.144,  0.139],
+    [ 0.176,  0.159],
+    [ 0.196,  0.154],
+    [ 0.194,  0.126],
+    // Long sweeping outer edge down from horn into treble waist
+    [ 0.165,  0.065],
+    [ 0.133, -0.004],
+    [ 0.116, -0.064],
+    [ 0.116, -0.108],
+    // Lower-treble flare (sweeps parallel to the main rear control cover)
+    [ 0.143, -0.178],
+    [ 0.173, -0.252],
+    [ 0.182, -0.304],
+    [ 0.165, -0.340],
+    // Smooth sweep from lower treble bout into the bottom beak
+    [ 0.116, -0.368],
+    [ 0.054, -0.392],
+    [ 0.020, -0.412],
+    [ 0.002, -0.436], // 28: sharp bottom beak tip
+    // Sweeping lower-bass bout
+    [-0.044, -0.416],
+    [-0.112, -0.394],
+    [-0.164, -0.368],
+    [-0.188, -0.330],
+    [-0.186, -0.280],
+    // Fluid S-curve rising through the bass waist
+    [-0.156, -0.205],
+    [-0.126, -0.130],
+    [-0.116, -0.080],
+    [-0.130, -0.026],
+    // Angled bass-side upper shoulder (soft corner, authentic slope)
+    [-0.155,  0.020],
+    [-0.154,  0.031],
+    [-0.138,  0.041],
+    [-0.098,  0.059],
+    [-0.056,  0.079],
+    [-0.036,  0.094],
+    [-0.028,  0.106]
+  ];
 
-    // Build smooth closed spline while preserving sharp corners at neck pocket, hook barb, and bottom beak
-    const shape = new THREE.Shape();
-
-    // Helper to offset a closed polygon inward along averaged normals (for crisp perimeter binding)
-    let poly = pts.map(([x, y]) => new THREE.Vector2(x, y));
-
-    // Subdivide smoothly using Catmull-Rom on smooth segments and sharp vertices on corners
-    const sharpIndices = new Set([0, 1, 11, 28]);
-    const dense = [];
+  // Sample the closed outline smoothly with ~3.5mm spacing while keeping the
+  // iconic sharp corners (neck junctions, horn barb, bottom beak) crisp.
+  function buildIcemanOutline() {
+    const poly = bodyControlPts.map(([x, y]) => new THREE.Vector2(x, y));
+    const sharpIndices = new Set([0, 2, 12, 28]);
     const N = poly.length;
+    const raw = [];
+    const rawSharp = [];
+    let exposedStartRaw = 0;
 
     for (let i = 0; i < N; i++) {
+      if (i === 4) exposedStartRaw = raw.length;
       const p0 = poly[(i - 1 + N) % N];
       const p1 = poly[i];
       const p2 = poly[(i + 1) % N];
       const p3 = poly[(i + 2) % N];
+      const linear = sharpIndices.has(i) || sharpIndices.has((i + 1) % N) || i < 4;
+      const segLen = p1.distanceTo(p2);
+      const steps = Math.max(2, Math.round(segLen / 0.0036));
 
-      const steps = (sharpIndices.has(i) || sharpIndices.has((i + 1) % N)) ? 4 : 10;
       for (let s = 0; s < steps; s++) {
         const t = s / steps;
-        if (sharpIndices.has(i) && s === 0) {
-          dense.push(p1.clone());
-        } else if (sharpIndices.has(i) || sharpIndices.has((i + 1) % N)) {
-          dense.push(new THREE.Vector2().lerpVectors(p1, p2, t));
+        rawSharp.push(s === 0 && sharpIndices.has(i));
+        if (linear) {
+          raw.push(new THREE.Vector2().lerpVectors(p1, p2, t));
         } else {
-          // Centripetal Catmull-Rom
           const t2 = t * t;
           const t3 = t2 * t;
           const x = 0.5 * (
@@ -491,66 +480,284 @@ export function buildIceman() {
             (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 +
             (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3
           );
-          dense.push(new THREE.Vector2(x, y));
+          raw.push(new THREE.Vector2(x, y));
         }
       }
     }
 
-    if (inset !== 0) {
-      const M = dense.length;
-      const offsetPts = [];
-      for (let i = 0; i < M; i++) {
-        const prev = dense[(i - 1 + M) % M];
-        const curr = dense[i];
-        const next = dense[(i + 1) % M];
-        const e1 = new THREE.Vector2().subVectors(curr, prev).normalize();
-        const e2 = new THREE.Vector2().subVectors(next, curr).normalize();
-        // Outward/inward normal for clockwise winding
-        const n1 = new THREE.Vector2(-e1.y, e1.x);
-        const n2 = new THREE.Vector2(-e2.y, e2.x);
-        const n = new THREE.Vector2().addVectors(n1, n2);
-        if (n.lengthSq() < 1e-6) n.copy(n1);
-        n.normalize();
-        offsetPts.push(curr.clone().addScaledVector(n, inset));
-      }
-      shape.moveTo(offsetPts[0].x, offsetPts[0].y);
-      for (let i = 1; i < offsetPts.length; i++) {
-        shape.lineTo(offsetPts[i].x, offsetPts[i].y);
-      }
-      shape.closePath();
-      return { shape, points: offsetPts };
-    }
+    // Exposed perimeter (from treble cutaway neck junction around body to bass neck fillet)
+    const exposedPts = [];
+    for (let i = exposedStartRaw; i < raw.length; i++) exposedPts.push(raw[i]);
+    exposedPts.push(raw[0]);
 
-    shape.moveTo(dense[0].x, dense[0].y);
-    for (let i = 1; i < dense.length; i++) {
-      shape.lineTo(dense[i].x, dense[i].y);
-    }
-    shape.closePath();
-    return { shape, points: dense };
+    return { cwPts: raw, cwSharp: rawSharp, exposedPts };
   }
 
-  const { shape: bodyShape, points: bodyOutlinePts } = createIcemanBodyShape(0);
+  const { cwPts: bodyOutlinePts, cwSharp: bodySharpFlags, exposedPts: frontBindingPts } = buildIcemanOutline();
 
-  // Main gloss-white Iceman body
-  const bodyBevel = 0.0022;
-  const bodyGeo = new THREE.ExtrudeGeometry(bodyShape, {
-    depth: BODY_THICK - bodyBevel * 2,
-    bevelEnabled: true,
-    bevelSegments: 5,
-    steps: 1,
-    bevelSize: bodyBevel,
-    bevelThickness: bodyBevel,
-    curveSegments: 1
-  });
-  // Align front face cleanly to z = 0
-  bodyGeo.translate(0, 0, -(BODY_THICK - bodyBevel));
+  // Neck shaft cross-section Z at (x, y) so the carved body heel meets the neck tangentially
+  function neckProfileZ(x, y) {
+    const ty = THREE.MathUtils.clamp((y - 0.114) / (NUT_Y - 0.114), 0, 1);
+    const depth = THREE.MathUtils.lerp(0.0205, 0.0175, ty);
+    const halfW = neckWidthAtY(y) * 0.5;
+    const u = Math.min(0.96, Math.abs(x) / halfW);
+    const sinA = Math.sqrt(Math.max(0.001, 1 - u * u));
+    return -Math.pow(sinA, 0.68) * depth;
+  }
+
+  // Sculpted back-surface lift (metres toward front z = 0):
+  // 1) Wide sweeping bass-side belly / rib contour from shoulder corner through waist to lower hip
+  // 2) Seamless neck-through spoon heel blending from full 44mm body depth into the D-profile neck
+  function bodyBackLift(x, y) {
+    // Sweeping bass-side rib/belly cut with silky blended ridge
+    const dy = y + 0.090;
+    const ridge = -0.050 - (dy > 0 ? 7.0 : 3.0) * dy * dy;
+    const belly = Math.min(0.0155, armPlane(ridge - x, 0.042, 0.235));
+
+    // Smooth neck-through spoon heel: full 44mm below y = -0.015, rising smoothly to match
+    // the rounded Wizard D-profile neck across the full neck width at y = +0.114.
+    const heelY = THREE.MathUtils.smootherstep(y, -0.015, 0.114);
+    // Broad, dimple-free lateral falloff (wider toward bass shoulder, stays 0 on treble horn)
+    const heelX = x < 0
+      ? 1 - THREE.MathUtils.smootherstep(-x, 0.026, 0.118)
+      : 1 - THREE.MathUtils.smootherstep(x, 0.026, 0.072);
+    // At the top of the heel, match the neck's rounded D-profile in X so there is zero corner step
+    const archY = THREE.MathUtils.smootherstep(y, 0.042, 0.114);
+    const neckDepth = -neckProfileZ(x, Math.max(0.114, y));
+    const targetDepth = THREE.MathUtils.lerp(0.0205, neckDepth, archY);
+    const heel = (BODY_THICK - targetDepth) * heelY * heelX;
+
+    return Math.min(BODY_THICK - 0.009, belly + heel);
+  }
+
+  function bodyBackZ(x, y) {
+    return -BODY_THICK + bodyBackLift(x, y);
+  }
+
+  // Watertight carved Iceman body with crisp bound front edge, soft rounded back edge,
+  // smooth analytic normals, and zero self-intersection at sharp horn/beak corners.
+  const FRONT_ROLL_R = 0.0018;
+  const BACK_ROLL_R = 0.0056;
+
+  function createCarvedIcemanBody() {
+    // Reverse to CCW winding so outward normal is (ty, -tx)
+    const path = bodyOutlinePts.slice().reverse();
+    const sharp = bodySharpFlags.slice().reverse();
+    const n = path.length;
+
+    const outward = path.map((p, i) => {
+      const prev = path[(i + n - 1) % n];
+      const next = path[(i + 1) % n];
+      const e1 = new THREE.Vector2().subVectors(p, prev).normalize();
+      const e2 = new THREE.Vector2().subVectors(next, p).normalize();
+      const n1 = new THREE.Vector2(e1.y, -e1.x);
+      const n2 = new THREE.Vector2(e2.y, -e2.x);
+      const avg = new THREE.Vector2().addVectors(n1, n2);
+      if (avg.lengthSq() < 1e-6) avg.copy(n1);
+      return avg.normalize();
+    });
+
+    // Taper the generous 5.6mm back roundover smoothly down to 1.8mm near sharp corners
+    // (horn barb, bottom beak, and top neck junction) so tips stay crisp with no fold-over.
+    const backR = new Float32Array(n).fill(BACK_ROLL_R);
+    const taperSteps = 6;
+    for (let i = 0; i < n; i++) {
+      if (!sharp[i]) continue;
+      for (let d = -taperSteps; d <= taperSteps; d++) {
+        const idx = (i + d + n) % n;
+        const t = THREE.MathUtils.smoothstep(Math.abs(d), 0, taperSteps);
+        backR[idx] = Math.min(backR[idx], THREE.MathUtils.lerp(FRONT_ROLL_R, BACK_ROLL_R, t));
+      }
+    }
+    // Keep the concealed top neck chord (y > 0.111) at minimal roll so it tucks cleanly inside the neck
+    for (let i = 0; i < n; i++) {
+      if (path[i].y > 0.111 && Math.abs(path[i].x) < 0.026) backR[i] = FRONT_ROLL_R;
+    }
+
+    // Back interior boundary inset from outer wall by (backR - FRONT_ROLL_R)
+    const backPath = path.map((p, i) =>
+      p.clone().addScaledVector(outward[i], -(backR[i] - FRONT_ROLL_R))
+    );
+
+    // Subdivide and refine a planar face into well-shaped ~11mm triangles
+    function tessellateFace(boundary) {
+      const pts = boundary.slice();
+      const midpoints = new Map();
+      const tris = [];
+      function split(a, b, c) {
+        const ab = pts[a].distanceToSquared(pts[b]);
+        const bc = pts[b].distanceToSquared(pts[c]);
+        const ca = pts[c].distanceToSquared(pts[a]);
+        if (Math.max(ab, bc, ca) <= 0.011 ** 2) {
+          tris.push([a, b, c]);
+          return;
+        }
+        if (bc > ab && bc >= ca) [a, b, c] = [b, c, a];
+        else if (ca > ab) [a, b, c] = [c, a, b];
+        const key = Math.min(a, b) + ':' + Math.max(a, b);
+        let m = midpoints.get(key);
+        if (m === undefined) {
+          m = pts.push(pts[a].clone().lerp(pts[b], 0.5)) - 1;
+          midpoints.set(key, m);
+        }
+        split(a, m, c);
+        split(m, b, c);
+      }
+      for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(boundary, [])) split(a, b, c);
+
+      // Flip shared diagonals inside convex quads to avoid skinny specular streaks
+      const mCount = pts.length;
+      const edges = new Map();
+      const register = f => {
+        edges.set(f[0] * mCount + f[1], f);
+        edges.set(f[1] * mCount + f[2], f);
+        edges.set(f[2] * mCount + f[0], f);
+      };
+      for (const f of tris) register(f);
+      const ccw = (a, b, c) =>
+        (pts[b].x - pts[a].x) * (pts[c].y - pts[a].y) >
+        (pts[b].y - pts[a].y) * (pts[c].x - pts[a].x) + 1e-9;
+      for (let changed = true; changed;) {
+        changed = false;
+        for (const f of tris) {
+          for (let i = 0; i < 3; i++) {
+            const a = f[i], b = f[(i + 1) % 3], c = f[(i + 2) % 3];
+            const other = edges.get(b * mCount + a);
+            if (!other) continue;
+            const d = other[(other.indexOf(a) + 1) % 3];
+            if (pts[c].distanceToSquared(pts[d]) >= pts[a].distanceToSquared(pts[b])) continue;
+            if (!ccw(a, d, c) || !ccw(b, c, d)) continue;
+            edges.delete(a * mCount + b);
+            edges.delete(b * mCount + a);
+            f.splice(0, 3, a, d, c);
+            other.splice(0, 3, b, c, d);
+            register(f);
+            register(other);
+            changed = true;
+            break;
+          }
+        }
+      }
+      return { pts, indices: tris.flat() };
+    }
+
+    const positions = [];
+    const normals = [];
+    const indices = [];
+    const frontSurface = () => 0;
+
+    function addVertex(x, y, zOff, surface, nx, ny, nz) {
+      const h = 0.00025;
+      const dx = (surface(x + h, y) - surface(x - h, y)) / (2 * h);
+      const dy = (surface(x, y + h) - surface(x, y - h)) / (2 * h);
+      nx -= nz * dx;
+      ny -= nz * dy;
+      const len = Math.hypot(nx, ny, nz) || 1;
+      normals.push(nx / len, ny / len, nz / len);
+      positions.push(x, y, surface(x, y) + zOff);
+      return positions.length / 3 - 1;
+    }
+
+    function addFace(boundary, surface, sign) {
+      const { pts, indices: triIdx } = tessellateFace(boundary);
+      const start = positions.length / 3;
+      for (const p of pts) addVertex(p.x, p.y, 0, surface, 0, 0, sign);
+      for (let i = 0; i < triIdx.length; i++) {
+        indices.push(start + triIdx[sign > 0 ? i : triIdx.length - 1 - i]);
+      }
+      return start;
+    }
+
+    function joinRings(upper, lower) {
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        indices.push(upper + i, lower + i, lower + j, upper + i, lower + j, upper + j);
+      }
+    }
+
+    // 1. Flat front face + tight 1.8mm quarter-round (matches front black binding)
+    let frontRim = addFace(path, frontSurface, 1);
+    for (let j = 1; j <= 5; j++) {
+      const angle = (j * Math.PI) / 10;
+      const sin = Math.sin(angle), cos = Math.cos(angle);
+      const next = positions.length / 3;
+      for (let i = 0; i < n; i++) {
+        const p = path[i], o = outward[i];
+        addVertex(
+          p.x + o.x * FRONT_ROLL_R * sin,
+          p.y + o.y * FRONT_ROLL_R * sin,
+          FRONT_ROLL_R * (cos - 1),
+          frontSurface,
+          sin * o.x, sin * o.y, cos
+        );
+      }
+      joinRings(frontRim, next);
+      frontRim = next;
+    }
+
+    // 2. Sculpted back face + generous 5.6mm soft quarter-round (tapered at sharp tips)
+    let backRim = addFace(backPath, bodyBackZ, -1);
+    for (let j = 1; j <= 8; j++) {
+      const angle = (j * Math.PI) / 16;
+      const sin = Math.sin(angle), cos = Math.cos(angle);
+      const next = positions.length / 3;
+      for (let i = 0; i < n; i++) {
+        const bp = backPath[i], o = outward[i], r = backR[i];
+        addVertex(
+          bp.x + o.x * r * sin,
+          bp.y + o.y * r * sin,
+          r * (1 - cos),
+          bodyBackZ,
+          sin * o.x, sin * o.y, -cos
+        );
+      }
+      joinRings(next, backRim);
+      backRim = next;
+    }
+
+    // 3. Smooth vertical side wall joining frontRim to backRim (shared outer XY)
+    joinRings(frontRim, backRim);
+
+    const geo = new THREE.BufferGeometry();
+    geo.setIndex(indices);
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    geo.computeBoundingBox();
+    const { min, max } = geo.boundingBox;
+    const uvs = [];
+    for (let i = 0; i < positions.length; i += 3) {
+      uvs.push(
+        (positions[i] - min.x) / (max.x - min.x),
+        (positions[i + 1] - min.y) / (max.y - min.y)
+      );
+    }
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    return { geo, outerPath: path.map((p, i) => p.clone().addScaledVector(outward[i], FRONT_ROLL_R)), outward };
+  }
+
+  const { geo: bodyGeo, outerPath: bodyOuterRim, outward: bodyOuterNormals } = createCarvedIcemanBody();
   const bodyMesh = new THREE.Mesh(bodyGeo, whiteGlossMat);
   bodyMesh.castShadow = true;
   bodyMesh.receiveShadow = true;
   guitar.add(bodyMesh);
 
-  // Crisp 3D Gloss-Black Perimeter Binding (front & back edges)
-  function createPerimeterBinding(points, zCenter, height, thickness, outwardOffset) {
+  // Sample exact flush rim point, outward normal, and mid-thickness Z near (targetX, targetY)
+  function sampleBodyRim(targetX, targetY) {
+    let best = 0;
+    let bestD = Infinity;
+    for (let i = 0; i < bodyOuterRim.length; i++) {
+      const p = bodyOuterRim[i];
+      const d = (p.x - targetX) ** 2 + (p.y - targetY) ** 2;
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    const p = bodyOuterRim[best];
+    const o = bodyOuterNormals[best];
+    const zBack = bodyBackZ(p.x, p.y);
+    return { x: p.x, y: p.y, nx: o.x, ny: o.y, zMid: zBack * 0.5, zBack };
+  }
+
+  // Crisp 3D Gloss-Black Perimeter Binding (front face edge only — back is unbound white)
+  function createPerimeterBinding(points, zCenter, height, thickness, outwardOffset, closed = true) {
     const M = points.length;
     const positions = [];
     const indices = [];
@@ -558,14 +765,13 @@ export function buildIceman() {
     // Compute outward normal at each perimeter point
     const normals = [];
     for (let i = 0; i < M; i++) {
-      const prev = points[(i - 1 + M) % M];
+      const prev = closed ? points[(i - 1 + M) % M] : points[Math.max(0, i - 1)];
       const curr = points[i];
-      const next = points[(i + 1) % M];
-      const e1 = new THREE.Vector2().subVectors(curr, prev).normalize();
-      const e2 = new THREE.Vector2().subVectors(next, curr).normalize();
-      // Since polygon is clockwise, outward normal is (-ey, ex) -> check signed area
-      const n1 = new THREE.Vector2(-e1.y, e1.x);
-      const n2 = new THREE.Vector2(-e2.y, e2.x);
+      const next = closed ? points[(i + 1) % M] : points[Math.min(M - 1, i + 1)];
+      const e1 = i === 0 && !closed ? null : new THREE.Vector2().subVectors(curr, prev).normalize();
+      const e2 = i === M - 1 && !closed ? null : new THREE.Vector2().subVectors(next, curr).normalize();
+      const n1 = e1 ? new THREE.Vector2(-e1.y, e1.x) : new THREE.Vector2(-e2.y, e2.x);
+      const n2 = e2 ? new THREE.Vector2(-e2.y, e2.x) : n1;
       const n = new THREE.Vector2().addVectors(n1, n2);
       if (n.lengthSq() < 1e-6) n.copy(n1);
       n.normalize();
@@ -599,7 +805,8 @@ export function buildIceman() {
       );
     }
 
-    for (let i = 0; i < M; i++) {
+    const segCount = closed ? M : M - 1;
+    for (let i = 0; i < segCount; i++) {
       const next = (i + 1) % M;
       const a = i * 4;
       const b = next * 4;
@@ -617,52 +824,45 @@ export function buildIceman() {
     return geo;
   }
 
+  // Front-only black binding sitting flush with the front roll-over (invisible from the back)
   const frontBindingMesh = new THREE.Mesh(
-    createPerimeterBinding(bodyOutlinePts, -0.0014, 0.0046, 0.0032, 0.0025),
+    createPerimeterBinding(frontBindingPts, -0.0012, 0.0028, 0.0024, FRONT_ROLL_R + 0.0001, false),
     blackBindingMat
   );
   guitar.add(frontBindingMesh);
 
-  const backBindingMesh = new THREE.Mesh(
-    createPerimeterBinding(bodyOutlinePts, -BODY_THICK + 0.0014, 0.0046, 0.0032, 0.0025),
-    blackBindingMat
-  );
-  guitar.add(backBindingMesh);
-
   // =========================================================================
-  // 7. NECK-THRU GLOSS WHITE NECK + SCULPTED HEEL
+  // 7. NECK-THRU GLOSS WHITE NECK (MEETS CARVED BODY HEEL TANGENTIALLY)
   // =========================================================================
   function createNeckMesh() {
-    const lengthSegs = 40;
-    const profileSegs = 20;
-    const yStart = FB_END_Y + 0.005;
+    const lengthSegs = 56;
+    const profileSegs = 28;
+    const yStart = 0.106;
     const yEnd = NUT_Y;
 
     const positions = [];
+    const uvs = [];
     const indices = [];
 
     for (let i = 0; i <= lengthSegs; i++) {
       const ty = i / lengthSegs;
       const y = THREE.MathUtils.lerp(yStart, yEnd, ty);
       const halfW = neckWidthAtY(y) * 0.5;
-
-      // Wizard II thin profile (19mm at nut, 21mm at 12th fret, blending smoothly into 44mm body heel)
-      let depth = THREE.MathUtils.lerp(0.021, 0.0175, ty);
-      // Blend the heel into the full body depth at the upper shoulder.
-      if (y < 0.155) {
-        const heelT = 1 - THREE.MathUtils.smoothstep(y, 0.096, 0.155);
-        depth = THREE.MathUtils.lerp(depth, BODY_THICK - 0.001, heelT);
-      }
+      const depth = THREE.MathUtils.lerp(0.0205, 0.0175, THREE.MathUtils.clamp((y - 0.114) / (NUT_Y - 0.114), 0, 1));
+      // Overlap below y=0.114 and tuck gently inside the carved body heel strictly below the join
+      const tuck = (1 - THREE.MathUtils.smootherstep(y, 0.106, 0.114)) * 0.0012;
 
       for (let j = 0; j <= profileSegs; j++) {
         const u = j / profileSegs; // 0 = bass edge, 0.5 = back apex, 1 = treble edge
         const angle = u * Math.PI;
         const x = -Math.cos(angle) * halfW;
-        // Flattened D-shape Wizard back contour
         const sinA = Math.sin(angle);
-        const profile = THREE.MathUtils.lerp(0.12, 0.72, THREE.MathUtils.smoothstep(y, 0.096, 0.155));
-        const z = j === profileSegs ? 0 : -Math.pow(sinA, profile) * depth;
+        const z = j === 0 || j === profileSegs
+          ? 0
+          : -Math.pow(sinA, 0.68) * Math.max(0.002, depth - tuck);
         positions.push(x, y, z);
+        // Match bodyGeo's world-scale UV density so lacquer micro-maps stay seamless across the heel
+        uvs.push((x + 0.2) / 0.4, (y + 0.44) / 0.6);
       }
     }
 
@@ -679,6 +879,7 @@ export function buildIceman() {
 
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     geo.setIndex(indices);
     geo.computeVertexNormals();
     const mesh = new THREE.Mesh(geo, whiteGlossMat);
@@ -819,7 +1020,7 @@ export function buildIceman() {
 
     // Black Graphite Nut
     const nutGeo = new THREE.BoxGeometry(NUT_W + 0.0004, 0.0046, 0.0052);
-    const nutMesh = new THREE.Mesh(nutGeo, glossBlackPlasticMat);
+    const nutMesh = new THREE.Mesh(nutGeo, blackPlasticMat);
     nutMesh.position.set(0, NUT_Y + 0.0022, FB_BASE_Z + 0.0024);
     group.add(nutMesh);
 
@@ -923,9 +1124,9 @@ export function buildIceman() {
   headMesh.receiveShadow = true;
   headstockGroup.add(headMesh);
 
-  // Gloss-black headstock perimeter binding
+  // Gloss-black headstock front perimeter binding (flush with bevel so rear stays clean white)
   const headBinding = new THREE.Mesh(
-    createPerimeterBinding(headPts, -0.0008, 0.0024, 0.0018, 0.0011),
+    createPerimeterBinding(headPts, -0.0007, 0.0020, 0.0018, 0.00085),
     blackBindingMat
   );
   headstockGroup.add(headBinding);
@@ -977,7 +1178,7 @@ export function buildIceman() {
     bevelSize: 0.0008,
     bevelThickness: 0.0006
   });
-  const trcMesh = new THREE.Mesh(trcGeo, glossBlackPlasticMat);
+  const trcMesh = new THREE.Mesh(trcGeo, blackPlasticMat);
   trcMesh.position.set(0, 0.0005, 0.0002);
   headstockGroup.add(trcMesh);
 
@@ -1119,8 +1320,8 @@ export function buildIceman() {
     color: 0x64666a, metalness: 0.68, roughness: 0.34
   });
 
-  function createHumbucker(yPos, poleStyle) {
-    const pu = new THREE.Group();
+  function createHumbucker(name, yPos, poleStyle) {
+    const pu = partGroup(guitar, name);
     pu.position.set(0, yPos, 0);
 
     // Rounded outer matte-black mounting ring and rounded pickup opening.
@@ -1193,18 +1394,16 @@ export function buildIceman() {
       }
     }
 
-    return pu;
   }
 
-  guitar.add(createHumbucker(-0.036, 'magnets')); // Neck pickup: round magnets
-  guitar.add(createHumbucker(-0.110, 'x2n')); // DiMarzio X2N bridge
+  createHumbucker('neckPickup', -0.036, 'magnets');
+  createHumbucker('bridgePickup', -0.110, 'x2n');
 
   // =========================================================================
   // 12. GIBRALTAR CUSTOM FIXED BRIDGE + STRING-THROUGH FERRULES
   // =========================================================================
-  const bridgeGroup = new THREE.Group();
+  const bridgeGroup = partGroup(guitar, 'bridge');
   bridgeGroup.position.set(0, BRIDGE_Y, 0);
-  guitar.add(bridgeGroup);
 
   // Heavy machined baseplate
   const baseplate = new THREE.Mesh(
@@ -1289,21 +1488,22 @@ export function buildIceman() {
     fHole.position.set(fx, ferruleY, 0.0002);
     guitar.add(fHole);
 
-    // Back ferrule
+    // Back ferrule (flush against carved body back)
+    const backZ = bodyBackZ(fx, ferruleY);
     const bRing = new THREE.Mesh(ferruleGeo, cosmoBlackMat);
-    bRing.position.set(fx, ferruleY, -BODY_THICK - 0.0004);
+    bRing.position.set(fx, ferruleY, backZ - 0.0004);
     guitar.add(bRing);
 
     const bHole = new THREE.Mesh(ferruleHoleGeo, holeMat);
-    bHole.position.set(fx, ferruleY, -BODY_THICK - 0.0001);
+    bHole.position.set(fx, ferruleY, backZ - 0.0001);
     guitar.add(bHole);
   }
 
   // =========================================================================
   // 13. CONTROLS (2 BLACK DOME KNOBS, 3-WAY TOGGLE, JACK, STRAP BUTTONS, BACKPLATE)
   // =========================================================================
-  function createDomeKnob(x, y) {
-    const k = new THREE.Group();
+  function createDomeKnob(name, x, y) {
+    const k = partGroup(guitar, name);
     k.position.set(x, y, 0);
 
     // Subtle chrome washer under knob
@@ -1335,12 +1535,11 @@ export function buildIceman() {
     dome.position.z = 0.0168;
     k.add(dome);
 
-    return k;
   }
 
   // Matches photo layout: Volume, Tone, and 3-way toggle sweeping down lower-right
-  guitar.add(createDomeKnob(0.072, -0.112));
-  guitar.add(createDomeKnob(0.092, -0.168));
+  createDomeKnob('volume', 0.072, -0.112);
+  createDomeKnob('tone', 0.092, -0.168);
 
   // 3-Way Toggle Switch
   const toggleGroup = new THREE.Group();
@@ -1373,21 +1572,32 @@ export function buildIceman() {
 
   const toggleTip = new THREE.Mesh(
     new THREE.CapsuleGeometry(0.0034, 0.006, 8, 14),
-    glossBlackPlasticMat
+    blackPlasticMat
   );
   toggleTip.rotation.x = Math.PI / 2 + 0.16;
   toggleTip.position.set(0, -0.0024, 0.0195);
   toggleGroup.add(toggleTip);
+  // The washer stays put while the lever pivots at the top of the nut.
+  const lever = partGroup(toggleGroup, 'pickup', new THREE.Vector3(0, 0, 0.0045));
+  lever.rotation.x = 0.16;
+  lever.attach(toggleShaft);
+  lever.attach(toggleTip);
 
-  // Side Output Jack on lower-right rim
+  // Side Output Jack flush on the lower-treble rim beside the lower jack access plate
+  const jackRim = sampleBodyRim(0.172, -0.312);
   const jackGroup = new THREE.Group();
-  jackGroup.position.set(0.172, -0.252, -BODY_THICK * 0.5);
-  jackGroup.rotation.z = -0.45;
-  jackGroup.rotation.y = Math.PI / 2;
+  jackGroup.position.set(jackRim.x, jackRim.y, jackRim.zMid);
+  jackGroup.quaternion.setFromRotationMatrix(
+    new THREE.Matrix4().makeBasis(
+      new THREE.Vector3(0, 0, 1),
+      new THREE.Vector3(jackRim.ny, -jackRim.nx, 0),
+      new THREE.Vector3(jackRim.nx, jackRim.ny, 0)
+    )
+  );
   guitar.add(jackGroup);
 
   const jackPlate = new THREE.Mesh(
-    new THREE.BoxGeometry(0.024, 0.036, 0.002),
+    new THREE.BoxGeometry(0.022, 0.034, 0.002),
     cosmoBlackMat
   );
   jackGroup.add(jackPlate);
@@ -1400,11 +1610,12 @@ export function buildIceman() {
   jackBarrel.position.z = 0.002;
   jackGroup.add(jackBarrel);
 
-  // Strap Buttons (black)
-  function createStrapButton(pos, rotZ) {
+  // Strap Buttons (black) mounted flush & perpendicular to the body rim
+  function createStrapButton(targetX, targetY) {
+    const rim = sampleBodyRim(targetX, targetY);
     const sb = new THREE.Group();
-    sb.position.set(...pos);
-    sb.rotation.z = rotZ;
+    sb.position.set(rim.x, rim.y, rim.zMid);
+    sb.rotation.z = Math.atan2(-rim.nx, rim.ny);
     const stem = new THREE.Mesh(
       new THREE.CylinderGeometry(0.004, 0.0032, 0.008, 16),
       cosmoBlackMat
@@ -1419,29 +1630,105 @@ export function buildIceman() {
     sb.add(cap);
     return sb;
   }
-  guitar.add(createStrapButton([-0.158, 0.048, -BODY_THICK * 0.5], 0.95));
-  guitar.add(createStrapButton([-0.088, -0.402, -BODY_THICK * 0.5], 2.85));
+  guitar.add(createStrapButton(-0.082, 0.062));
+  guitar.add(createStrapButton(-0.104, -0.397));
 
-  // Back Control Cavity Plate
-  const cavityShape = new THREE.Shape();
-  cavityShape.moveTo( 0.042, -0.095);
-  cavityShape.lineTo( 0.118, -0.105);
-  cavityShape.quadraticCurveTo(0.144, -0.175, 0.138, -0.248);
-  cavityShape.lineTo( 0.068, -0.258);
-  cavityShape.quadraticCurveTo(0.032, -0.180, 0.042, -0.095);
+  // Dual Back Cavity Plates (5-screw pentagonal control cover + 2-screw tilted squircle cover)
+  function roundedPolygonShape(vertices, cornerRadius) {
+    const shape = new THREE.Shape();
+    const count = vertices.length;
+    for (let i = 0; i < count; i++) {
+      const prev = vertices[(i - 1 + count) % count];
+      const curr = vertices[i];
+      const next = vertices[(i + 1) % count];
+      const v1 = new THREE.Vector2(prev[0] - curr[0], prev[1] - curr[1]);
+      const v2 = new THREE.Vector2(next[0] - curr[0], next[1] - curr[1]);
+      const r = Math.min(cornerRadius, v1.length() * 0.4, v2.length() * 0.4);
+      v1.normalize().multiplyScalar(r);
+      v2.normalize().multiplyScalar(r);
+      const start = [curr[0] + v1.x, curr[1] + v1.y];
+      const end = [curr[0] + v2.x, curr[1] + v2.y];
+      if (i === 0) shape.moveTo(start[0], start[1]);
+      else shape.lineTo(start[0], start[1]);
+      shape.quadraticCurveTo(curr[0], curr[1], end[0], end[1]);
+    }
+    shape.closePath();
+    return shape;
+  }
 
-  const cavityGeo = new THREE.ExtrudeGeometry(cavityShape, {
-    depth: 0.0022,
-    bevelEnabled: false
+  const backPlateMat = new THREE.MeshPhysicalMaterial({
+    color: 0x0d0e11,
+    roughness: 0.24,
+    metalness: 0.04,
+    clearcoat: 0.65,
+    clearcoatRoughness: 0.16
   });
-  const cavityPlate = new THREE.Mesh(cavityGeo, glossBlackPlasticMat);
-  cavityPlate.position.z = -BODY_THICK - 0.0005;
-  guitar.add(cavityPlate);
 
-  for (const [cx, cy] of [[0.048, -0.104], [0.112, -0.112], [0.130, -0.240], [0.072, -0.248]]) {
-    const cs = new THREE.Mesh(screwGeo, cosmoBlackMat);
-    cs.position.set(cx, cy, -BODY_THICK - 0.0006);
-    guitar.add(cs);
+  const backScrewMat = new THREE.MeshStandardMaterial({
+    color: 0x626973,
+    roughness: 0.26,
+    metalness: 0.86
+  });
+  const backScrewGeo = new THREE.CylinderGeometry(0.0019, 0.0014, 0.0008, 12);
+  backScrewGeo.rotateX(Math.PI / 2);
+
+  const rear = partGroup(guitar, 'cover');
+  const plateExtrude = {
+    depth: 0.0014,
+    bevelEnabled: true,
+    bevelSegments: 2,
+    bevelSize: 0.00045,
+    bevelThickness: 0.00035
+  };
+
+  // 1. Main pentagonal control cavity cover (parallel to lower-treble rim & ferrules)
+  const mainCavityPts = [
+    [0.097, -0.101], // top-outer
+    [0.063, -0.113], // top-inner
+    [0.061, -0.264], // bottom-inner
+    [0.134, -0.304], // bottom apex
+    [0.166, -0.289]  // bottom-outer
+  ];
+  const mainPlate = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(roundedPolygonShape(mainCavityPts, 0.006), plateExtrude),
+    backPlateMat
+  );
+  mainPlate.position.z = -BODY_THICK - 0.00055;
+  rear.add(mainPlate);
+
+  for (const [cx, cy] of [
+    [0.095, -0.109],
+    [0.070, -0.118],
+    [0.068, -0.258],
+    [0.133, -0.295],
+    [0.159, -0.284]
+  ]) {
+    const cs = new THREE.Mesh(backScrewGeo, backScrewMat);
+    cs.position.set(cx, cy, -BODY_THICK - 0.0011);
+    rear.add(cs);
+  }
+
+  // 2. Lower rounded-square jack access cover tucked beneath the main plate
+  const jackCoverCenter = [0.088, -0.333];
+  const jackCoverRot = 0.38;
+  const jackCoverPlate = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(roundedRectShape(0.060, 0.058, 0.017), plateExtrude),
+    backPlateMat
+  );
+  jackCoverPlate.position.set(jackCoverCenter[0], jackCoverCenter[1], -BODY_THICK - 0.00055);
+  jackCoverPlate.rotation.z = jackCoverRot;
+  rear.add(jackCoverPlate);
+
+  const cosJ = Math.cos(jackCoverRot);
+  const sinJ = Math.sin(jackCoverRot);
+  for (const ly of [0.022, -0.022]) {
+    const cs = new THREE.Mesh(backScrewGeo, backScrewMat);
+    cs.position.set(
+      jackCoverCenter[0] - ly * sinJ,
+      jackCoverCenter[1] + ly * cosJ,
+      -BODY_THICK - 0.0011
+    );
+    rear.add(cs);
   }
 
   // =========================================================================
@@ -1451,6 +1738,7 @@ export function buildIceman() {
   // String index 5 = High e (rightmost/treble) -> goes to BOTTOMMOST tuner #1 (index 0)
   const stringRadii = [0.00068, 0.00054, 0.00043, 0.00033, 0.00025, 0.00019];
   const nutSpacing = 0.0070;
+  const strings = partGroup(guitar, 'strings');
 
   for (let i = 0; i < 6; i++) {
     const xNut = (i - 2.5) * nutSpacing;
@@ -1483,7 +1771,7 @@ export function buildIceman() {
       const sMesh = new THREE.Mesh(sGeo, mat);
       sMesh.position.copy(a).addScaledVector(dir, 0.5);
       sMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-      guitar.add(sMesh);
+      strings.add(sMesh);
     }
   }
 

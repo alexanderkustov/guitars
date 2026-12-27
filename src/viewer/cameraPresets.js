@@ -34,8 +34,8 @@ const landmarks = {
     pickups: [-4, -96], bridge: [-166, 108, 68]
   },
   'richardson-cutlass-6': {
-    body: [-313, 174, 322], head: [494, 637, 0, 104],
-    pickups: [-29, -105], bridge: [-162, 102, 54, 4]
+    body: [-312, 162, 326], head: [494, 654, 0, 106],
+    pickups: [-28, -109], bridge: [-168, 102, 86, 3]
   },
   rg752m: { ...rg, head: [493, 692, -6, 96], bridge: [-172, 108, 78] },
   rc7x: {
@@ -90,6 +90,7 @@ export function cameraTargets(id, modelMatrix, pivot, height) {
     rear: { ...full, pitch: 0.066, yaw: 0.18 - Math.PI, roll: 0 },
     threeQuarter: { ...full, pitch: -0.32, yaw: -0.66, roll: -0.31 },
     body: detail(0, (bottom + top) / 2, -12, width, top - bottom, -0.08, -0.05, -0.13),
+    exploded: detail(0, (bottom + top) / 2, 18, width + 205, top - bottom + 25, -0.16, 1.12, -0.07),
     headstock,
     tuners,
     pickups: pickups
