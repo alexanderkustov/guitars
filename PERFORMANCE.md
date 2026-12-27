@@ -96,6 +96,26 @@ where enabled. It may include offscreen resources awaiting upload and excludes
 studio targets, shader programs, driver overhead and CPU copies. It is an
 estimate of model GPU storage, not a device memory reading.
 
+## Camera presets
+
+Open **Camera views** or press **1–8** to select a shot. Switching guitars
+keeps the selected view. Double-clicking restores its angle at the current
+zoom. **Reset view** returns to the original studio framing. Showing side
+guitars also returns to the studio view.
+
+`src/viewer/cameraPresets.js` records component positions and sizes in each
+builder's local millimetres. Update the matching entry when moving hardware
+or adding an instrument. Include the tuners and tailpiece in the measured
+extents. The headless Kiesel uses the string locks for the headstock shot,
+and the nylon models use the piezo saddles for the pickup shot.
+
+The stage converts these measurements into targets once per cached model.
+It fits the selected part to the CSS `#preview` rectangle and moves the camera
+and orbit target together so the part stays centred during rotation. A new
+shot starts from the current pose, even mid-transition. Reduced motion skips
+the interpolation. With `?stats`, `window.guitarStats()` reports the selected
+`view` and whether the camera is `transitioning`.
+
 ## Static view
 
 The catalogue, selection and deep links load before the 3D stage. A WebGL2

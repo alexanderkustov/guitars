@@ -192,6 +192,59 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   border-radius: 8px;
 }
 #tools button:focus-visible::after { opacity: 1; }
+#tools #camera.active, #tools:has(+ #camera-views:popover-open) #camera {
+  background: #ffdb5314;
+  color: var(--gold);
+}
+#tools:has(+ #camera-views:popover-open) button::after { display: none; }
+#camera.active:focus-visible:not(:hover)::after { display: none; }
+#camera-views {
+  position: fixed;
+  inset: 46% calc(var(--gutter) + 70px) auto auto;
+  transform: translateY(-50%);
+  width: min(234px, 70vw);
+  max-height: 86dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 10px;
+  color: var(--ivory);
+  background: #191917f5;
+  backdrop-filter: blur(20px);
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+  box-shadow: 0 18px 48px #0007;
+}
+#camera-title {
+  padding: 10px 12px 14px;
+  font-size: 10px;
+  letter-spacing: .18em;
+  gap: 9px;
+}
+#camera-title::before { width: 18px; }
+#camera-views button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 600;
+}
+#camera-views button:focus-visible { outline-offset: -2px; }
+#camera-views button:hover { background: #ffffff0d; }
+#camera-views button[aria-pressed="true"] { background: #ffdb5317; color: var(--gold); }
+#camera-views kbd { color: inherit; }
+@supports not selector(:popover-open) {
+  #camera-views, #camera { display: none !important; }
+}
+.detail #canvas-container::after {
+  background: linear-gradient(90deg, #10100ff7, #10100fe6 25%, #10100f99 34%, transparent 44%, transparent 79%, #10100f80),
+              linear-gradient(to top, #10100f var(--dock), transparent calc(var(--dock) + 36px)),
+              linear-gradient(to bottom, #10100fd9, transparent 14%);
+}
+.detail #cycle-studio, .detail .wordmark { text-shadow: 0 1px 5px #000; }
 #hint, #viewer-notice {
   position: absolute;
   right: var(--gutter);
@@ -696,6 +749,12 @@ kbd {
   }
   #viewer #open-setup svg { width: 15px; height: 15px; }
   #tools { top: 38%; }
+  #camera-views { top: 42%; max-height: 79dvh; }
+  .detail #preview { width: auto; inset-inline: max(10%, 54px); }
+  .detail #canvas-container::after {
+    background: linear-gradient(to top, #10100f calc(var(--dock) + 10vh), transparent calc(var(--dock) + 19vh)),
+                linear-gradient(to bottom, #10100fd9, transparent 12%);
+  }
   #hint { display: none; }
   #viewer-notice { top: 10%; bottom: auto; left: var(--gutter); right: auto; max-width: 36%; flex-direction: column; gap: 0; align-items: flex-start; }
   #neighbors { display: none !important; }
@@ -713,6 +772,7 @@ kbd {
   #setup { padding: 24px; }
   #setup-title { font-size: 40px; }
   #tools { right: 3%; padding: 1px; }
+  #camera-views { right: calc(3% + 56px); }
   #tools button { width: 40px; }
   #viewer-notice { font-size: 11px; }
 }
@@ -725,6 +785,7 @@ kbd {
   .masthead { top: 7px; }
   .mark { width: 24px; }
   #tools { top: 48%; padding: 0; }
+  #camera-views { right: calc(3% + 50px); }
   #tools button { width: 36px; height: 36px; }
   #hint, .nav-preview, #neighbors, #swatch-rail { display: none !important; }
   .caption { top: 48%; transform: translateY(-50%); }
@@ -734,6 +795,16 @@ kbd {
   #facts { font-size: 11px; }
   #open-setup { min-height: 34px; margin-top: 10px; padding: 0 12px; font-size: 11px; }
   #viewer-notice { right: 3vw; max-width: 25%; bottom: 70px; flex-wrap: wrap; gap: 0; }
+}
+@media (max-height: 480px) and (min-width: 510px) {
+  #camera-views:popover-open {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto repeat(4, 44px);
+    grid-auto-flow: column;
+    width: min(416px, 80vw);
+  }
+  #camera-title { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }

@@ -5,6 +5,7 @@ import { instruments as collection, loadInstrument } from '../collection.js';
 import { createQuality, pixelRatio } from './quality.js';
 import { createModelCache } from './modelCache.js';
 import { optimizeModel } from './optimizeModel.js';
+import { cameraTargets, fitView, interpolateView } from './cameraPresets.js';
 
 export function createStage(canvas, context, { navigate, hideHint, onReady, onFailure, onModelFailure }) {
   const container = canvas.parentElement;
@@ -50,8 +51,16 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
   controls.target.set(0, centerY, -0.01);
   controls.update();
   controls.saveState();
+  const homeDistance = controls.position0.distanceTo(controls.target0);
+  const visibleHeight = 2 * homeDistance * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const focus = new THREE.Vector3();
+  const offset = new THREE.Vector3();
+  const interpolated = { focus: new THREE.Vector3() };
+  let view = 'home';
+  let transition = null;
 
   controls.addEventListener('start', () => {
+    if (transition) transition.manualZoom = true;
     hideHint();
     requestRender(false);
   });
@@ -61,7 +70,8 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
     window.guitarStats = () => ({
       tier: quality.tier.name, dpr: renderer.getPixelRatio(),
       ...renderer.info.memory, ...cache.stats(),
-      calls: renderer.info.render.calls, triangles: renderer.info.render.triangles
+      calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
+      view, transitioning: Boolean(transition)
     });
   }
 
@@ -123,7 +133,7 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
           pivot.add(model);
           slot.add(pivot);
           slot.rotation.order = 'ZXY';
-          slot.userData.height = bounds.max.y - bounds.min.y;
+          slot.userData.views = cameraTargets(entry.id, model.matrix, pivot.position, bounds.max.y - bounds.min.y);
           slot.userData.collectionIndex = index;
           entry.slot = slot;
           cache.touch(entry);
@@ -152,25 +162,63 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
     };
   }
 
-  function frameStage() {
+  function frameStage(animateView = false) {
     const rect = frame.getBoundingClientRect();
     const { innerWidth: w, innerHeight: h } = window;
     const slot = collection[current].slot;
-    const height = slot?.userData.height || 1;
-    // Use the same fitted rectangle as the static WebP. OrbitControls changes
-    // distance relative to this home view, independently of the layout.
-    const visibleHeight = 2 * controls.position0.distanceTo(controls.target0) *
-      Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    camera.zoom = visibleHeight * Math.min(rect.height / h, rect.width * 2.4 / h) / (1.04 * height);
     camera.setViewOffset(w, h, (w - rect.width) / 2 - rect.left, (h - rect.height) / 2 - rect.top, w, h);
     for (const [idx, role] of getActiveRoles()) {
       const entry = collection[idx];
       if (!entry.slot) continue;
       entry.slot.visible = !role || showNeighbors;
-      entry.slot.rotation.z = role || showNeighbors ? 0 : w <= h ? -0.105 : -0.21;
-      if (role) entry.target = slotTransform(role);
+      if (role) {
+        entry.slot.rotation.z = 0;
+        entry.target = slotTransform(role);
+      }
+    }
+    if (slot) {
+      const to = fitView(slot.userData.views, view, rect, w <= h, showNeighbors);
+      const zoom = visibleHeight * to.pixelsPerMeter / h;
+      if (animateView) {
+        const from = {
+          focus: focus.clone(), zoom: camera.zoom, distance: controls.getDistance(),
+          pitch: slot.rotation.x, yaw: slot.rotation.y, roll: slot.rotation.z
+        };
+        transition = { from, to: { ...to, zoom, distance: homeDistance }, elapsed: 0 };
+      } else {
+        focus.copy(to.focus);
+        slot.rotation.z = to.roll;
+        camera.zoom = zoom;
+        camera.updateProjectionMatrix();
+      }
     }
     requestRender(true);
+  }
+
+  function changeView(key) {
+    view = key;
+    hideHint();
+    frameStage(true);
+  }
+
+  function advanceView(slot, dt) {
+    const { from, to } = transition;
+    transition.elapsed += dt;
+    const progress = motion.matches ? 1 : Math.min(1, transition.elapsed / 0.8);
+    const pose = interpolateView(from, to, progress, interpolated);
+    focus.copy(pose.focus);
+    // Let the user take over either control without stopping the pan halfway.
+    if (!transition.manualRotation) {
+      targetSpinX = slot.rotation.x = pose.pitch;
+      targetSpinY = slot.rotation.y = pose.yaw;
+    }
+    if (!transition.manualZoom) {
+      camera.position.sub(controls.target).setLength(pose.distance).add(controls.target);
+    }
+    slot.rotation.z = pose.roll;
+    camera.zoom = pose.zoom;
+    camera.updateProjectionMatrix();
+    if (progress === 1) transition = null;
   }
 
   function getActiveRoles() {
@@ -190,7 +238,15 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
     const wasInScene = entry.slot.parent === scene;
     const slot = entry.slot;
     if (!wasInScene) scene.add(slot);
-    if (!step || motion.matches || (role && !showNeighbors)) {
+    if (!role && view !== 'home') {
+      const pose = slot.userData.views[view];
+      camera.position.sub(controls.target).setLength(homeDistance).add(controls.target);
+      targetSpinX = pose.pitch;
+      targetSpinY = pose.yaw;
+      slot.position.set(target.x, target.y, target.z);
+      slot.rotation.set(pose.pitch, pose.yaw, pose.roll);
+      slot.scale.setScalar(1);
+    } else if (!step || motion.matches || (role && !showNeighbors)) {
       slot.position.set(target.x, target.y, target.z);
       slot.rotation.set(target.rotX, target.rotY, slot.rotation.z);
       slot.scale.setScalar(target.scale);
@@ -209,6 +265,7 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
   }
 
   function select(index, step = 0) {
+    transition = null;
     current = index;
     targetSpinX = 0;
     targetSpinY = 0;
@@ -240,8 +297,13 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
           }
           const liveRoles = getActiveRoles();
           if (!liveRoles.has(idx)) return;
-          placeSlot(idx, liveRoles.get(idx), step);
-          frameStage();
+          const liveRole = liveRoles.get(idx);
+          placeSlot(idx, liveRole, step);
+          if (!liveRole) frameStage();
+          else {
+            loaded.slot.visible = showNeighbors;
+            requestRender(true);
+          }
         }));
       }
     }
@@ -309,6 +371,7 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
         }
       }
       if (dragState.moved) {
+        if (transition) transition.manualRotation = true;
         targetSpinY += dx * 0.0085;
         targetSpinX = THREE.MathUtils.clamp(targetSpinX + dy * 0.0065, -1.15, 1.15);
         requestRender(true);
@@ -336,8 +399,11 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
   renderer.domElement.addEventListener('pointerup', endDrag);
   renderer.domElement.addEventListener('pointercancel', endDrag);
   renderer.domElement.addEventListener('dblclick', () => {
-    targetSpinX = 0;
-    targetSpinY = 0;
+    if (transition) return changeView(view);
+    const pose = collection[current].slot?.userData.views[view];
+    if (!pose) return;
+    targetSpinX = pose.pitch;
+    targetSpinY = pose.yaw;
     requestRender(true);
   });
 
@@ -353,7 +419,7 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
 
   function onResize() {
     resizeBuffers();
-    frameStage();
+    frameStage(Boolean(transition));
   }
   const resize = guard(onResize);
   const animate = guard(draw);
@@ -366,11 +432,14 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
     rafId = 0;
     if (paused) { wasMoving = false; return; }
 
-    const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+    const elapsed = Math.max(0.001, (now - lastTime) / 1000);
+    const dt = Math.min(0.05, elapsed);
     lastTime = now;
     const alpha = motion.matches ? 1 : 1 - Math.exp(-10 * dt);
     let stageMoving = false;
-    let stageChanged = false;
+    const slot = collection[current].slot;
+    let stageChanged = Boolean(transition);
+    if (transition && slot) advanceView(slot, elapsed);
 
     for (let i = 0; i < collection.length; i++) {
       const entry = collection[i];
@@ -416,8 +485,15 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
     }
 
     if (stageChanged) studio.markShadowsDirty();
+    // Pan the camera and its orbit target together. Manual wheel and pinch
+    // zoom remain relative to the selected part as the instrument rotates.
+    if (slot) {
+      offset.subVectors(camera.position, controls.target);
+      controls.target.copy(focus).applyQuaternion(slot.quaternion).add(controls.target0);
+      camera.position.copy(controls.target).add(offset);
+    }
     const controlsMoved = controls.update();
-    const moving = stageMoving || controlsMoved;
+    const moving = Boolean(transition) || stageMoving || controlsMoved;
     if (wasMoving && moving && quality.sample(dt * 1000)) resizeBuffers();
     wasMoving = moving;
     renderer.info.reset();
@@ -425,7 +501,7 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
     if (context.isContextLost()) throw new Error('WebGL context lost');
     if (pending && collection[current].slot?.parent === scene) {
       pending = false;
-      onReady();
+      onReady(view);
     }
 
     if (moving) {
@@ -439,21 +515,25 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
 
   return {
     select: guard(select),
+    setView: guard(changeView),
     cycleStudio: guard(cycleStudio),
     setNeighbors: guard(show => {
       showNeighbors = show;
+      if (show && (view !== 'home' || transition)) {
+        view = 'home';
+        transition = null;
+        targetSpinX = targetSpinY = 0;
+        controls.reset();
+      }
       frameStage();
     }),
     zoom: guard(factor => {
+      if (transition) transition.manualZoom = true;
       camera.position.sub(controls.target).multiplyScalar(factor).add(controls.target);
       hideHint();
       requestRender();
     }),
-    reset: guard(() => {
-      targetSpinX = targetSpinY = 0;
-      controls.reset();
-      frameStage();
-    }),
+    reset: guard(() => changeView('home')),
     setPaused(value) {
       paused = value;
       if (!paused) requestRender();

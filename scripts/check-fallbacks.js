@@ -16,6 +16,8 @@ async function checkPreview(page, entry) {
   assert.equal(await page.locator('#setup-summary').textContent(), entry.summary)
   assert.equal(new URL(page.url()).searchParams.get('guitar'), entry.id)
   assert.ok(await page.locator('#cycle-studio').isHidden())
+  assert.ok(await page.locator('#camera').isHidden())
+  assert.ok(await page.locator('#camera-views').isHidden())
   assert.ok(await page.locator('#hint').isHidden())
 }
 
@@ -120,6 +122,8 @@ async function failures(page) {
   await page.waitForSelector('[data-view="interactive"] canvas')
   await page.click('#cycle-studio')
   assert.equal(await page.locator('#studio-label').textContent(), 'Eclipse')
+  await page.click('#camera')
+  await page.locator('#camera-views').waitFor()
   await page.evaluate(() => {
     const canvas = document.querySelector('#canvas-container canvas')
     canvas.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()

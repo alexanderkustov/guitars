@@ -48,6 +48,40 @@ async function checkCatalog(page) {
   assert.ok(await page.locator('#open-catalog:focus').count())
 }
 
+async function checkCameraViews(page, shot, home) {
+  const panel = page.locator('#camera-views')
+  await page.click('#camera')
+  await panel.locator('button:focus').waitFor()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  assert.ok(await panel.isHidden())
+  const rear = await shot()
+  assert.equal(await page.evaluate(() => window.guitarStats().view), 'rear')
+  assert.ok(!rear.equals(home))
+  const frames = [rear]
+  for (const key of ['1', '3', '4', '5', '6', '7', '8']) {
+    await page.keyboard.press(key)
+    const frame = await shot()
+    assert.ok(!frames.some(other => other.equals(frame)), `Camera view ${key} has distinct framing`)
+    assert.equal(await page.evaluate(() => window.guitarStats().transitioning), false)
+    frames.push(frame)
+  }
+  assert.equal(await page.evaluate(() => window.guitarStats().cached), 3)
+  await page.click('#reset-view')
+  assert.ok((await shot()).equals(home), 'reset restores the original studio framing')
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.keyboard.press('4')
+  await page.waitForFunction(() => window.guitarStats().transitioning)
+  await page.keyboard.press('6')
+  await page.waitForFunction(() => !window.guitarStats().transitioning)
+  assert.equal(await page.evaluate(() => window.guitarStats().view), 'bridge')
+  await page.keyboard.press('2')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.waitForFunction(() => !window.guitarStats().transitioning)
+  assert.equal(await page.evaluate(() => window.guitarStats().view), 'rear')
+}
+
 async function checkViewer(page, url) {
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
@@ -91,9 +125,11 @@ async function checkViewer(page, url) {
   assert.ok(!(await shot()).equals(front), 'wheel zooms the guitar')
   await page.click('#reset-view')
   assert.ok((await shot()).equals(front), 'reset restores the initial view')
+  await checkCameraViews(page, shot, front)
 
   await page.click('#neighbors')
   assert.equal(await page.getAttribute('#neighbors', 'aria-pressed'), 'true')
+  assert.equal(await page.evaluate(() => window.guitarStats().view), 'home')
   await page.mouse.click(894, 490)
   await page.waitForURL(/guitar=pgm301/)
   await page.keyboard.press('ArrowLeft')
@@ -104,6 +140,10 @@ async function checkViewer(page, url) {
     assert.equal(await page.textContent('#studio-label'), light)
   }
 
+  await page.click('.swatch-btn[aria-label*="Kiesel"]')
+  await page.click('#camera')
+  await page.getByRole('button', { name: 'String locks', exact: true }).click()
+  assert.equal(await page.evaluate(() => window.guitarStats().view), 'headstock')
   await page.click('#neighbors')
   await page.setViewportSize({ width: 390, height: 844 })
   assert.ok(await page.locator('#neighbors').isHidden())
@@ -164,8 +204,20 @@ async function checkTouch(browser, url) {
   assert.equal(await page.textContent('#filter-count'), '1')
   await page.tap('.catalog-card:has-text("Godin")')
   await page.waitForURL(/guitar=godin-acs/)
+  await page.tap('#camera')
+  await page.getByRole('button', { name: 'Piezo saddles', exact: true }).tap()
+  assert.equal(await page.evaluate(() => window.guitarStats().view), 'pickups')
+  await page.tap('#prev')
+  await page.waitForURL(/guitar=cordoba-stage/)
+  assert.equal(await page.evaluate(() => window.guitarStats().view), 'pickups')
+  await page.tap('#next')
+  await page.waitForURL(/guitar=godin-acs/)
   await page.tap('#next')
   await page.waitForURL(/guitar=ict700/)
+  await page.tap('#camera')
+  await page.getByRole('button', { name: 'Pickups', exact: true }).waitFor()
+  await page.keyboard.press('Escape')
+  assert.ok(await page.locator('#camera-views').isHidden())
   await page.close()
 }
 

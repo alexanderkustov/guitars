@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { carvedBody } from '../lib/carvedBody.js'
+import gibsonMark from '../lib/gibsonMark.js'
 import { bobbinGeometry } from '../lib/pickups.js'
 import { createScaleMetrics, buildNeckShaft, buildFretboard, addStringSegments } from '../lib/neckBuilder.js'
 import { createCanvasTexture, createDecalMesh, addStrapPin, addCavityPlate, createScrewGeometry, sampleBodyRim } from '../lib/hardware.js'
@@ -55,43 +56,25 @@ const {
   fbCrown: 0.0022
 })
 
-// Classic Gibson Les Paul single-cutaway silhouette (mm relative to y=0, +3mm roll)
+// Flat face in mm, allowing for the 2.8 mm roll. The shoulder runs into
+// the neck at the 16th fret. Keep the cutaway tangent to the treble heel.
 const LP_OUTLINE_MM = [
-  [-28, 114],
-  [ 28,  98],
-  // Crisp single-cutaway horn
-  [ 34,  62],
-  [ 48,  45],
-  [ 68,  44],
-  [ 86,  60],
-  [ 96,  77],
-  [104,  80], // Pointed-rounded Les Paul horn tip
-  [112,  66],
-  [114,  34],
-  [104,  -6],
-  [ 98, -32], // Treble waist
-  [114, -72],
-  [148, -124],
-  [167, -174],
-  [166, -220],
-  [144, -264],
-  [ 98, -296],
-  [ 44, -310],
-  [  0, -313], // Classic Les Paul bottom bout
-  [-44, -310],
-  [-98, -296],
-  [-144, -264],
-  [-166, -220],
-  [-167, -174],
-  [-146, -122],
-  [-110, -68],
-  [-96, -28], // Bass waist
-  [-108,  14],
-  [-126,  60],
-  [-124,  96],
-  [-100, 118], // Full rounded Les Paul upper bass shoulder
-  [ -62, 120]
+  [-28, 104], [0, 104], [20, 103], [25, 98],
+  [26, 83], [27, 68], [31, 54], [39, 42], [52, 34], [65, 32],
+  [78, 34], [89, 41], [97, 51], [102, 56], [107, 56], [111, 52],
+  [114, 42], [115, 27], [112, 10], [104, -10], [96, -28], [93, -43],
+  [95, -58], [102, -71], [118, -90], [137, -114], [152, -143],
+  [161, -175], [162, -205], [156, -237], [143, -266], [124, -290],
+  [99, -309], [69, -323], [36, -331], [0, -333],
+  [-36, -331], [-69, -323], [-99, -309], [-124, -290], [-143, -266],
+  [-156, -237], [-162, -205], [-161, -175], [-152, -143], [-137, -114],
+  [-118, -90], [-102, -71], [-95, -58], [-93, -43], [-96, -28],
+  [-104, -10], [-112, 10], [-115, 28], [-113, 46], [-106, 63],
+  [-95, 77], [-80, 89], [-63, 97], [-45, 102]
 ]
+
+const SWITCH_X = -0.076
+const SWITCH_Y = 0.046
 
 // Smooth Les Paul carved archtop dome drop (0 at central bridge/pickup crown, ~11.5mm at outer rim)
 function lpTopDrop(x, y) {
@@ -279,6 +262,63 @@ function createBfgMahoganyTextures() {
   return { map, normalMap }
 }
 
+// Mirror one half of the open book. Coordinates are in mm along the
+// angled headstock face, starting at the back of the nut.
+function openBookHead() {
+  const side = new T.Path()
+  side.moveTo(21.5, 0)
+  side.bezierCurveTo(21.5, 14, 24, 23, 33.3, 30.7)
+  side.quadraticCurveTo(34.2, 31.4, 34.1, 32.6)
+  side.bezierCurveTo(32.6, 72, 33.5, 113, 38.5, 152.5)
+  side.quadraticCurveTo(38.7, 154, 37.3, 153.8)
+  side.bezierCurveTo(24.4, 151.9, 17.6, 157.1, 9, 159.8)
+  side.bezierCurveTo(5.3, 161, 2.4, 160.5, 0, 158.2)
+  const half = side.getPoints(12).map(p => p.multiplyScalar(0.001))
+  const other = half.slice(0, -1).reverse().map(p => new T.Vector2(-p.x, p.y))
+  return new T.Shape([...half, ...other])
+}
+
+// Local +X points away from the shaft. The small scallop on the inboard
+// edge meets the collar and the rolled outer edge catches the softbox.
+function groverButton() {
+  const shape = new T.Shape()
+  shape.moveTo(-0.004, 0)
+  shape.bezierCurveTo(-0.004, 0.004, -0.0068, 0.009, -0.0018, 0.009)
+  shape.bezierCurveTo(0.0027, 0.009, 0.006, 0.0045, 0.006, 0)
+  shape.bezierCurveTo(0.006, -0.0045, 0.0027, -0.009, -0.0018, -0.009)
+  shape.bezierCurveTo(-0.0068, -0.009, -0.004, -0.004, -0.004, 0)
+  return new T.ExtrudeGeometry(shape, {
+    depth: 0.003, bevelSize: 0.0017, bevelThickness: 0.002, bevelSegments: 4, curveSegments: 8
+  }).translate(0, 0, -0.0015)
+}
+
+function drawHeadstock(ctx, w, h) {
+  // Use physical coordinates on the veneer so no lettering relies on
+  // platform-specific script fonts.
+  ctx.scale(w / 50, h / 124)
+  ctx.fillStyle = ctx.strokeStyle = '#d1cec4'
+  ctx.save()
+  ctx.translate(5.5, 2)
+  ctx.scale(39 / 298.24, 20 / 187.68)
+  ctx.fill(new Path2D(gibsonMark))
+  ctx.restore()
+
+  // Nut-to-crown Les Paul signature.
+  ctx.translate(27, 94)
+  ctx.rotate(-Math.PI / 2)
+  ctx.lineJoin = ctx.lineCap = 'round'
+  ctx.lineWidth = 0.46
+  ctx.stroke(new Path2D(
+    'M1 -3 C9 -6 15 -13 10 -12 C5 -11 5 1 0 1 C-2 1 0 -3 5 -2 Q8 -1 11 -2 ' +
+    'C16 -4 14 -7 11 -3 C8 2 15 0 18 -5 C15 -3 21 0 15 0 ' +
+    'M19 1 Q22 -5 28 -12 M22 -7 C21 -14 37 -15 33 -9 Q30 -5 24 -5 ' +
+    'M35 -4 C33 -6 28 1 31 0 Q33 0 36 -5 Q32 4 39 -4 ' +
+    'C35 2 39 1 43 -5 Q39 3 45 -2 C49 -5 54 -14 51 -12 C47 -10 40 5 51 -2'
+  ))
+  ctx.font = 'bold 3px sans-serif'
+  ctx.fillText('BFG', 44, 4)
+}
+
 // ============================================================================
 // 2. BUILD GIBSON LES PAUL BFG (TRANSPARENT CHERRY)
 // ============================================================================
@@ -392,11 +432,18 @@ export function buildLesPaulBfg() {
   // --------------------------------------------------------------------------
   // B. SET-IN MAHOGANY NECK + UNBOUND ROSEWOOD BOARD (22 FRETS, NO INLAYS!)
   // --------------------------------------------------------------------------
+  // Carry the rounded shaft into the angled peghead until its end is
+  // completely buried in the mahogany, including at the centreline.
   group.add(buildNeckShaft({
     yStart: 0.068,
-    yEnd: NUT_Y + 0.006,
+    yEnd: NUT_Y + 0.028,
     widthAtY: neckWidthAtY,
-    depthFn: ty => T.MathUtils.lerp(0.0215, 0.0175, ty) + Math.pow(1 - T.MathUtils.clamp(ty * 4.5, 0, 1), 2) * 0.028,
+    depthFn: (ty, y) => {
+      const heel = Math.pow(1 - T.MathUtils.clamp(ty * 4.5, 0, 1), 2) * 0.028
+      const shaft = T.MathUtils.lerp(0.0215, 0.0175, ty)
+      return heel + T.MathUtils.lerp(shaft, 0.0138, T.MathUtils.smoothstep(y, NUT_Y - 0.10, NUT_Y))
+    },
+    segY: 48,
     material: mahoganyMat
   }))
 
@@ -423,6 +470,9 @@ export function buildLesPaulBfg() {
   group.add(fbGroup)
 
   // 43mm Black Nut
+  const nutSeat = new T.Mesh(new RoundedBoxGeometry(NUT_W, 0.0046, 0.009, 2, 0.00035), mahoganyMat)
+  nutSeat.position.set(0, NUT_Y + 0.0022, 0.0026)
+  fbGroup.add(nutSeat)
   const nutMesh = new T.Mesh(new RoundedBoxGeometry(NUT_W + 0.0006, 0.0046, 0.0068, 2, 0.0007), blackPlastic)
   nutMesh.position.set(0, NUT_Y + 0.0022, FB_BASE_Z + 0.0026)
   fbGroup.add(nutMesh)
@@ -436,18 +486,7 @@ export function buildLesPaulBfg() {
   headGroup.rotation.x = -HEAD_ANGLE
   group.add(headGroup)
 
-  // Iconic Gibson open-book moustache silhouette
-  const headShape = new T.Shape()
-  headShape.moveTo(-0.0215, 0.000)
-  headShape.quadraticCurveTo(-0.029, 0.024, -0.036, 0.044)
-  headShape.lineTo(-0.042, 0.160)
-  headShape.quadraticCurveTo(-0.030, 0.172, -0.014, 0.165)
-  headShape.quadraticCurveTo( 0.000, 0.159,  0.014, 0.165)
-  headShape.quadraticCurveTo( 0.030, 0.172,  0.042, 0.160)
-  headShape.lineTo( 0.036, 0.044)
-  headShape.quadraticCurveTo( 0.029, 0.024,  0.0215, 0.000)
-  headShape.closePath()
-
+  const headShape = openBookHead()
   const HEAD_THICK = 0.016
   const headFrontGeo = new T.ExtrudeGeometry(headShape, {
     depth: 0.0018, bevelEnabled: true, bevelSegments: 2, bevelSize: 0.0005, bevelThickness: 0.0005
@@ -459,26 +498,15 @@ export function buildLesPaulBfg() {
     depth: HEAD_THICK - 0.0036, bevelEnabled: true, bevelSegments: 2, bevelSize: 0.0006, bevelThickness: 0.0006
   })
   headBackGeo.translate(0, 0, -HEAD_THICK + 0.0006)
+  // Match the neck's grain direction on the back and rolled edges.
+  const pos = headBackGeo.attributes.position
+  for (let i = 0; i < pos.count; i++) {
+    headBackGeo.attributes.uv.setXY(i, 0.5 + pos.getX(i) / 0.068, 2 * (0.94 + pos.getY(i) / 0.444))
+  }
   headGroup.add(new T.Mesh(headBackGeo, mahoganyMat))
 
-  // Silver-grey silkscreen "Gibson" + vertical "Les Paul BFG" (matches Photo 3!)
-  const headDecal = createDecalMesh(0.068, 0.145, 512, 1024, (ctx, w, h) => {
-    ctx.fillStyle = '#d4d6dc'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.font = 'italic 900 108px Georgia, "Times New Roman", serif'
-    ctx.fillText('Gibson', w * 0.5, h * 0.155)
-    ctx.save()
-    ctx.translate(w * 0.5, h * 0.55)
-    ctx.rotate(-Math.PI / 2)
-    ctx.fillStyle = '#c8cbd2'
-    ctx.font = 'italic 500 72px "Snell Roundhand", "Brush Script MT", Georgia, serif'
-    ctx.fillText('Les Paul', 0, -4)
-    ctx.font = '700 28px Arial, sans-serif'
-    ctx.fillText('BFG', 105, 34)
-    ctx.restore()
-  })
-  headDecal.position.set(0, 0.088, 0.0006)
+  const headDecal = createDecalMesh(0.050, 0.124, 500, 1240, drawHeadstock)
+  headDecal.position.set(0, 0.093, 0.00012)
   headGroup.add(headDecal)
 
   // Raw truss-rod access pocket just above the nut (no cover on BFG)
@@ -489,21 +517,25 @@ export function buildLesPaulBfg() {
   // 3+3 Satin-Chrome Grover Kidney-Bean Tuners
   const mHead = new T.Matrix4().compose(headGroup.position, headGroup.quaternion, headGroup.scale)
   const tunerPostWorld = []
-  const tunerYs = [0.056, 0.092, 0.128]
+  const buttonGeo = groverButton()
+  const tunerYs = [0.061, 0.0935, 0.126]
+  const tunerXs = [0.0218, 0.0225, 0.0237]
   for (let i = 0; i < 6; i++) {
     const isBass = i < 3
     const s = isBass ? -1 : 1
     const k = isBass ? i : 5 - i
     const ty = tunerYs[k]
-    const tx = s * (0.0235 + k * 0.0022)
+    const tx = s * tunerXs[k]
 
     const tg = new T.Group()
     tg.position.set(tx, ty, 0)
     headGroup.add(tg)
 
     // Hex bushing + washer + string post on front
-    const washer = new T.Mesh(new T.CylinderGeometry(0.0062, 0.0062, 0.0012, 24), agedChromeMat)
+    const washer = new T.Mesh(new T.CylinderGeometry(0.0069, 0.0071, 0.0012, 32), agedChromeMat)
     washer.rotation.x = Math.PI / 2; washer.position.z = 0.0006; tg.add(washer)
+    const lip = new T.Mesh(new T.TorusGeometry(0.0066, 0.00038, 6, 32), agedChromeMat)
+    lip.position.z = 0.0012; tg.add(lip)
     const hexNut = new T.Mesh(new T.CylinderGeometry(0.0048, 0.0048, 0.0024, 6), agedChromeMat)
     hexNut.rotation.x = Math.PI / 2; hexNut.position.z = 0.0022; tg.add(hexNut)
     const post = new T.Mesh(new T.CylinderGeometry(0.0029, 0.0029, 0.010, 20), agedChromeMat)
@@ -516,19 +548,29 @@ export function buildLesPaulBfg() {
       tg.add(wrap)
     }
 
-    // Rear Grover sealed teardrop housing + shaft + kidney-bean button
-    const housing = new T.Mesh(new RoundedBoxGeometry(0.016, 0.017, 0.011, 3, 0.0035), agedChromeMat)
-    housing.position.set(s * 0.002, 0, -HEAD_THICK - 0.0052)
-    tg.add(housing)
-    const shaft = new T.Mesh(new T.CylinderGeometry(0.0022, 0.0022, 0.024, 14), agedChromeMat)
+    // Sealed gear housing, worm shaft and collar under the kidney button.
+    const rear = new T.Group()
+    rear.position.z = -HEAD_THICK - 0.0052
+    rear.rotation.z = s < 0 ? Math.PI : 0
+    tg.add(rear)
+    const housing = new T.Mesh(new T.CylinderGeometry(0.009, 0.0082, 0.011, 28), agedChromeMat)
+    housing.rotation.x = Math.PI / 2
+    rear.add(housing)
+    const worm = new T.Mesh(new RoundedBoxGeometry(0.019, 0.008, 0.0095, 3, 0.0028), agedChromeMat)
+    worm.position.set(0.002, -s * 0.0058, 0.0004)
+    rear.add(worm)
+    const shaft = new T.Mesh(new T.CylinderGeometry(0.0026, 0.0026, 0.009, 16), agedChromeMat)
     shaft.rotation.z = Math.PI / 2
-    shaft.position.set(s * 0.018, 0, -HEAD_THICK - 0.0052)
-    tg.add(shaft)
-    const kidney = new T.Mesh(new T.SphereGeometry(0.0085, 18, 14), agedChromeMat)
-    kidney.scale.set(0.58, 1.18, 0.72)
-    kidney.position.set(s * 0.032, 0, -HEAD_THICK - 0.0052)
-    kidney.rotation.x = [0.3, -0.35, 0.55, -0.25, 0.45, -0.4][i]
-    tg.add(kidney)
+    shaft.position.set(0.014, worm.position.y, 0)
+    rear.add(shaft)
+    const collar = new T.Mesh(new T.CylinderGeometry(0.0036, 0.0036, 0.0016, 20), agedChromeMat)
+    collar.rotation.z = Math.PI / 2
+    collar.position.set(0.0166, worm.position.y, 0)
+    rear.add(collar)
+    const kidney = new T.Mesh(buttonGeo, agedChromeMat)
+    kidney.position.set(0.023, worm.position.y, 0)
+    kidney.rotation.x = [0.3, -0.45, 0.68, -0.21, 0.58, -0.75][i]
+    rear.add(kidney)
 
     tunerPostWorld[i] = new T.Vector3(tx - s * 0.0028, ty, 0.0076).applyMatrix4(mHead)
   }
@@ -712,7 +754,7 @@ export function buildLesPaulBfg() {
   // --------------------------------------------------------------------------
   // 1. Upper bass-bout toggle with cream Rhythm/Treble poker chip & bare chrome bat handle!
   {
-    const tx = -0.082, ty = 0.062
+    const tx = SWITCH_X, ty = SWITCH_Y
     const tg = new T.Group()
     tg.position.set(tx, ty, topZ(tx, ty))
     tg.quaternion.copy(topSlopeQuat(tx, ty))
@@ -814,18 +856,18 @@ export function buildLesPaulBfg() {
 
   // Circular rear upper-bout toggle cover
   const togCover = new T.Mesh(new T.CylinderGeometry(0.028, 0.028, 0.002, 28), blackPlastic)
-  togCover.rotation.x = Math.PI / 2; togCover.position.set(-0.082, 0.062, backZ - 0.001)
+  togCover.rotation.x = Math.PI / 2; togCover.position.set(SWITCH_X, SWITCH_Y, backZ - 0.001)
   group.add(togCover)
   for (let k = 0; k < 3; k++) {
     const a = k * (Math.PI * 2 / 3) + 0.4
     const sc = new T.Mesh(screwGeo, agedChromeMat)
-    sc.position.set(-0.082 + Math.cos(a) * 0.023, 0.062 + Math.sin(a) * 0.023, backZ - 0.0022)
+    sc.position.set(SWITCH_X + Math.cos(a) * 0.023, SWITCH_Y + Math.sin(a) * 0.023, backZ - 0.0022)
     group.add(sc)
   }
 
   // Side Output Jack Plate on lower treble rim (aligned to exact body spline tangent & mid-wall Z)
   {
-    const rim = sampleBodyRim(LP_OUTLINE_MM, 0.156, -0.244, { rimRadius: 0.0025 })
+    const rim = sampleBodyRim(LP_OUTLINE_MM, 0.149, -0.262, { rimRadius: 0.0025 })
     const jackGroup = new T.Group()
     jackGroup.position.set(rim.x, rim.y, (topZ(rim.baseX, rim.baseY) - BODY_THICK) * 0.5)
     jackGroup.rotation.set(Math.PI / 2, 0, rim.rotZ, 'ZXY')
@@ -847,9 +889,11 @@ export function buildLesPaulBfg() {
     jHole.rotation.x = Math.PI / 2; jHole.position.z = 0.0026; jackGroup.add(jHole)
   }
 
-  for (const [px, py, rotZ] of [[-0.088, 0.120, 0.35], [0, -0.317, Math.PI]]) {
-    addStrapPin(group, { pos: [px, py, -BODY_THICK * 0.56], rotZ, material: agedChromeMat, capRTop: 0.0064 })
-  }
+  const shoulder = sampleBodyRim(LP_OUTLINE_MM, -0.068, 0.098, { outwardSignX: -1, rimRadius: 0.0022 })
+  const pin = { material: agedChromeMat, capRTop: 0.0064 }
+  const pinZ = -BODY_THICK * 0.56
+  addStrapPin(group, { ...pin, pos: [shoulder.x, shoulder.y, pinZ], rotZ: Math.atan2(-shoulder.nx, shoulder.ny) })
+  addStrapPin(group, { ...pin, pos: [0, -0.3352, pinZ], rotZ: Math.PI })
 
   // --------------------------------------------------------------------------
   // H. 6 GRADUATED STEEL STRINGS (STOPBAR -> TUNE-O-MATIC -> NUT -> 3+3 GROVERS)

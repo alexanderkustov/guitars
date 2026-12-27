@@ -52,10 +52,24 @@
       </button>
     </section>
     <div id="tools" role="group" aria-label="3D view controls" hidden>
+      <button type="button" id="camera" aria-label="Camera views" popovertarget="camera-views">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/></svg>
+      </button>
       <button type="button" id="zoom-in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg></button>
       <button type="button" id="zoom-out" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg></button>
       <button type="button" id="reset-view" aria-label="Reset view"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4.5 10a8 8 0 1 1 1 6.8"/></svg></button>
       <button type="button" id="neighbors" aria-pressed="false" aria-label="Show side guitars"><svg viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="18" rx="1.5"/><path d="M4 6H2v12h2M20 6h2v12h-2"/></svg></button>
+    </div>
+    <div id="camera-views" popover role="group" aria-labelledby="camera-title">
+      <div id="camera-title" class="eyebrow">Camera views</div>
+      <button type="button" data-view="front"><span>Full front</span><kbd>1</kbd></button>
+      <button type="button" data-view="rear"><span>Full rear</span><kbd>2</kbd></button>
+      <button type="button" data-view="body"><span>Body close-up</span><kbd>3</kbd></button>
+      <button type="button" data-view="headstock"><span>Headstock</span><kbd>4</kbd></button>
+      <button type="button" data-view="pickups"><span>Pickups</span><kbd>5</kbd></button>
+      <button type="button" data-view="bridge"><span>Bridge</span><kbd>6</kbd></button>
+      <button type="button" data-view="fretboard"><span>Fretboard</span><kbd>7</kbd></button>
+      <button type="button" data-view="threeQuarter"><span>Three-quarter</span><kbd>8</kbd></button>
     </div>
     <div hidden id="hint">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 9l3-3-3-3m3 3h-4C6 6 2 8.5 2 12s4 6 10 6 10-2.5 10-6c0-1.6-.86-2.8-2.2-3.7"/></svg>

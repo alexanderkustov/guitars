@@ -6,6 +6,9 @@ const viewer = document.getElementById('viewer');
 const setup = document.getElementById('setup');
 const tools = document.getElementById('tools');
 const neighbors = document.getElementById('neighbors');
+const camera = document.getElementById('camera');
+const cameraViews = document.getElementById('camera-views');
+const views = [...cameraViews.querySelectorAll('button')];
 const hint = document.getElementById('hint');
 
 let hintHidden = false;
@@ -233,6 +236,7 @@ function renderCatalogGrid() {
 }
 
 function setCatalogOpen(open, focusSearch = false) {
+  if (open) cameraViews.hidePopover?.();
   catalogOpen = open;
   viewer.inert = open;
   stage?.setPaused(open);
@@ -267,6 +271,10 @@ function updateStage(step = 0) {
   const prevIdx = (current - 1 + n) % n;
   const nextIdx = (current + 1) % n;
   const entry = collection[current];
+  cameraViews.querySelector('[data-view="headstock"] span').textContent =
+    entry.shape === 'headless' ? 'String locks' : 'Headstock';
+  cameraViews.querySelector('[data-view="pickups"] span').textContent =
+    entry.category === 'nylon' ? 'Piezo saddles' : 'Pickups';
   document.title = `${entry.name} — Guitar Collection`;
   instrumentEl.textContent = entry.name;
   document.getElementById('maker').textContent = entry.brand;
@@ -370,6 +378,36 @@ catalogBodyEl.addEventListener('keydown', event => {
   next?.focus();
 });
 
+function markView(button) {
+  for (const view of views) view.setAttribute('aria-pressed', String(view === button));
+  camera.classList.toggle('active', Boolean(button));
+  viewer.classList.toggle('detail', ['body', 'headstock', 'pickups', 'bridge', 'fretboard'].includes(button?.dataset.view));
+}
+
+function chooseView(button) {
+  cameraViews.hidePopover?.();
+  if (viewer.classList.contains('lineup')) setNeighbors(false);
+  markView(button);
+  stage?.setView(button.dataset.view);
+}
+
+views.forEach((button, index) => {
+  button.setAttribute('aria-keyshortcuts', String(index + 1));
+  button.querySelector('kbd').setAttribute('aria-hidden', 'true');
+  button.addEventListener('click', () => chooseView(button));
+});
+cameraViews.addEventListener('toggle', () => {
+  if (cameraViews.matches(':popover-open')) {
+    (cameraViews.querySelector('[aria-pressed="true"]') ?? views[0]).focus();
+  }
+});
+cameraViews.addEventListener('keydown', event => {
+  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+  event.preventDefault();
+  const index = views.indexOf(event.target) + (event.key === 'ArrowDown' ? 1 : -1);
+  views[(index + views.length) % views.length].focus();
+});
+
 window.addEventListener('keydown', event => {
   if (setup.open) return;
   if (event.altKey || event.metaKey || event.ctrlKey) return;
@@ -391,6 +429,11 @@ window.addEventListener('keydown', event => {
     return;
   }
   if (catalogOpen) return;
+  if (!tools.hidden && /^[1-8]$/.test(event.key)) {
+    if (!event.repeat) chooseView(views[Number(event.key) - 1]);
+    return;
+  }
+  if (cameraViews.hidePopover && cameraViews.matches(':popover-open')) return;
   if (event.key === 'ArrowLeft') navigate(-1);
   if (event.key === 'ArrowRight') navigate(1);
 });
@@ -410,6 +453,8 @@ function setView(view, message = '') {
   status.textContent = message;
   retry.hidden = view !== 'static';
   light.hidden = hint.hidden = tools.hidden = view !== 'interactive';
+  if (tools.hidden) cameraViews.hidePopover?.();
+  if (view === 'static') markView(null);
   if (view === 'static' && neighbors.getAttribute('aria-pressed') === 'true') setNeighbors(false);
 }
 
@@ -470,7 +515,8 @@ async function startStage() {
     container.appendChild(canvas);
     stage = createStage(canvas, context, {
       navigate, hideHint,
-      onReady() {
+      onReady(view) {
+        markView(views.find(button => button.dataset.view === view));
         preview.replaceChildren();
         setView('interactive');
       },
@@ -493,8 +539,12 @@ setup.addEventListener('click', event => {
 });
 document.getElementById('zoom-in').onclick = () => stage?.zoom(0.8);
 document.getElementById('zoom-out').onclick = () => stage?.zoom(1.25);
-document.getElementById('reset-view').onclick = () => stage?.reset();
+document.getElementById('reset-view').onclick = () => {
+  markView(null);
+  stage?.reset();
+};
 function setNeighbors(show) {
+  if (show) markView(null);
   viewer.classList.toggle('lineup', show);
   neighbors.setAttribute('aria-pressed', String(show));
   neighbors.setAttribute('aria-label', show ? 'Hide side guitars' : 'Show side guitars');

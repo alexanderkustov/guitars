@@ -2,25 +2,20 @@
 
 [Global requirements](#global-requirements) apply to every ticket.
 
-- [ ] [GTR-01 — Protect private collection information](#gtr-01--protect-private-collection-information) · [PR #1 in review](https://github.com/alexanderkustov/guitars/pull/1)
-- [ ] [GTR-02 — Standardise guitar specification data](#gtr-02--standardise-guitar-specification-data)
-- [ ] [GTR-03 — Improve rendering performance](#gtr-03--improve-rendering-performance)
-- [ ] [GTR-04 — Implement graceful rendering fallbacks](#gtr-04--implement-graceful-rendering-fallbacks)
-- [ ] [GTR-05 — Redesign the main viewer interface](#gtr-05--redesign-the-main-viewer-interface)
+- [x] [GTR-01 — Protect private collection information](#gtr-01--protect-private-collection-information)
+- [x] [GTR-02 — Standardise guitar specification data](#gtr-02--standardise-guitar-specification-data)
+- [x] [GTR-03 — Improve rendering performance](#gtr-03--improve-rendering-performance)
+- [x] [GTR-04 — Implement graceful rendering fallbacks](#gtr-04--implement-graceful-rendering-fallbacks)
+- [x] [GTR-05 — Redesign the main viewer interface](#gtr-05--redesign-the-main-viewer-interface)
 - [x] [GTR-06 — Generate actual guitar thumbnails](#gtr-06--generate-actual-guitar-thumbnails)
 - [x] [GTR-07 — Improve the collection browser](#gtr-07--improve-the-collection-browser)
-- [ ] [GTR-08 — Add cinematic camera presets](#gtr-08--add-cinematic-camera-presets)
+- [x] [GTR-08 — Add cinematic camera presets](#gtr-08--add-cinematic-camera-presets)
 - [ ] [GTR-09 — Introduce model-specific studio lighting](#gtr-09--introduce-model-specific-studio-lighting)
-- [ ] [GTR-10 — Add fullscreen exhibition mode](#gtr-10--add-fullscreen-exhibition-mode)
-- [ ] [GTR-11 — Add screenshot and wallpaper export](#gtr-11--add-screenshot-and-wallpaper-export)
-- [ ] [GTR-12 — Implement side-by-side guitar comparison](#gtr-12--implement-side-by-side-guitar-comparison)
 - [ ] [GTR-13 — Add interactive component hotspots](#gtr-13--add-interactive-component-hotspots)
 - [ ] [GTR-14 — Build a collection overview](#gtr-14--build-a-collection-overview)
 - [ ] [GTR-15 — Add guitar history and provenance](#gtr-15--add-guitar-history-and-provenance)
 - [ ] [GTR-16 — Add private collection management](#gtr-16--add-private-collection-management)
-- [ ] [GTR-17 — Add guitar audio demonstrations](#gtr-17--add-guitar-audio-demonstrations)
 - [ ] [GTR-18 — Build an interactive virtual luthier mode](#gtr-18--build-an-interactive-virtual-luthier-mode)
-- [ ] [GTR-19 — Build a blind guitar tone test](#gtr-19--build-a-blind-guitar-tone-test)
 - [ ] [GTR-20 — Create a virtual guitar showroom](#gtr-20--create-a-virtual-guitar-showroom)
 
 ## Phase 1 — Technical foundations
