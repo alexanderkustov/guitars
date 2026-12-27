@@ -48,7 +48,9 @@ export function optimizeModel(root) {
     // scaled mirrored meshes untouched.
     if (Array.isArray(mat)) continue
     if (mat.transparent || mat.depthWrite === false || mat.onBeforeCompile !== T.Material.prototype.onBeforeCompile) continue
-    if (geo.groups && geo.groups.length > 0) continue
+    // Three ignores geometry groups for a single material (e.g. cylinder
+    // caps). Only merge whole draw ranges and never detach child hardware.
+    if (mesh.children.length || geo.drawRange.start || geo.drawRange.count !== Infinity) continue
     if (geo.morphAttributes && Object.keys(geo.morphAttributes).length > 0) continue
     if (relMatrix.determinant() <= 1e-12) continue
 

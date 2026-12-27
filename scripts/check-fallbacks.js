@@ -1,0 +1,110 @@
+// Run against a production build so the tests exercise real lazy chunk failures.
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright'
+import { preview } from 'vite'
+import { instruments } from '../src/collection.js'
+
+const server = await preview({ preview: { host: '127.0.0.1', port: 0, open: false } })
+const url = server.resolvedUrls.local[0]
+const errors = []
+
+async function checkPreview(page, entry) {
+  await page.locator('#preview img').waitFor()
+  assert.equal(await page.locator('#preview img').getAttribute('alt'), entry.name)
+  assert.ok((await page.locator('#preview img').getAttribute('src')).endsWith('/fallbacks/' + entry.id + '.webp'))
+  assert.equal(await page.locator('#instrument').textContent(), entry.name)
+  assert.equal(await page.locator('#setup-summary').textContent(), entry.summary)
+  assert.equal(new URL(page.url()).searchParams.get('guitar'), entry.id)
+  assert.ok(await page.locator('#cycle-studio').isHidden())
+  assert.ok(await page.locator('#hint').isHidden())
+}
+
+async function noWebGL(page) {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (type, ...args) {
+      return type === 'webgl2' ? null : original.call(this, type, ...args)
+    }
+  })
+  const scripts = []
+  page.on('request', request => {
+    if (request.resourceType() === 'script') scripts.push(request.url())
+  })
+  await page.goto(url + '?guitar=pgm301')
+  await checkPreview(page, instruments[1])
+  await page.keyboard.press('ArrowLeft')
+  for (const entry of instruments) {
+    await checkPreview(page, entry)
+    await page.click('#next')
+  }
+  await checkPreview(page, instruments[0])
+  assert.ok(!scripts.some(src => /\/(stage|three.module|ibanez)-/.test(src)))
+  await page.locator('.swatch-btn').nth(4).click()
+  await checkPreview(page, instruments[4])
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.keyboard.press('/')
+  await page.fill('#catalog-search', 'pgm301')
+  await page.locator('.filter-chip').filter({ hasText: 'Ibanez' }).click()
+  await page.click('.catalog-card')
+  await checkPreview(page, instruments[1])
+  await page.route('**/fallbacks/ict700.webp', route => route.abort())
+  await page.click('#prev')
+  await page.getByText('Preview unavailable', { exact: false }).waitFor()
+  await page.keyboard.press('ArrowRight')
+  await checkPreview(page, instruments[1])
+}
+
+async function failures(page) {
+  let unblock
+  const stall = new Promise(resolve => { unblock = resolve })
+  await page.route('**/stage-*.js', async route => {
+    await stall
+    await route.abort()
+  }, { times: 1 })
+  await page.goto(url + '?guitar=pgm301', { waitUntil: 'domcontentloaded' })
+  await page.getByText('Loading Ibanez PGM301…').waitFor()
+  unblock()
+  await checkPreview(page, instruments[1])
+  await page.route('**/ibanez-*.js', route => route.abort())
+  await page.click('#retry')
+  await page.getByText('3D model unavailable', { exact: false }).waitFor()
+  await checkPreview(page, instruments[1])
+  await page.click('#prev')
+  await page.waitForSelector('[data-view="interactive"] canvas')
+  await page.click('#cycle-studio')
+  assert.equal(await page.locator('#studio-label').textContent(), 'Eclipse')
+  await page.evaluate(() => {
+    const canvas = document.querySelector('#canvas-container canvas')
+    canvas.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()
+  })
+  await checkPreview(page, instruments[0])
+  await page.click('#prev')
+  await checkPreview(page, instruments.at(-1))
+  await page.unroute('**/ibanez-*.js')
+  await page.click('#retry')
+  await page.waitForSelector('[data-view="interactive"] canvas')
+  assert.equal(await page.locator('#instrument').textContent(), instruments.at(-1).name)
+  await page.evaluate(() => {
+    WebGL2RenderingContext.prototype.drawElements = () => { throw Error('Simulated frame failure') }
+    window.dispatchEvent(new Event('resize'))
+  })
+  await checkPreview(page, instruments.at(-1))
+}
+
+try {
+  const browser = await chromium.launch({ channel: 'chromium' })
+  try {
+    for (const scenario of [noWebGL, failures]) {
+      const page = await browser.newPage({ reducedMotion: 'reduce' })
+      page.on('pageerror', error => errors.push(error.message))
+      await scenario(page)
+      assert.deepEqual(errors, [])
+      console.log(scenario.name, 'passed')
+      await page.close()
+    }
+  } finally {
+    await browser.close()
+  }
+} finally {
+  await server.close()
+}

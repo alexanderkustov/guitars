@@ -23,16 +23,19 @@ export function mulberry32(seed) {
 }
 
 // Fast smooth 2D tileable value noise + FBM for organic micro-surface breakup
-function createNoise2D(seed, grid = 32) {
+export function createNoise2D(seed, grid = 32) {
   const rand = mulberry32(seed)
   const vals = new Float32Array(grid * grid)
   for (let i = 0; i < vals.length; i++) vals[i] = rand()
   const sample = (x, y) => {
-    const gx = ((x % grid) + grid) % grid
-    const gy = ((y % grid) + grid) % grid
-    const x0 = Math.floor(gx), y0 = Math.floor(gy)
-    const x1 = (x0 + 1) % grid, y1 = (y0 + 1) % grid
-    const fx = gx - x0, fy = gy - y0
+    // Wrap integer cell indices only. Fractional remainders in this loop
+    // otherwise dominate the 27 noise samples per pixel of the burl.
+    const ix = Math.floor(x), iy = Math.floor(y)
+    const fx = x - ix, fy = y - iy
+    const x0 = ix - Math.floor(ix / grid) * grid
+    const y0 = iy - Math.floor(iy / grid) * grid
+    const x1 = x0 + 1 === grid ? 0 : x0 + 1
+    const y1 = y0 + 1 === grid ? 0 : y0 + 1
     const ux = fx * fx * (3 - 2 * fx)
     const uy = fy * fy * (3 - 2 * fy)
     const a = vals[y0 * grid + x0]
@@ -67,17 +70,19 @@ export function heightCanvasToNormalTexture(heightCanvas, strength = 2.5, repeat
   const outImg = outCtx.createImageData(w, h)
   const dst = outImg.data
 
-  const at = (x, y) => {
-    const wx = repeat ? ((x % w) + w) % w : Math.max(0, Math.min(w - 1, x))
-    const wy = repeat ? ((y % h) + h) % h : Math.max(0, Math.min(h - 1, y))
-    return src[(wy * w + wx) * 4] / 255
-  }
-
+  // Sobel needs only the adjacent rows and columns. Wrap or clamp once
+  // at each edge instead of doing modulo operations for every tap.
+  const stride = w * 4
   for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const tl = at(x - 1, y - 1), t = at(x, y - 1), tr = at(x + 1, y - 1)
-      const l = at(x - 1, y), r = at(x + 1, y)
-      const bl = at(x - 1, y + 1), b = at(x, y + 1), br = at(x + 1, y + 1)
+    const row = y * stride
+    const above = y ? row - stride : repeat ? (h - 1) * stride : row
+    const below = y < h - 1 ? row + stride : repeat ? 0 : row
+    for (let x = 0; x < stride; x += 4) {
+      const left = x ? x - 4 : repeat ? stride - 4 : x
+      const right = x < stride - 4 ? x + 4 : repeat ? 0 : x
+      const tl = src[above + left] / 255, t = src[above + x] / 255, tr = src[above + right] / 255
+      const l = src[row + left] / 255, r = src[row + right] / 255
+      const bl = src[below + left] / 255, b = src[below + x] / 255, br = src[below + right] / 255
 
       const dx = (tr + 2 * r + br) - (tl + 2 * l + bl)
       const dy = (bl + 2 * b + br) - (tl + 2 * t + tr)
@@ -88,7 +93,7 @@ export function heightCanvasToNormalTexture(heightCanvas, strength = 2.5, repeat
       const invLen = 1 / Math.hypot(nx, ny, nz)
       nx *= invLen; ny *= invLen; nz *= invLen
 
-      const idx = (y * w + x) * 4
+      const idx = row + x
       dst[idx] = Math.round((nx * 0.5 + 0.5) * 255)
       dst[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255)
       dst[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255)

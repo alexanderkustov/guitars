@@ -1,50 +1,11 @@
-import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { setupStudio, STUDIO_PRESETS } from './studio.js';
-import { instruments as collection, loadInstrument } from '../collection.js';
-import { optimizeModel } from './optimizeModel.js';
+import { instruments as collection } from '../collection.js';
 
-// =========================================================================
-// 1. RENDERER, SCENE, CAMERA & CONTROLS
-// =========================================================================
 const container = document.getElementById('canvas-container');
-document.getElementById('setup').open = window.innerWidth >= 900;
+const viewer = document.getElementById('viewer');
+const setup = document.getElementById('setup');
+const tools = document.getElementById('tools');
+const neighbors = document.getElementById('neighbors');
 const hint = document.getElementById('hint');
-
-const renderer = new THREE.WebGLRenderer({
-  antialias: true,
-  powerPreference: 'high-performance'
-});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setClearColor(0x040507, 1);
-renderer.toneMapping = THREE.AgXToneMapping;
-renderer.toneMappingExposure = 1.12;
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-container.appendChild(renderer.domElement);
-
-const scene = new THREE.Scene();
-
-const camera = new THREE.PerspectiveCamera(
-  34,
-  window.innerWidth / window.innerHeight,
-  0.02,
-  30
-);
-camera.position.set(0.0, 0.08, 2.32);
-
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
-controls.dampingFactor = 0.06;
-controls.enableRotate = false;
-controls.enablePan = false;
-controls.minDistance = 0.38;
-controls.maxDistance = 3.8;
-controls.zoomSpeed = 0.9;
-controls.target.set(0.0, 0.02, -0.01);
-controls.update();
 
 let hintHidden = false;
 function hideHint() {
@@ -53,44 +14,11 @@ function hideHint() {
     hint.classList.add('hidden');
   }
 }
-controls.addEventListener('start', () => {
-  hideHint();
-  requestRender(false);
-});
-
-// =========================================================================
-// 2. ARCHITECTURAL STUDIO ENVIRONMENT, PLANAR REFLECTOR & 16-BIT HDR OPTICS
-// =========================================================================
-const studio = setupStudio(renderer, scene, camera);
-
-let rafId = 0;
-let needsRender = false;
-let lastTime = performance.now();
 let catalogOpen = false;
+let stage;
+let unavailable = false;
+let loadingTimer;
 
-function requestRender(dirtyShadows = false) {
-  if (dirtyShadows) studio.markShadowsDirty();
-  needsRender = true;
-  if (!rafId && !catalogOpen) {
-    lastTime = performance.now();
-    rafId = requestAnimationFrame(animate);
-  }
-}
-
-const presetKeys = Object.keys(STUDIO_PRESETS);
-let presetIdx = 0;
-const studioLabelEl = document.getElementById('studio-label');
-document.getElementById('cycle-studio').onclick = () => {
-  presetIdx = (presetIdx + 1) % presetKeys.length;
-  const key = presetKeys[presetIdx];
-  studio.applyPreset(key);
-  studioLabelEl.textContent = STUDIO_PRESETS[key].label;
-  requestRender(true);
-};
-
-// =========================================================================
-// 3. COLLECTION STAGE, CATALOG OVERLAY & DEMAND-DRIVEN RENDERING
-// =========================================================================
 const position = document.getElementById('position');
 const instrumentEl = document.getElementById('instrument');
 const prevNameEl = document.getElementById('prev-name');
@@ -167,39 +95,12 @@ const CATEGORY_META = [
 // Resolve the link before building the first set of visible models.
 const requested = new URLSearchParams(location.search).get('guitar')?.trim().toLowerCase();
 let current = Math.max(0, collection.findIndex(entry => entry.id === requested));
-let showNeighbors = true;
-let targetSpinX = 0;
-let targetSpinY = 0;
 let activeFilter = 'all';
 let groupMode = 'type';
 let searchQuery = '';
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-function ensureSlot(index) {
-  const entry = collection[index];
-  if (entry.slot) return Promise.resolve(entry);
-  if (!entry.slotPromise) {
-    entry.slotPromise = loadInstrument(entry)
-      .then(model => {
-        optimizeModel(model);
-        entry.model = model;
-        const slot = new THREE.Group();
-        slot.add(model);
-        slot.userData.collectionIndex = index;
-        entry.slot = slot;
-        entry.target = { x: 0, y: 0, z: 0, rotX: 0, rotY: 0, scale: 1 };
-        return entry;
-      })
-      .catch(err => {
-        entry.slotPromise = null;
-        console.error(`Failed to load instrument "${entry.id}"`, err);
-        return null;
-      });
-  }
-  return entry.slotPromise;
-}
 
 function renderDetails(entry) {
+  document.getElementById('setup-title').textContent = entry.name;
   setupSummary.textContent = entry.summary || 'Guitar details';
   setupList.replaceChildren();
   for (const [label, value] of (entry.details || [])) {
@@ -209,18 +110,6 @@ function renderDetails(entry) {
     dd.textContent = value;
     setupList.append(dt, dd);
   }
-}
-
-function slotTransform(role) {
-  if (role === 0) return { x: 0, y: 0, z: 0, rotX: 0, rotY: 0, scale: 1 };
-  return {
-    x: role * 0.68,
-    y: -0.025,
-    z: -0.68,
-    rotX: 0,
-    rotY: -role * 0.28,
-    scale: 0.76
-  };
 }
 
 function entrySearchText(entry) {
@@ -312,7 +201,9 @@ function renderCatalogFilters() {
     btn.innerHTML = `<span>${f.label}</span><span class="chip-count">${count}</span>`;
     btn.addEventListener('click', () => {
       activeFilter = f.key;
-      renderCatalogFilters();
+      for (const chip of catalogFiltersEl.children) {
+        chip.setAttribute('aria-pressed', String(chip === btn));
+      }
       renderCatalogGrid();
     });
     catalogFiltersEl.appendChild(btn);
@@ -458,6 +349,8 @@ function renderCatalogGrid() {
 
 function setCatalogOpen(open, focusSearch = false) {
   catalogOpen = open;
+  viewer.inert = open;
+  stage?.setPaused(open);
   catalogOverlay.classList.toggle('open', open);
   catalogOverlay.setAttribute('aria-hidden', String(!open));
   openCatalogBtn.setAttribute('aria-expanded', String(open));
@@ -482,91 +375,40 @@ function setCatalogOpen(open, focusSearch = false) {
     }
   } else {
     openCatalogBtn.focus();
-    requestRender(false);
   }
 }
 
-function getActiveRoles() {
+function updateStage(step = 0) {
   const n = collection.length;
   const prevIdx = (current - 1 + n) % n;
   const nextIdx = (current + 1) % n;
-  // Put current guitar first so it always loads and renders ahead of neighbors.
-  return showNeighbors
-    ? new Map([[current, 0], [prevIdx, -1], [nextIdx, 1]])
-    : new Map([[current, 0]]);
-}
-
-function placeSlot(idx, role, step = 0, immediate = false) {
-  const entry = collection[idx];
-  if (!entry.slot) return;
-  const target = slotTransform(role);
-  entry.target = target;
-  const wasInScene = entry.slot.parent === scene;
-  if (!wasInScene) {
-    scene.add(entry.slot);
-    if (immediate || reducedMotion || step === 0) {
-      entry.slot.position.set(target.x, target.y, target.z);
-      entry.slot.rotation.set(target.rotX, target.rotY, 0);
-      entry.slot.scale.setScalar(target.scale);
-    } else {
-      // Enter smoothly from off-stage in the direction of travel
-      const enterDir = step > 0 ? 1 : -1;
-      const enterPos = slotTransform(role + enterDir);
-      entry.slot.position.set(enterPos.x * 1.45, enterPos.y - 0.04, enterPos.z - 0.45);
-      entry.slot.rotation.set(0, enterPos.rotY, 0);
-      entry.slot.scale.setScalar(0.62);
-    }
-  } else if (immediate || reducedMotion) {
-    entry.slot.position.set(target.x, target.y, target.z);
-    entry.slot.rotation.set(target.rotX, target.rotY, 0);
-    entry.slot.scale.setScalar(target.scale);
-  }
-  requestRender(true);
-}
-
-function updateStage(step = 0, immediate = false) {
-  const n = collection.length;
-  const prevIdx = (current - 1 + n) % n;
-  const nextIdx = (current + 1) % n;
-  const activeRoles = getActiveRoles();
-
-  // Remove guitars no longer in the active window
-  for (let i = 0; i < n; i++) {
-    const entry = collection[i];
-    if (entry.slot && !activeRoles.has(i) && entry.slot.parent === scene) {
-      scene.remove(entry.slot);
-    }
-  }
-
-  // Place cached active guitars immediately and lazy-load any uncached ones
-  for (const [idx, role] of activeRoles.entries()) {
-    const entry = collection[idx];
-    if (entry.slot) {
-      placeSlot(idx, role, step, immediate);
-    } else {
-      ensureSlot(idx).then(loaded => {
-        if (!loaded) return;
-        const liveRoles = getActiveRoles();
-        if (!liveRoles.has(idx)) return;
-        placeSlot(idx, liveRoles.get(idx), step, immediate);
-      });
-    }
-  }
-
   const entry = collection[current];
   document.title = `${entry.name} — Guitar Collection`;
   instrumentEl.textContent = entry.name;
+  document.getElementById('maker').textContent = entry.brand;
+  const model = document.getElementById('model');
+  const name = entry.name.startsWith(entry.brand + ' ') ? entry.name.slice(entry.brand.length + 1) : entry.name;
+  model.textContent = name.replace(' · ', ' ');
+  model.className = name.length > 18 ? 'wide' : name.length > 14 ? 'long' : '';
+  const type = entry.category === 'nylon' ? 'Nylon hybrid' : `${entry.strings}-string electric`;
+  const { fretCount } = entry.factory;
+  const detail = entry.tuning?.name || (fretCount && `${fretCount} frets`);
+  const facts = [type, detail].filter(Boolean).map(text => {
+    const span = document.createElement('span');
+    span.textContent = text;
+    return span;
+  });
+  document.getElementById('facts').replaceChildren(...facts);
   prevNameEl.textContent = collection[prevIdx].name;
   nextNameEl.textContent = collection[nextIdx].name;
   renderDetails(entry);
-  position.value = [current + 1, n]
-    .map(num => String(num).padStart(2, '0')).join(' / ');
+  const number = document.createElement('b');
+  number.textContent = String(current + 1).padStart(2, '0');
+  position.replaceChildren(number, ' / ' + String(n).padStart(2, '0'));
   updateSwatchRail();
   if (catalogOpen) renderCatalogGrid();
-  requestRender(true);
+  showInstrument(entry, step);
 }
-
-updateStage(0, true);
 
 function selectInstrument(targetIndex, stepHint = null) {
   const n = collection.length;
@@ -575,10 +417,8 @@ function selectInstrument(targetIndex, stepHint = null) {
   const forward = (next - current + n) % n;
   const backward = (current - next + n) % n;
   const dir = stepHint ?? (forward <= backward ? 1 : -1);
-  targetSpinX = 0;
-  targetSpinY = 0;
   current = next;
-  updateStage(dir, false);
+  updateStage(dir);
   // Keep the current view shareable without adding a history entry per click.
   const url = new URL(location.href);
   url.searchParams.set('guitar', collection[current].id);
@@ -622,6 +462,7 @@ groupBrandBtn.addEventListener('click', () => {
 });
 
 window.addEventListener('keydown', event => {
+  if (setup.open) return;
   if (event.altKey || event.metaKey || event.ctrlKey) return;
   const inInput = event.target instanceof HTMLElement && event.target.matches('input, textarea');
   if (event.key === 'Escape' && catalogOpen) {
@@ -645,170 +486,117 @@ window.addEventListener('keydown', event => {
   if (event.key === 'ArrowRight') navigate(1);
 });
 
-// Drag rotates ONLY the active center guitar; clicking side guitars switches to them
-const raycaster = new THREE.Raycaster();
-const pointerNdc = new THREE.Vector2();
-const activePointers = new Set();
-let dragState = null;
+// Catalogue controls stay available while the optional 3D stage starts or fails.
+const preview = document.getElementById('preview');
+const notice = document.getElementById('viewer-notice');
+const status = document.getElementById('viewer-status');
+const retry = document.getElementById('retry');
+const light = document.getElementById('cycle-studio');
 
-function hitNeighborIndex(clientX, clientY) {
-  if (!showNeighbors) return null;
-  const rect = renderer.domElement.getBoundingClientRect();
-  pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-  pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-  raycaster.setFromCamera(pointerNdc, camera);
-  const n = collection.length;
-  const neighborIndices = [(current - 1 + n) % n, (current + 1) % n];
-  const targets = neighborIndices
-    .map(idx => collection[idx].slot)
-    .filter(slot => slot && slot.parent === scene);
-  const hits = raycaster.intersectObjects(targets, true);
-  if (!hits.length) return null;
-  let obj = hits[0].object;
-  while (obj && obj.userData.collectionIndex === undefined) obj = obj.parent;
-  return obj ? obj.userData.collectionIndex : null;
+function setView(view, message = '') {
+  clearTimeout(loadingTimer);
+  container.dataset.view = view;
+  container.setAttribute('aria-busy', String(view === 'loading'));
+  notice.hidden = !message;
+  status.textContent = message;
+  retry.hidden = view !== 'static';
+  light.hidden = hint.hidden = tools.hidden = view !== 'interactive';
+  if (view === 'static' && neighbors.getAttribute('aria-pressed') === 'true') setNeighbors(false);
 }
 
-renderer.domElement.addEventListener('pointerdown', e => {
-  activePointers.add(e.pointerId);
-  if (activePointers.size > 1) {
-    dragState = null;
-    return;
-  }
-  renderer.domElement.setPointerCapture(e.pointerId);
-  dragState = {
-    id: e.pointerId,
-    startX: e.clientX,
-    startY: e.clientY,
-    lastX: e.clientX,
-    lastY: e.clientY,
-    moved: false
+function showPreview() {
+  const entry = collection[current];
+  const image = new Image();
+  image.alt = entry.name;
+  image.hidden = true;
+  preview.replaceChildren(image);
+  setView('loading', 'Loading preview…');
+  image.onload = () => {
+    if (!image.isConnected) return;
+    image.hidden = false;
+    setView('static', unavailable ? '3D unavailable · Static view' : '3D model unavailable · Static view');
   };
-});
-
-renderer.domElement.addEventListener('pointermove', e => {
-  if (activePointers.size > 1) {
-    requestRender(false);
-    return;
-  }
-  if (dragState && dragState.id === e.pointerId) {
-    const dx = e.clientX - dragState.lastX;
-    const dy = e.clientY - dragState.lastY;
-    dragState.lastX = e.clientX;
-    dragState.lastY = e.clientY;
-    if (!dragState.moved) {
-      const totalDx = e.clientX - dragState.startX;
-      const totalDy = e.clientY - dragState.startY;
-      if (totalDx * totalDx + totalDy * totalDy > 16) {
-        dragState.moved = true;
-        hideHint();
-      }
-    }
-    if (dragState.moved) {
-      targetSpinY += dx * 0.0085;
-      targetSpinX = THREE.MathUtils.clamp(targetSpinX + dy * 0.0065, -1.15, 1.15);
-      requestRender(true);
-    }
-    return;
-  }
-  if (e.buttons) return;
-  const idx = hitNeighborIndex(e.clientX, e.clientY);
-  container.style.cursor = idx !== null ? 'pointer' : '';
-});
-
-function endDrag(e) {
-  activePointers.delete(e.pointerId);
-  if (!dragState || dragState.id !== e.pointerId) return;
-  const wasClick = !dragState.moved;
-  dragState = null;
-  if (!wasClick) return;
-  const idx = hitNeighborIndex(e.clientX, e.clientY);
-  if (idx === null) return;
-  const n = collection.length;
-  if (idx === (current - 1 + n) % n) navigate(-1);
-  else if (idx === (current + 1) % n) navigate(1);
+  image.onerror = () => {
+    if (!image.isConnected) return;
+    image.remove();
+    setView('static', 'Preview unavailable. You can still browse the collection.');
+  };
+  image.src = new URL(`./fallbacks/${entry.id}.webp`, document.baseURI).href;
 }
 
-renderer.domElement.addEventListener('pointerup', endDrag);
-renderer.domElement.addEventListener('pointercancel', endDrag);
-renderer.domElement.addEventListener('dblclick', () => {
-  targetSpinX = 0;
-  targetSpinY = 0;
-  requestRender(true);
+function showInstrument(entry, step) {
+  if (unavailable) return showPreview();
+  preview.replaceChildren();
+  if (!entry.slot || container.dataset.view !== 'interactive') {
+    setView('loading', `Loading ${entry.name}…`);
+    // A stalled chunk should not leave the user waiting indefinitely.
+    loadingTimer = setTimeout(() => {
+      if (!entry.slot) showPreview();
+    }, 12000);
+  }
+  stage?.select(current, step);
+}
+
+function disableStage(error) {
+  if (unavailable) return;
+  unavailable = true;
+  if (error) console.warn('3D viewer unavailable', error);
+  showPreview();
+  container.querySelector('canvas')?.remove();
+  const failedStage = stage;
+  stage = null;
+  failedStage?.stop();
+}
+
+async function startStage() {
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.addEventListener('webglcontextlost', () => disableStage(), { once: true });
+    const context = canvas.getContext('webgl2', { powerPreference: 'high-performance' });
+    // The HDR scene, bloom and mirror need renderable half-float targets.
+    if (!context || !(context.getExtension('EXT_color_buffer_float') ||
+        context.getExtension('EXT_color_buffer_half_float'))) return disableStage();
+    const { createStage } = await import('./stage.js');
+    if (unavailable) return;
+    container.appendChild(canvas);
+    stage = createStage(canvas, context, {
+      navigate, hideHint,
+      onReady() {
+        preview.replaceChildren();
+        setView('interactive');
+      },
+      onModelFailure: showPreview,
+      onFailure: disableStage
+    });
+    stage.setPaused(catalogOpen);
+    stage.select(current);
+  } catch (error) {
+    disableStage(error);
+  }
+}
+
+document.getElementById('open-setup').onclick = () => {
+  setup.showModal();
+  setup.scrollTop = 0;
+};
+setup.addEventListener('click', event => {
+  if (event.target === setup && event.clientX > setup.getBoundingClientRect().right) setup.close();
 });
-
-// =========================================================================
-// 4. DEMAND-DRIVEN RENDER LOOP & RESIZE HANDLING
-// =========================================================================
-function onResize() {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  studio.resize(window.innerWidth, window.innerHeight);
-  requestRender(false);
+document.getElementById('zoom-in').onclick = () => stage?.zoom(0.8);
+document.getElementById('zoom-out').onclick = () => stage?.zoom(1.25);
+document.getElementById('reset-view').onclick = () => stage?.reset();
+function setNeighbors(show) {
+  viewer.classList.toggle('lineup', show);
+  neighbors.setAttribute('aria-pressed', String(show));
+  neighbors.setAttribute('aria-label', show ? 'Hide side guitars' : 'Show side guitars');
+  stage?.setNeighbors(show);
+  hideHint();
 }
-window.addEventListener('resize', onResize);
-
-function animate(now = performance.now()) {
-  rafId = 0;
-  if (catalogOpen) return;
-
-  const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
-  lastTime = now;
-  const alpha = reducedMotion ? 1 : 1 - Math.exp(-10 * dt);
-  let stageMoving = false;
-  let stageChanged = false;
-
-  for (let i = 0; i < collection.length; i++) {
-    const entry = collection[i];
-    if (!entry.slot || entry.slot.parent !== scene || !entry.target) continue;
-    const s = entry.slot;
-    const t = entry.target;
-    const isCurrent = i === current;
-    const goalRotX = isCurrent ? targetSpinX : t.rotX;
-    const goalRotY = isCurrent ? targetSpinY : t.rotY;
-
-    const dx = t.x - s.position.x;
-    const dy = t.y - s.position.y;
-    const dz = t.z - s.position.z;
-    const drx = goalRotX - s.rotation.x;
-    const dry = goalRotY - s.rotation.y;
-    const dsc = t.scale - s.scale.x;
-    const maxDelta = Math.max(
-      Math.abs(dx), Math.abs(dy), Math.abs(dz),
-      Math.abs(drx), Math.abs(dry), Math.abs(dsc)
-    );
-
-    if (maxDelta > 1e-4) {
-      stageChanged = true;
-      if (alpha >= 1) {
-        s.position.set(t.x, t.y, t.z);
-        s.rotation.set(goalRotX, goalRotY, 0);
-        s.scale.setScalar(t.scale);
-      } else {
-        s.position.x += dx * alpha;
-        s.position.y += dy * alpha;
-        s.position.z += dz * alpha;
-        s.rotation.x += drx * alpha;
-        s.rotation.y += dry * alpha;
-        s.scale.setScalar(s.scale.x + dsc * alpha);
-        stageMoving = true;
-      }
-    } else if (maxDelta > 0) {
-      s.position.set(t.x, t.y, t.z);
-      s.rotation.set(goalRotX, goalRotY, 0);
-      s.scale.setScalar(t.scale);
-      stageChanged = true;
-    }
-  }
-
-  if (stageChanged) studio.markShadowsDirty();
-  needsRender = false;
-  const controlsMoved = controls.update();
-  studio.render(0);
-
-  if (stageMoving || controlsMoved || needsRender) {
-    rafId = requestAnimationFrame(animate);
-  }
-}
-requestRender(true);
+neighbors.onclick = () => setNeighbors(!viewer.classList.contains('lineup'));
+matchMedia('(max-aspect-ratio: 1/1), (max-height: 540px)').addEventListener('change', event => {
+  if (event.matches && viewer.classList.contains('lineup')) setNeighbors(false);
+});
+light.onclick = () => stage?.cycleStudio();
+retry.onclick = () => location.reload();
+updateStage();
+startStage();

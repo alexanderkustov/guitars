@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Guitar Collection — 3D Studio Showcase</title>
   <meta name="description" content="Interactive 3D studio showcase of a 16-guitar collection featuring Ibanez, Fender, Gibson, Music Man, Charvel, Dean, Kiesel, Córdoba, and Godin." />
-  <meta name="theme-color" content="#06070a" />
+  <meta name="theme-color" content="#10100f" />
   <meta name="color-scheme" content="dark" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -19,58 +19,87 @@
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Guitar Collection — 3D Studio Showcase" />
   <meta property="og:description" content="Interactive 3D studio showcase of a 16-guitar collection." />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0c10'/%3E%3Cpath fill='%23e8d300' d='M32 10c11 0 20 7.5 20 17.5 0 11.5-11 21.5-17.8 26.2a4 4 0 0 1-4.4 0C23 49 12 39 12 27.5 12 17.5 21 10 32 10Z'/%3E%3Ccircle cx='32' cy='27' r='4.5' fill='%230b0c10'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="./src/viewer/pick.svg" />
   <link rel="stylesheet" href="./src/viewer/styles.css" />
 </head>
 <body>
-  <div id="canvas-container"></div>
-  <details id="setup">
-    <summary id="setup-summary">C standard · Setup</summary>
-    <dl id="setup-list"></dl>
-  </details>
-  <div class="top-controls">
-    <button id="cycle-studio" class="pill-btn" type="button" title="Switch studio lighting mood (Obsidian / Eclipse / Luthier)">
-      <span class="tag">Light</span>
-      <span id="studio-label">Obsidian</span>
-    </button>
-  </div>
-  <div class="bottom-dock">
-    <div id="swatch-rail" class="swatch-rail" role="navigation" aria-label="Quick jump by finish">
-      <div id="swatch-tip" class="swatch-tip" aria-hidden="true"></div>
+  <main id="viewer">
+    <div id="canvas-container" data-view="loading" aria-busy="true">
+      <div id="preview"></div>
     </div>
-    <nav aria-label="Guitar collection">
+    <header class="masthead">
+      <div class="wordmark">
+        <img class="mark" src="./src/viewer/pick.svg" alt="" />
+        Guitar Collection
+      </div>
+      <button hidden id="cycle-studio" title="Cycle studio lighting" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+        <span class="sr-only">Cycle lighting, currently </span><span id="studio-label" aria-live="polite">Obsidian</span>
+      </button>
+      <button id="open-catalog" class="outline" type="button" aria-haspopup="dialog" aria-controls="catalog-overlay" aria-expanded="false" title="Browse all guitars (G)">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="2" width="6" height="6" rx="1"/><rect x="12" y="2" width="6" height="6" rx="1"/><rect x="2" y="12" width="6" height="6" rx="1"/><rect x="12" y="12" width="6" height="6" rx="1"/></svg>
+        Browse all
+      </button>
+    </header>
+    <section class="caption" aria-labelledby="instrument">
+      <h1 id="instrument" class="sr-only" aria-live="polite"></h1>
+      <div class="eyebrow" id="maker" aria-hidden="true"></div>
+      <div id="model" aria-hidden="true"></div>
+      <div id="facts"></div>
+      <button type="button" id="open-setup" aria-label="Specifications" class="outline" aria-haspopup="dialog" aria-controls="setup">
+        <span>Specifications</span><span class="short-label">Specs</span>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14M10 3v14"/></svg>
+      </button>
+    </section>
+    <div id="tools" role="group" aria-label="3D view controls" hidden>
+      <button type="button" id="zoom-in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg></button>
+      <button type="button" id="zoom-out" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg></button>
+      <button type="button" id="reset-view" aria-label="Reset view"><svg viewBox="0 0 24 24"><path d="M4 4v6h6M4.5 10a8 8 0 1 1 1 6.8"/></svg></button>
+      <button type="button" id="neighbors" aria-pressed="false" aria-label="Show side guitars"><svg viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="18" rx="1.5"/><path d="M4 6H2v12h2M20 6h2v12h-2"/></svg></button>
+    </div>
+    <div hidden id="hint">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 9l3-3-3-3m3 3h-4C6 6 2 8.5 2 12s4 6 10 6 10-2.5 10-6c0-1.6-.86-2.8-2.2-3.7"/></svg>
+      Drag to rotate
+    </div>
+    <div id="viewer-notice">
+      <span id="viewer-status" role="status">Loading guitar…</span>
+      <button hidden id="retry" type="button">Retry 3D</button>
+    </div>
+    <nav aria-label="Guitar collection" class="bottom-dock">
       <button id="prev" class="nav-btn" type="button" aria-label="Previous guitar">
-        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M13 4 7 10l6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg>
-        <span class="nav-preview"><span class="nav-dir">Prev</span><span class="nav-name" id="prev-name"></span></span>
+        <span class="arrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-8-6-6 6 6 6"/></svg></span>
+        <span class="nav-preview"><span class="nav-dir">Previous</span><span class="nav-name" id="prev-name"></span></span>
       </button>
-      <button id="open-catalog" class="nav-center-btn" type="button" aria-haspopup="dialog" aria-controls="catalog-overlay" aria-expanded="false" title="Browse all guitars (G)">
-        <span id="instrument"></span>
-        <span class="nav-meta">
-          <output id="position" aria-live="polite"></output>
-          <span class="nav-browse-pill">
-            <svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true"><rect x="1" y="1" width="4" height="4" rx="1" fill="currentColor"/><rect x="7" y="1" width="4" height="4" rx="1" fill="currentColor"/><rect x="1" y="7" width="4" height="4" rx="1" fill="currentColor"/><rect x="7" y="7" width="4" height="4" rx="1" fill="currentColor"/></svg>
-            All
-          </span>
-        </span>
-      </button>
+      <div class="rail-wrap">
+        <output id="position"></output>
+        <div id="swatch-rail" role="group" aria-label="Quick jump by finish">
+          <div id="swatch-tip" aria-hidden="true"></div>
+        </div>
+      </div>
       <button id="next" class="nav-btn" type="button" aria-label="Next guitar">
         <span class="nav-preview"><span class="nav-dir">Next</span><span class="nav-name" id="next-name"></span></span>
-        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="m7 4 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+        <span class="arrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-8-6 6 6-6 6"/></svg></span>
       </button>
     </nav>
-    <div id="hint">Drag to Rotate &bull; Scroll / Pinch to Zoom &bull; Click Side Guitars or Press G to Browse All</div>
-  </div>
+    <dialog id="setup" aria-labelledby="setup-title">
+      <form method="dialog"><button aria-label="Close specifications" class="catalog-close">&times;</button></form>
+      <div class="eyebrow">Specifications</div>
+      <h2 id="setup-title"></h2>
+      <p id="setup-summary"></p>
+      <dl id="setup-list"></dl>
+    </dialog>
+  </main>
 
   <div id="catalog-overlay" role="dialog" aria-modal="true" aria-labelledby="catalog-title" aria-hidden="true">
     <div class="catalog-panel">
       <div class="catalog-header">
         <div class="catalog-title-wrap">
-          <h2 id="catalog-title" class="catalog-title">Collection</h2>
-          <span id="catalog-count" class="catalog-count"></span>
+          <h2 id="catalog-title" class="catalog-title" class="catalog-title">Collection</h2>
+          <span id="catalog-count" class="catalog-count" class="catalog-count"></span>
         </div>
         <div class="catalog-search-wrap">
           <svg class="catalog-search-icon" width="14" height="14" viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="m13.8 13.8 4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-          <input id="catalog-search" type="search" placeholder="Search model, brand, pickup, finish…" autocomplete="off" spellcheck="false" />
+          <input id="catalog-search" aria-label="Search guitars" type="search" placeholder="Search collection…" autocomplete="off" spellcheck="false" />
           <button id="catalog-search-clear" type="button" aria-label="Clear search">&times;</button>
         </div>
         <div class="group-toggle" role="group" aria-label="Group collection">
@@ -82,8 +111,8 @@
       <div id="catalog-filters" class="catalog-filters" role="group" aria-label="Filter collection"></div>
       <div id="catalog-body" class="catalog-body"></div>
       <div class="catalog-footer">
-        <span>Click any guitar to jump straight to it on stage</span>
-        <span><span class="kbd">G</span> Browse &nbsp; <span class="kbd">/</span> Search &nbsp; <span class="kbd">&larr;</span> <span class="kbd">&rarr;</span> Step &nbsp; <span class="kbd">Esc</span> Close</span>
+        <span>Select a guitar to view it on stage</span>
+        <span><span class="kbd">G</span> Browse &nbsp; <span class="kbd">/</span> Search &nbsp; <span class="kbd">Esc</span> Close</span>
       </div>
     </div>
   </div>

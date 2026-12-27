@@ -8,6 +8,7 @@ import { createScaleMetrics, buildNeckShaft, buildFretboard, addStringSegments }
 import { createDecalMesh, addStrapPin, addBatteryBox, addDomeKnob, createScrewGeometry } from '../lib/hardware.js'
 import {
   heightCanvasToNormalTexture,
+  createNoise2D,
   getLacquerMicroMaps,
   getKnurledMetalNormalMap,
   applyFlamedChatoyanceShader,
@@ -95,31 +96,6 @@ function silhouette(points, depth, bevel = 0.5) {
 // 1. PROCEDURAL PBR TEXTURES (MAJORA PURPLE BUCKEYE BURL & ROASTED FLAMED MAPLE)
 // ============================================================================
 
-function makeValueNoise(seed, grid = 32) {
-  const rand = mulberry32(seed)
-  const arr = new Float32Array(grid * grid)
-  for (let i = 0; i < arr.length; i++) arr[i] = rand()
-  const sample = (x, y) => {
-    const gx = ((x % grid) + grid) % grid
-    const gy = ((y % grid) + grid) % grid
-    const x0 = Math.floor(gx), y0 = Math.floor(gy)
-    const x1 = (x0 + 1) % grid, y1 = (y0 + 1) % grid
-    const fx = gx - x0, fy = gy - y0
-    const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy)
-    const a = arr[y0 * grid + x0], b = arr[y0 * grid + x1]
-    const c = arr[y1 * grid + x0], d = arr[y1 * grid + x1]
-    return (a * (1 - ux) + b * ux) * (1 - uy) + (c * (1 - ux) + d * ux) * uy
-  }
-  return (u, v, oct = 4) => {
-    let sum = 0, amp = 0.5, freq = 1, norm = 0
-    for (let o = 0; o < oct; o++) {
-      sum += sample(u * grid * freq, v * grid * freq) * amp
-      norm += amp; amp *= 0.5; freq *= 2
-    }
-    return sum / norm
-  }
-}
-
 // High-Detail Swirling Majora Purple Buckeye Burl Top (matches Photos 11, 12, 13!)
 function createMajoraPurpleBurlTextures() {
   const w = 1024, h = 1024
@@ -131,9 +107,9 @@ function createMajoraPurpleBurlTextures() {
   hCanvas.width = w; hCanvas.height = h
   const hCtx = hCanvas.getContext('2d')
 
-  const fbmA = makeValueNoise(51011, 12)
-  const fbmB = makeValueNoise(88241, 16)
-  const fbmC = makeValueNoise(33907, 24)
+  const fbmA = createNoise2D(51011, 12)
+  const fbmB = createNoise2D(88241, 16)
+  const fbmC = createNoise2D(33907, 24)
   const rand = mulberry32(6162022)
 
   // Generate organic burl eye cluster centers across the body

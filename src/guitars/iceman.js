@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { bobbinGeometry } from '../lib/pickups.js';
-import { getLacquerMicroMaps } from '../lib/materials.js';
+import { getLacquerMicroMaps, mulberry32 } from '../lib/materials.js';
 
 export function buildIceman() {
+  const rand = mulberry32(700);
   // =========================================================================
   // 3. PROCEDURAL TEXTURES (ROSEWOOD, MOTHER-OF-PEARL, HEADSTOCK DECALS)
   // =========================================================================
@@ -24,21 +25,21 @@ export function buildIceman() {
 
     // Vertical wood grain streaks
     for (let i = 0; i < 420; i++) {
-      const x = Math.random() * w;
-      const width = 1 + Math.random() * 14;
-      const shade = Math.random();
+      const x = rand() * w;
+      const width = 1 + rand() * 14;
+      const shade = rand();
       if (shade < 0.45) {
-        dCtx.fillStyle = `rgba(22, 11, 7, ${0.18 + Math.random() * 0.32})`;
+        dCtx.fillStyle = `rgba(22, 11, 7, ${0.18 + rand() * 0.32})`;
       } else if (shade < 0.82) {
-        dCtx.fillStyle = `rgba(76, 46, 28, ${0.16 + Math.random() * 0.28})`;
+        dCtx.fillStyle = `rgba(76, 46, 28, ${0.16 + rand() * 0.28})`;
       } else {
-        dCtx.fillStyle = `rgba(104, 66, 40, ${0.12 + Math.random() * 0.18})`;
+        dCtx.fillStyle = `rgba(104, 66, 40, ${0.12 + rand() * 0.18})`;
       }
       dCtx.beginPath();
       dCtx.moveTo(x, 0);
-      const drift1 = (Math.random() - 0.5) * 24;
-      const drift2 = (Math.random() - 0.5) * 24;
-      dCtx.bezierCurveTo(x + drift1, h * 0.33, x + drift2, h * 0.66, x + (Math.random() - 0.5) * 16, h);
+      const drift1 = (rand() - 0.5) * 24;
+      const drift2 = (rand() - 0.5) * 24;
+      dCtx.bezierCurveTo(x + drift1, h * 0.33, x + drift2, h * 0.66, x + (rand() - 0.5) * 16, h);
       dCtx.lineWidth = width;
       dCtx.strokeStyle = dCtx.fillStyle;
       dCtx.stroke();
@@ -46,13 +47,13 @@ export function buildIceman() {
 
     // Fine open rosewood pores
     for (let i = 0; i < 9000; i++) {
-      const px = Math.random() * w;
-      const py = Math.random() * h;
-      const len = 4 + Math.random() * 24;
-      const pw = 0.6 + Math.random() * 1.1;
-      dCtx.fillStyle = `rgba(15, 8, 5, ${0.25 + Math.random() * 0.35})`;
+      const px = rand() * w;
+      const py = rand() * h;
+      const len = 4 + rand() * 24;
+      const pw = 0.6 + rand() * 1.1;
+      dCtx.fillStyle = `rgba(15, 8, 5, ${0.25 + rand() * 0.35})`;
       dCtx.fillRect(px, py, pw, len);
-      bCtx.fillStyle = `rgba(20, 20, 20, ${0.35 + Math.random() * 0.4})`;
+      bCtx.fillStyle = `rgba(20, 20, 20, ${0.35 + rand() * 0.4})`;
       bCtx.fillRect(px, py, pw, len);
     }
 
@@ -87,11 +88,11 @@ export function buildIceman() {
       'rgba(248, 245, 232, 0.45)'
     ];
     for (let i = 0; i < 240; i++) {
-      const cx = Math.random() * size;
-      const cy = Math.random() * size;
-      const r = 10 + Math.random() * 68;
+      const cx = rand() * size;
+      const cy = rand() * size;
+      const r = 10 + rand() * 68;
       const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-      const col = palette[Math.floor(Math.random() * palette.length)];
+      const col = palette[Math.floor(rand() * palette.length)];
       grad.addColorStop(0, col);
       grad.addColorStop(1, 'rgba(225, 220, 205, 0)');
       ctx.fillStyle = grad;
@@ -102,17 +103,17 @@ export function buildIceman() {
 
     // Subtle mineral shimmer veins
     for (let i = 0; i < 65; i++) {
-      ctx.strokeStyle = `rgba(255, 255, 255, ${0.15 + Math.random() * 0.25})`;
-      ctx.lineWidth = 1 + Math.random() * 3;
+      ctx.strokeStyle = `rgba(255, 255, 255, ${0.15 + rand() * 0.25})`;
+      ctx.lineWidth = 1 + rand() * 3;
       ctx.beginPath();
-      const x0 = Math.random() * size;
-      const y0 = Math.random() * size;
+      const x0 = rand() * size;
+      const y0 = rand() * size;
       ctx.moveTo(x0, y0);
       ctx.quadraticCurveTo(
-        x0 + (Math.random() - 0.5) * 140,
-        y0 + (Math.random() - 0.5) * 140,
-        x0 + (Math.random() - 0.5) * 200,
-        y0 + (Math.random() - 0.5) * 200
+        x0 + (rand() - 0.5) * 140,
+        y0 + (rand() - 0.5) * 140,
+        x0 + (rand() - 0.5) * 200,
+        y0 + (rand() - 0.5) * 200
       );
       ctx.stroke();
     }
@@ -151,9 +152,9 @@ export function buildIceman() {
       'rgba(225,212,232,0.32)'
     ];
     for (let i = 0; i < 180; i++) {
-      const x = Math.random() * 512;
-      const y = Math.random() * 512;
-      const r = 12 + Math.random() * 56;
+      const x = rand() * 512;
+      const y = rand() * 512;
+      const r = 12 + rand() * 56;
       const g = pCtx.createRadialGradient(x, y, 0, x, y, r);
       g.addColorStop(0, pearlTints[i % pearlTints.length]);
       g.addColorStop(1, 'rgba(255,255,255,0)');

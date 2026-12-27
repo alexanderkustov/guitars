@@ -5,6 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "test:fallbacks": "node scripts/check-fallbacks.js",
+    "test:viewer": "node scripts/check-viewer.js",
+    "render:fallbacks": "node scripts/render-fallbacks.js",
+    "benchmark": "node scripts/benchmark.js",
     "test": "node --test",
     "prebuild": "node scripts/check-public-data.js index.html src public && npm test",
     "build": "vite build",
@@ -12,9 +16,12 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/manrope": "^6.0.0",
+    "@fontsource/bebas-neue": "^6.0.0",
     "three": "0.169.0"
   },
   "devDependencies": {
+    "playwright": "1.62.0",
     "vite": "latest"
   }
 }

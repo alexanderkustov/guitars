@@ -194,7 +194,7 @@ const FilmOpticsShader = {
 }
 
 export function setupStudio(renderer, scene, camera) {
-  // On-demand shadow updates avoid re-rendering the 2048px shadow map when idle.
+  // Refresh only when the light or stage changes.
   renderer.shadowMap.autoUpdate = false
   renderer.shadowMap.needsUpdate = true
 
@@ -234,6 +234,10 @@ export function setupStudio(renderer, scene, camera) {
     }
 
     const envRT = pmrem.fromScene(envScene, 0.025)
+    for (const mesh of envScene.children) {
+      mesh.geometry.dispose()
+      mesh.material.dispose()
+    }
     envCache[name] = envRT.texture
     return envRT.texture
   }
@@ -296,14 +300,14 @@ export function setupStudio(renderer, scene, camera) {
         vec3 lamps = texture2D(glow, uv).rgb;
         float colCell = floor(p.x + rowShift * 4.0);
         float level = 0.85 + 0.15 * sin(dot(vec2(colCell, row), vec2(4.15, 2.6)));
-        float left = exp(-pow(abs(p.x + 2.2 - p.y * 0.46), 2.0) * 0.72);
-        float right = exp(-pow(abs(p.x - 2.6 + p.y * 0.32), 2.0) * 0.65);
-        vec3 wash = vec3(0.18,0.19,0.25) + left * vec3(0.19,0.31,0.60)
-                  + right * vec3(0.50,0.20,0.13);
-        vec3 haze = (left * vec3(0.009,0.018,0.046) + right * vec3(0.034,0.009,0.006))
-                  * smoothstep(-1.3, 2.5, p.y);
-        float fade = smoothstep(-1.05, -0.15, p.y) * (0.45 + 0.55 * smoothstep(0., 1.5, abs(p.x)));
-        vec3 col = (stack * wash * level + lamps * 0.42 + haze) * fade * brightness;
+        // Keep the amp wall in charcoal behind the instrument, with a broad
+        // studio wash and small pools of warm light around the tube lamps.
+        float wash = exp(-dot(p * vec2(0.55, 0.40), p * vec2(0.55, 0.40)));
+        float cabinet = dot(stack, vec3(0.30, 0.59, 0.11)) * level;
+        vec3 col = vec3(1.0, 0.96, 0.88) * (0.005 + 0.022 * wash + cabinet * (0.14 + 0.12 * wash));
+        col += vec3(1.0, 0.55, 0.16) * dot(lamps, vec3(0.4, 0.35, 0.25)) * 0.62;
+        // Blend the wall into the far edge of the floor.
+        col *= brightness * smoothstep(-0.55, 0.12, p.y);
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -322,10 +326,17 @@ export function setupStudio(renderer, scene, camera) {
 
   const reflector = new Reflector(new T.CircleGeometry(2.6, 64), {
     clipBias: 0.002,
+    multisample: 0,
     textureWidth: 512,
     textureHeight: 512,
     color: 0x242833
   })
+  // Reuse the last projected reflection between refreshes during motion.
+  let refreshMirror = true
+  const reflect = reflector.onBeforeRender
+  reflector.onBeforeRender = function (...args) {
+    if (refreshMirror) reflect.apply(this, args)
+  }
   reflector.rotation.x = -Math.PI / 2
   reflector.position.y = -0.001
   floorGroup.add(reflector)
@@ -357,6 +368,7 @@ export function setupStudio(renderer, scene, camera) {
         // Outer ring (0.55..0.98): fades smoothly to 1.0 opaque studio edge color -> seamless infinity floor!
         float alpha = mix(0.78, 1.0, smoothstep(0.28, 0.94, dist));
         vec3 floorCol = mix(uCenterColor * 0.45, uEdgeColor, smoothstep(0.15, 0.92, dist));
+        floorCol += vec3(0.059, 0.058, 0.056) * (1.0 - smoothstep(0.04, 0.92, dist));
         gl_FragColor = vec4(floorCol, alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -371,7 +383,7 @@ export function setupStudio(renderer, scene, camera) {
   // Soft shadow receiver right on the studio floor
   const shadowPlane = new T.Mesh(
     new T.CircleGeometry(2.5, 48),
-    new T.ShadowMaterial({ opacity: 0.52 })
+    new T.ShadowMaterial({ opacity: 0.29 })
   )
   shadowPlane.rotation.x = -Math.PI / 2
   shadowPlane.position.y = 0.0012
@@ -397,18 +409,12 @@ export function setupStudio(renderer, scene, camera) {
   floorGroup.add(poolShadow)
 
   // 16-bit HalfFloat MSAA EffectComposer Pipeline
-  const dpr = renderer.getPixelRatio()
-  const rt = new T.WebGLRenderTarget(
-    Math.max(1, Math.floor(window.innerWidth * dpr)),
-    Math.max(1, Math.floor(window.innerHeight * dpr)),
-    {
-      type: T.HalfFloatType,
-      samples: 4
-    }
-  )
+  // RenderPass and bloom both write to readBuffer. Output and optics
+  // each swap once, so the scene always lands in the same target.
+  const rt = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType })
   const composer = new EffectComposer(renderer, rt)
-  composer.setPixelRatio(dpr)
-  composer.setSize(window.innerWidth, window.innerHeight)
+  composer.writeBuffer.depthBuffer = false
+  const sceneTarget = composer.readBuffer
 
   const renderPass = new RenderPass(scene, camera)
   composer.addPass(renderPass)
@@ -425,10 +431,16 @@ export function setupStudio(renderer, scene, camera) {
   composer.addPass(outputPass)
 
   const opticsPass = new ShaderPass(FilmOpticsShader)
-  opticsPass.uniforms.uResolution.value.set(window.innerWidth * dpr, window.innerHeight * dpr)
   composer.addPass(opticsPass)
 
   let opticsEnabled = true
+  let stride = 1
+  let motionFrame = 0
+  let shadowsDirty = true
+  for (const target of [bloomPass.renderTargetBright,
+    ...bloomPass.renderTargetsHorizontal, ...bloomPass.renderTargetsVertical]) {
+    target.depthBuffer = false
+  }
   // Local bounce falls off across the instrument, leaving the tail in shadow.
   const accents = new T.Group()
   scene.add(accents)
@@ -482,7 +494,7 @@ export function setupStudio(renderer, scene, camera) {
     applyPreset,
     getPreset: () => currentPreset,
     markShadowsDirty() {
-      renderer.shadowMap.needsUpdate = true
+      shadowsDirty = true
     },
     setOpticsEnabled(enabled) {
       opticsEnabled = enabled
@@ -494,20 +506,37 @@ export function setupStudio(renderer, scene, camera) {
       floorVisible = visible
       floorGroup.visible = visible && !accents.visible
     },
-    resize(w, h) {
-      const px = renderer.getPixelRatio()
-      composer.setPixelRatio(px)
-      composer.setSize(w, h)
-      bloomPass.setSize(w, h)
-      opticsPass.uniforms.uResolution.value.set(w * px, h * px)
-    },
-    render(timeSec) {
-      opticsPass.uniforms.uTime.value = timeSec
-      if (opticsEnabled) {
-        composer.render()
-      } else {
-        renderer.render(scene, camera)
+    resize(tier) {
+      const { x, y } = renderer.getDrawingBufferSize(new T.Vector2())
+      const samples = Math.min(tier.samples, renderer.capabilities.maxSamples)
+      if (sceneTarget.samples !== samples) {
+        sceneTarget.dispose()
+        sceneTarget.samples = samples
       }
+      // Composer was created at ratio 1. Use integer backing pixels throughout.
+      composer.setSize(x, y)
+      bloomPass.setSize(Math.ceil(x / 2), Math.ceil(y / 2))
+      opticsPass.uniforms.uResolution.value.set(x, y)
+      reflector.getRenderTarget().setSize(tier.mirror, tier.mirror)
+      const shadow = keyLight.shadow
+      if (shadow.mapSize.x !== tier.shadow) {
+        shadow.mapSize.set(tier.shadow, tier.shadow)
+        shadow.map?.setSize(tier.shadow, tier.shadow)
+        shadowsDirty = true
+      }
+      stride = tier.stride
+      motionFrame = 0
+    },
+    render(moving) {
+      // Stagger the two extra scene passes. Always finish with fresh maps.
+      refreshMirror = !moving || motionFrame % stride === 0
+      if (shadowsDirty && (!moving || motionFrame % stride === 1 || !keyLight.shadow.map)) {
+        renderer.shadowMap.needsUpdate = true
+        shadowsDirty = false
+      }
+      motionFrame = moving ? motionFrame + 1 : 0
+      if (opticsEnabled) composer.render()
+      else renderer.render(scene, camera)
     }
   }
 }

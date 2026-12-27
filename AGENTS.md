@@ -17,13 +17,18 @@ changing shared code.
 
 - `index.html` holds the minimal page markup linking `src/viewer/styles.css`
   and `src/viewer/main.js`.
-- `src/viewer/main.js` owns the Three.js stage, camera, controls, demand-driven
-  render loop, finish-swatch rail and Collection overview overlay.
+- `src/viewer/main.js` owns selection, the finish-swatch rail, Collection
+  overlay and fallback UI. Keep it independent of Three.js. It checks WebGL2
+  before importing `src/viewer/stage.js`, which owns the scene, camera,
+  controls, model placement and demand-driven render loop.
+  The single-guitar view fits the model to the same `#preview` rectangle
+  used for the static image. Desktop users can toggle the adjacent guitars.
   `src/viewer/studio.js` owns lighting presets, environment reflections,
-  on-demand shadow updates, the 512px floor reflector, tone mapping and
+  on-demand shadow updates, the adaptive floor reflector, tone mapping and
   postprocessing (`src/viewer/ampWall.js` generates the multi-brand backline wall).
   `src/viewer/optimizeModel.js` batches static single-material meshes and
-  prunes sub-texel shadow casters once per loaded guitar.
+  prunes sub-texel shadow casters once per loaded guitar. See
+  [PERFORMANCE.md](PERFORMANCE.md) for quality tiers, diagnostics and benchmarks.
 - `src/collection.js` exports `instruments` in display order and
   `loadInstrument(spec)`. Each guitar uses a lazy `load: () => import(...)`
   function so Vite code-splits every builder into its own chunk. Entries
@@ -82,10 +87,14 @@ changing shared code.
    `category`, `strings`, `shape`, `swatch`, `tags`, `summary`, and a lazy
    `load: () => import('./guitars/...').then(...)` loader. Follow the
    specification conventions below and update the display order test.
-4. Leave scene placement and batching to `ensureSlot` and `updateStage` in
-   `src/viewer/main.js`. They cache models on first use and detach offstage
-   slots for later reuse. Avoid rebuilding meshes per frame or disposing
-   resources on navigation.
+4. Leave scene placement and batching to `ensureSlot` and `select` in
+   `src/viewer/stage.js`. They cache models on first use and detach offstage
+   slots for later reuse. Leave eviction and shared resource disposal to
+   `src/viewer/modelCache.js`. Avoid rebuilding meshes per frame or disposing
+   resources in navigation handlers.
+5. After adding or visibly changing a model, run `npm run render:fallbacks`
+   and review the WebP renders in `public/fallbacks/` before committing.
+   See [PERFORMANCE.md](PERFORMANCE.md#static-view) for the capture workflow.
 
 ## Public specifications
 
@@ -114,12 +123,15 @@ Check reference images and metadata before adding them. Vite copies files in
 
 ## Verify changes
 
-Run `npm test` for the catalogue checks. Run `npm run build` after code
+Run `npm test` for catalogue, render and fallback asset checks. Run `npm run build` after code
 changes. It runs the tests and checks the public source and built
 files for common private fields, amounts and stamped numbers. This text check
 cannot inspect images or replace manual review. The build doesn't execute the
 model builders or compile WebGL shaders.
 
+- Run `npm run test:viewer` and `npm run test:fallbacks` against the production
+  build for viewer changes.
+  Install Playwright Chromium once with `npx playwright install chromium`.
 - Navigate to the affected guitar and back in the browser. Check the console,
   name and specs. For shared changes, cycle through all guitars including wraparound.
 - Rotate and zoom in on both faces and the edges. Check string alignment from
