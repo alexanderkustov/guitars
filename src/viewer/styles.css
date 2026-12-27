@@ -122,6 +122,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 #viewer .outline svg { width: 16px; height: 16px; }
 #cycle-studio { color: #dddcd5; padding: 0 5px; }
 #cycle-studio svg { color: var(--gold); }
+#cycle-studio.inspection svg:first-of-type,
+#cycle-studio:not(.inspection) svg:last-of-type { display: none; }
 
 .caption {
   position: absolute;

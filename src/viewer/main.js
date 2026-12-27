@@ -434,6 +434,7 @@ window.addEventListener('keydown', event => {
     return;
   }
   if (cameraViews.hidePopover && cameraViews.matches(':popover-open')) return;
+  if (!tools.hidden && !event.repeat && event.key.toLowerCase() === 'i') stage?.toggleInspection();
   if (event.key === 'ArrowLeft') navigate(-1);
   if (event.key === 'ArrowRight') navigate(1);
 });

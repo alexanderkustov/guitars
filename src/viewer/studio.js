@@ -13,7 +13,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 // 1. Feathered photography softbox HDR PMREM environment (warm/cool contrast)
 // 2. Real-time mirrored-camera planar floor reflection (Reflector.js) under
 //    a honed dark slate floor + real soft cast shadows + cyclorama depth
-// 3. 16-bit HalfFloat MSAA HDR pipeline + AgX Filmic Tone Mapping
+// 3. 16-bit HalfFloat MSAA HDR pipeline + Neutral tone mapping
 // 4. Thresholded HDR specular bloom + Contrast-Adaptive Sharpening (CAS)
 //    + subtle optical lens vignette & luma-weighted photographic film grain
 // ============================================================================
@@ -54,6 +54,14 @@ function createFeatheredSoftboxTexture(tint = '#ffffff', grid = true, graduated 
   return tex
 }
 
+// Off-axis diffusers give the flat faces of metal parts something to reflect
+// between the existing side strips. Keep the centre dim on glossy lacquer.
+const frontPanel = { graduated: true, w: 4.6, h: 6.4, color: 0xffffff, intensity: 0.56, pos: [-1.45, 0.4, 4] }
+const hardwarePanels = [
+  { graduated: true, w: 3.8, h: 2.6, color: 0xffffff, intensity: 0.94, pos: [-1.95, 2.55, 3.3] },
+  { graduated: true, w: 2.6, h: 5.2, color: 0xffffff, intensity: 1.65, pos: [2.6, 2.1, 3.2] }
+]
+
 export const STUDIO_PRESETS = {
   obsidian: {
     label: 'Obsidian',
@@ -73,7 +81,8 @@ export const STUDIO_PRESETS = {
       { w: 1.45, h: 4.8, color: 0xffebd4, intensity: 3.1, pos: [3.9, 0.4, 1.2] },
       { w: 3.6, h: 3.4, color: 0xfff2e0, intensity: 2.5, pos: [0.2, 1.7, -4.1] },
       { w: 2.4, h: 4.0, color: 0xd2e4ff, intensity: 1.8, pos: [-2.9, 0.5, -2.6] },
-      { w: 6.4, h: 6.4, color: 0x161a24, intensity: 0.7, pos: [0, -4.2, 0] }
+      { w: 6.4, h: 6.4, color: 0x161a24, intensity: 0.7, pos: [0, -4.2, 0] },
+      frontPanel, ...hardwarePanels
     ]
   },
   eclipse: {
@@ -113,8 +122,69 @@ export const STUDIO_PRESETS = {
       { w: 1.8, h: 5.0, color: 0xfff6ea, intensity: 2.8, pos: [3.8, 0.5, 1.5] },
       { w: 4.0, h: 3.8, color: 0xfffaf2, intensity: 2.6, pos: [0.0, 1.6, -4.0] },
       { w: 2.6, h: 4.2, color: 0xe2ecff, intensity: 2.0, pos: [-2.6, 0.5, -2.5] },
-      { w: 6.4, h: 6.4, color: 0x262a34, intensity: 1.0, pos: [0, -4.2, 0] }
+      { w: 6.4, h: 6.4, color: 0x262a34, intensity: 1.0, pos: [0, -4.2, 0] },
+      frontPanel, ...hardwarePanels
     ]
+  },
+  inspection: {
+    label: 'Inspection',
+    bgEdge: new T.Color(0x515151), bgCenter: new T.Color(0x515151),
+    envBg: 0x464646, envIntensity: 1, exposure: 1,
+    keyColor: 0xffffff, keyIntensity: 1.82, keyPos: [1.1, 3.6, 2.5],
+    fillColor: 0xffffff, fillIntensity: 1.18, fillPos: [-3.2, 1.2, 2.3],
+    rimColor: 0xffffff, rimIntensity: 0.85, rimPos: [-1, 1.8, -2.8],
+    bounceColor: 0xffffff, bounceIntensity: 0.58,
+    softboxes: [
+      { graduated: true, w: 4, h: 7, color: 0xffffff, intensity: 2, pos: [-3.9, 0.6, 1.4] },
+      { graduated: true, w: 3, h: 6, color: 0xffffff, intensity: 1.7, pos: [3.9, 0.3, 1.1] },
+      { graduated: true, w: 6, h: 4, color: 0xffffff, intensity: 1.6, pos: [0, 4, -1.5] },
+      { ...frontPanel, intensity: 0.37, pos: [-0.7, 0.45, 4] },
+      ...hardwarePanels
+    ]
+  }
+}
+
+// Relative intensities retain each studio's character. Yaw (degrees) turns
+// the shared environment around the instrument without baking another map.
+// Eclipse has a blue front panel and local spots, so aim it independently.
+const whiteGloss = { key: 0.94, fill: 1.12, yaw: 5, eclipseYaw: 11, spot: 0.52 }
+// Raise the key so a close-up of a black tremolo reflects the broad panel
+// instead of scattering a hard glint across every textured saddle.
+const highKey = [0.55, 3.3, 1.9]
+const darkHardware = { key: 1.1, keyPos: highKey, fill: 1.1, env: 1.22, yaw: -4, eclipseYaw: 6, spot: 0.55 }
+const chrome = { key: 0.9, fill: 1.1, yaw: 7, eclipseYaw: 12, spot: 0.48 }
+const lightingByModel = {
+  ict700: whiteGloss,
+  pgm301: { ...whiteGloss, env: 1.16, yaw: -3 },
+  lhm1: { key: 1.05, fill: 1.18, yaw: -5, eclipseYaw: 16, spot: 0.4 },
+  rg550: darkHardware,
+  s1xxv: { ...darkHardware, env: 1.05, yaw: 6 },
+  'yjm-white': chrome,
+  'yjm-red': { ...chrome, key: 1.04, rim: 1.2 },
+  'charvel-1989': chrome,
+  'les-paul-bfg': { key: 1.14, fill: 0.91, env: 0.88, yaw: 8, eclipseYaw: 14, spot: 0.55 },
+  'richardson-cutlass-6': { key: 1.12, fill: 1.22, yaw: 12, eclipseYaw: 15, spot: 0.38 },
+  rg752m: darkHardware,
+  rc7x: { key: 0.92, keyPos: highKey, env: 1.22, yaw: 43, eclipseYaw: -3, spot: 0.38 },
+  'kiesel-zeus': { ...darkHardware, rim: 1.2 },
+  jp7: { key: 1.08, fill: 1.36, rim: 1.42, yaw: 12, eclipseYaw: 16, spot: 0.45 },
+  'cordoba-stage': { key: 1.14, fill: 1.32, env: 0.86, yaw: 18, eclipseYaw: 19, spot: 0.28 },
+  'godin-acs': { key: 1.06, fill: 0.96, env: 0.88, yaw: 14, eclipseYaw: 16, spot: 0.38 }
+}
+
+export function lightingFor(name, id) {
+  const base = STUDIO_PRESETS[name]
+  const model = name === 'inspection' ? {} : lightingByModel[id] ?? {}
+  const yaw = name === 'eclipse' ? model.eclipseYaw : model.yaw
+  return {
+    ...base,
+    keyPos: name === 'eclipse' ? base.keyPos : model.keyPos ?? base.keyPos,
+    keyIntensity: base.keyIntensity * (model.key ?? 1),
+    fillIntensity: base.fillIntensity * (model.fill ?? 1),
+    rimIntensity: base.rimIntensity * (model.rim ?? 1),
+    envIntensity: base.envIntensity * (model.env ?? 1),
+    envYaw: T.MathUtils.degToRad(yaw ?? 0),
+    spot: name === 'eclipse' ? model.spot ?? 1 : 0
   }
 }
 
@@ -198,8 +268,7 @@ export function setupStudio(renderer, scene, camera) {
   renderer.shadowMap.autoUpdate = false
   renderer.shadowMap.needsUpdate = true
 
-  // Khronos PBR Neutral tone mapping — preserves 100% true-to-life studio finish colors
-  // (tangerine orange, neon yellow, emerald burst) while rolling off specular highlights cleanly
+  // Roll off specular highlights without shifting saturated paint hues.
   renderer.toneMapping = T.NeutralToneMapping
   renderer.toneMappingExposure = STUDIO_PRESETS.obsidian.exposure
 
@@ -409,8 +478,8 @@ export function setupStudio(renderer, scene, camera) {
   floorGroup.add(poolShadow)
 
   // 16-bit HalfFloat MSAA EffectComposer Pipeline
-  // RenderPass and bloom both write to readBuffer. Output and optics
-  // each swap once, so the scene always lands in the same target.
+  // RenderPass and bloom write to readBuffer. Output and optics swap as
+  // a pair, so the scene always lands in the target with depth and MSAA.
   const rt = new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType })
   const composer = new EffectComposer(renderer, rt)
   composer.writeBuffer.depthBuffer = false
@@ -450,21 +519,20 @@ export function setupStudio(renderer, scene, camera) {
     [0xe5eeff, 0.115, -0.17, 0.07, 0.25]
   ]) {
     const light = new T.PointLight(color, power, 0.78, 2)
+    light.userData.baseIntensity = power
     light.position.set(x, y, z)
     accents.add(light)
   }
 
   let floorVisible = true
   let currentPreset = 'obsidian'
+  let instrumentId
 
-  function applyPreset(name) {
-    const p = STUDIO_PRESETS[name] || STUDIO_PRESETS.obsidian
-    currentPreset = name
-    accents.visible = name === 'eclipse'
-    floorGroup.visible = floorVisible && !accents.visible
-    scene.background = p.bgEdge.clone()
-    scene.environment = getPresetEnv(name)
+  function setInstrument(id) {
+    instrumentId = id
+    const p = lightingFor(currentPreset, id)
     scene.environmentIntensity = p.envIntensity
+    scene.environmentRotation.y = p.envYaw
     renderer.toneMappingExposure = p.exposure
 
     keyLight.color.setHex(p.keyColor)
@@ -482,9 +550,30 @@ export function setupStudio(renderer, scene, camera) {
     bounceLight.color.setHex(p.bounceColor)
     bounceLight.intensity = p.bounceIntensity
 
-    backdropUniforms.brightness.value = name === 'eclipse' ? 0.48 : 1
+    for (const light of accents.children) light.intensity = light.userData.baseIntensity * p.spot
+    shadowsDirty = true
+  }
+
+  function updateFloor() {
+    floorGroup.visible = floorVisible && currentPreset !== 'eclipse' && currentPreset !== 'inspection'
+  }
+
+  function applyPreset(name) {
+    currentPreset = Object.hasOwn(STUDIO_PRESETS, name) ? name : 'obsidian'
+    const p = STUDIO_PRESETS[currentPreset]
+    const inspection = currentPreset === 'inspection'
+    accents.visible = currentPreset === 'eclipse'
+    backdrop.visible = !inspection
+    backdropUniforms.brightness.value = accents.visible ? 0.48 : 1
+    scene.background = p.bgEdge.clone()
+    scene.environment = getPresetEnv(currentPreset)
+    updateFloor()
     floorMaskUniforms.uEdgeColor.value.copy(p.bgEdge)
     floorMaskUniforms.uCenterColor.value.copy(p.bgCenter)
+    // Inspection sends the tone-mapped image straight to screen. Keep
+    // the depth-tested MSAA target even when the film effects are bypassed.
+    bloomPass.enabled = opticsPass.enabled = outputPass.needsSwap = !inspection
+    setInstrument(instrumentId)
     renderer.shadowMap.needsUpdate = true
   }
 
@@ -492,19 +581,18 @@ export function setupStudio(renderer, scene, camera) {
 
   return {
     applyPreset,
+    setInstrument,
     getPreset: () => currentPreset,
     markShadowsDirty() {
       shadowsDirty = true
     },
     setOpticsEnabled(enabled) {
       opticsEnabled = enabled
-      bloomPass.enabled = enabled
-      opticsPass.enabled = enabled
     },
-    getOpticsEnabled: () => opticsEnabled,
+    getOpticsEnabled: () => opticsEnabled && opticsPass.enabled,
     setFloorVisible(visible) {
       floorVisible = visible
-      floorGroup.visible = visible && !accents.visible
+      updateFloor()
     },
     resize(tier) {
       const { x, y } = renderer.getDrawingBufferSize(new T.Vector2())

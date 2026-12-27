@@ -21,8 +21,6 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
   renderer.domElement.style.width = renderer.domElement.style.height = '100%';
   renderer.info.autoReset = false;
   renderer.setClearColor(0x040507, 1);
-  renderer.toneMapping = THREE.AgXToneMapping;
-  renderer.toneMappingExposure = 1.12;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -71,7 +69,8 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
       tier: quality.tier.name, dpr: renderer.getPixelRatio(),
       ...renderer.info.memory, ...cache.stats(),
       calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
-      view, transitioning: Boolean(transition)
+      view, transitioning: Boolean(transition),
+      lighting: studio.getPreset(), optics: studio.getOpticsEnabled()
     });
   }
 
@@ -107,13 +106,13 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
   }
 
   const presetKeys = Object.keys(STUDIO_PRESETS);
-  let presetIdx = 0;
+  let previousStudio = studio.getPreset();
   const studioLabelEl = document.getElementById('studio-label');
-  function cycleStudio() {
-    presetIdx = (presetIdx + 1) % presetKeys.length;
-    const key = presetKeys[presetIdx];
+  function setStudio(key) {
+    if (key === 'inspection') previousStudio = studio.getPreset();
     studio.applyPreset(key);
     studioLabelEl.textContent = STUDIO_PRESETS[key].label;
+    studioLabelEl.parentElement.classList.toggle('inspection', key === 'inspection');
     requestRender(true);
   }
 
@@ -267,6 +266,7 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
   function select(index, step = 0) {
     transition = null;
     current = index;
+    studio.setInstrument(collection[index].id);
     targetSpinX = 0;
     targetSpinY = 0;
     pending = true;
@@ -516,7 +516,11 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
   return {
     select: guard(select),
     setView: guard(changeView),
-    cycleStudio: guard(cycleStudio),
+    cycleStudio: guard(() => {
+      const next = (presetKeys.indexOf(studio.getPreset()) + 1) % presetKeys.length;
+      setStudio(presetKeys[next]);
+    }),
+    toggleInspection: guard(() => setStudio(studio.getPreset() === 'inspection' ? previousStudio : 'inspection')),
     setNeighbors: guard(show => {
       showNeighbors = show;
       if (show && (view !== 'home' || transition)) {

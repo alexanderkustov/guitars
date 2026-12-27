@@ -33,6 +33,7 @@ export async function capture(id, target) {
   if (thumbnail) renderer.setSize(640, 1536)
   else renderer.setSize(800, 1920)
   const model = await loadInstrument(instruments.find(item => item.id === id))
+  studio.setInstrument(id)
   scene.add(model)
   const bounds = new T.Box3().setFromObject(model, true)
   const size = bounds.getSize(new T.Vector3())
