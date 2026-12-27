@@ -1,5 +1,6 @@
 import { instruments as collection } from '../collection.js';
 import { catalogItem, filterLabel, filters, modelName, queryCatalog } from './catalog.js';
+import { HOTSPOT_ORDER, HOTSPOT_VIEWS, hotspotLabel, hotspotSpec } from './hotspots.js';
 
 const container = document.getElementById('canvas-container');
 const viewer = document.getElementById('viewer');
@@ -9,6 +10,13 @@ const neighbors = document.getElementById('neighbors');
 const camera = document.getElementById('camera');
 const cameraViews = document.getElementById('camera-views');
 const views = [...cameraViews.querySelectorAll('button')];
+const hotspotsEl = document.getElementById('hotspots');
+const hotspotsToggle = document.getElementById('hotspots-toggle');
+const hotspotCardEl = document.getElementById('hotspot-card');
+const hotspotCategoryEl = document.getElementById('hotspot-category');
+const hotspotTitleEl = document.getElementById('hotspot-title');
+const hotspotSubtitleEl = document.getElementById('hotspot-subtitle');
+const hotspotSpecsEl = document.getElementById('hotspot-specs');
 const hint = document.getElementById('hint');
 
 let hintHidden = false;
@@ -22,6 +30,10 @@ let catalogOpen = false;
 let stage;
 let unavailable = false;
 let loadingTimer;
+let hotspotsEnabled = true;
+let activeHotspot = null;
+let lastHotspotPositions = null;
+let lastHotspotWidth = 0;
 
 const position = document.getElementById('position');
 const instrumentEl = document.getElementById('instrument');
@@ -294,6 +306,7 @@ function updateStage(step = 0) {
   prevNameEl.textContent = collection[prevIdx].name;
   nextNameEl.textContent = collection[nextIdx].name;
   renderDetails(entry);
+  updateHotspotLabels(entry);
   const number = document.createElement('b');
   number.textContent = String(current + 1).padStart(2, '0');
   position.replaceChildren(number, ' / ' + String(n).padStart(2, '0'));
@@ -378,15 +391,156 @@ catalogBodyEl.addEventListener('keydown', event => {
   next?.focus();
 });
 
-function markView(button) {
+const hotspotPins = new Map();
+for (const key of HOTSPOT_ORDER) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'hotspot-pin';
+  btn.dataset.hotspot = key;
+  btn.setAttribute('aria-pressed', 'false');
+  btn.hidden = true;
+  const dot = document.createElement('span');
+  dot.className = 'hotspot-dot';
+  dot.setAttribute('aria-hidden', 'true');
+  const tag = document.createElement('span');
+  tag.className = 'hotspot-tag';
+  btn.append(dot, tag);
+  btn.addEventListener('click', () => selectHotspot(key));
+  hotspotsEl.appendChild(btn);
+  hotspotPins.set(key, { btn, tag, x: NaN, y: NaN, visible: false, behind: false, alignLeft: false });
+}
+
+function renderHotspotCard(entry, key) {
+  const spec = hotspotSpec(entry, key);
+  const idx = HOTSPOT_ORDER.indexOf(key) + 1;
+  hotspotCategoryEl.textContent = spec.label;
+  hotspotTitleEl.textContent = spec.title;
+  hotspotSubtitleEl.textContent = `${entry.name} · ${idx} / ${HOTSPOT_ORDER.length}`;
+  hotspotSpecsEl.replaceChildren();
+  for (const [label, value] of spec.rows) {
+    const dt = document.createElement('dt');
+    dt.textContent = label;
+    const dd = document.createElement('dd');
+    dd.textContent = value;
+    hotspotSpecsEl.append(dt, dd);
+  }
+}
+
+function updateHotspotLabels(entry) {
+  for (const [key, { btn, tag }] of hotspotPins) {
+    const label = hotspotLabel(entry, key);
+    btn.setAttribute('aria-label', `Inspect ${label.toLowerCase()}`);
+    tag.textContent = label;
+  }
+  if (activeHotspot) renderHotspotCard(entry, activeHotspot);
+}
+
+function syncHotspotsVisibility() {
+  const show = container.dataset.view === 'interactive' && hotspotsEnabled && !viewer.classList.contains('lineup');
+  hotspotsEl.hidden = !show;
+  if (!show && activeHotspot) clearHotspot();
+}
+
+function clearHotspot(restoreFocus = false) {
+  const previous = activeHotspot;
+  activeHotspot = null;
+  for (const { btn } of hotspotPins.values()) btn.setAttribute('aria-pressed', 'false');
+  hotspotCardEl.hidden = true;
+  viewer.classList.remove('inspecting');
+  if (lastHotspotPositions) updateHotspotPositions(lastHotspotPositions, lastHotspotWidth);
+  if (restoreFocus && previous) {
+    const pin = hotspotPins.get(previous);
+    if (pin && !pin.btn.hidden && !hotspotsEl.hidden) pin.btn.focus();
+  }
+}
+
+function selectHotspot(key) {
+  if (activeHotspot === key) {
+    clearHotspot();
+    return;
+  }
+  if (!hotspotsEnabled) setHotspotsEnabled(true);
+  if (viewer.classList.contains('lineup')) setNeighbors(false);
+  cameraViews.hidePopover?.();
+  hideHint();
+  activeHotspot = key;
+  for (const [pinKey, { btn }] of hotspotPins) {
+    btn.setAttribute('aria-pressed', String(pinKey === key));
+  }
+  renderHotspotCard(collection[current], key);
+  hotspotCardEl.hidden = false;
+  hotspotCardEl.scrollTop = 0;
+  viewer.classList.add('inspecting');
+  const targetView = HOTSPOT_VIEWS[key];
+  const matching = views.find(button => button.dataset.view === targetView) ?? null;
+  markView(matching, targetView);
+  stage?.setView(targetView);
+}
+
+function stepHotspot(delta) {
+  const index = activeHotspot ? HOTSPOT_ORDER.indexOf(activeHotspot) : 0;
+  const next = HOTSPOT_ORDER[(index + delta + HOTSPOT_ORDER.length) % HOTSPOT_ORDER.length];
+  selectHotspot(next);
+}
+
+function setHotspotsEnabled(enabled) {
+  hotspotsEnabled = enabled;
+  hotspotsToggle.setAttribute('aria-pressed', String(enabled));
+  hotspotsToggle.setAttribute('aria-label', enabled ? 'Hide hotspots' : 'Show hotspots');
+  if (!enabled) clearHotspot();
+  stage?.setHotspotsEnabled(enabled);
+  syncHotspotsVisibility();
+  hideHint();
+}
+
+function overlapsRect(x, y, rect, pad = 10) {
+  return rect && x >= rect.left - pad && x <= rect.right + pad &&
+    y >= rect.top - pad && y <= rect.bottom + pad;
+}
+
+function updateHotspotPositions(positions, viewportWidth) {
+  lastHotspotPositions = positions;
+  lastHotspotWidth = viewportWidth;
+  const maxY = hotspotsEl.clientHeight - 16;
+  const toolsRect = tools.hidden ? null : tools.getBoundingClientRect();
+  const cardRect = hotspotCardEl.hidden ? null : hotspotCardEl.getBoundingClientRect();
+  for (const [key, state] of hotspotPins) {
+    const pos = positions.get(key);
+    const occluded = Boolean(pos && (overlapsRect(pos.x, pos.y, toolsRect) || overlapsRect(pos.x, pos.y, cardRect)));
+    const visible = Boolean(pos?.visible && pos.y <= maxY && !occluded);
+    const behind = Boolean(pos?.behind);
+    const alignLeft = Boolean(pos && pos.x > viewportWidth - 210);
+    if (state.visible !== visible) {
+      state.visible = visible;
+      state.btn.hidden = !visible;
+    }
+    if (!visible) continue;
+    if (state.x !== pos.x || state.y !== pos.y) {
+      state.x = pos.x;
+      state.y = pos.y;
+      state.btn.style.transform = `translate3d(${pos.x}px, ${pos.y}px, 0)`;
+    }
+    if (state.behind !== behind) {
+      state.behind = behind;
+      state.btn.classList.toggle('is-behind', behind);
+    }
+    if (state.alignLeft !== alignLeft) {
+      state.alignLeft = alignLeft;
+      state.btn.classList.toggle('align-left', alignLeft);
+    }
+  }
+}
+
+function markView(button, viewName = button?.dataset.view) {
   for (const view of views) view.setAttribute('aria-pressed', String(view === button));
   camera.classList.toggle('active', Boolean(button));
-  viewer.classList.toggle('detail', ['body', 'headstock', 'pickups', 'bridge', 'fretboard'].includes(button?.dataset.view));
+  viewer.classList.toggle('detail', ['body', 'headstock', 'tuners', 'pickups', 'bridge', 'fretboard', 'controls'].includes(viewName));
 }
 
 function chooseView(button) {
   cameraViews.hidePopover?.();
   if (viewer.classList.contains('lineup')) setNeighbors(false);
+  clearHotspot();
   markView(button);
   stage?.setView(button.dataset.view);
 }
@@ -434,6 +588,12 @@ window.addEventListener('keydown', event => {
     return;
   }
   if (cameraViews.hidePopover && cameraViews.matches(':popover-open')) return;
+  if (event.key === 'Escape' && activeHotspot) {
+    event.preventDefault();
+    clearHotspot(true);
+    return;
+  }
+  if (!tools.hidden && !event.repeat && event.key.toLowerCase() === 'h') setHotspotsEnabled(!hotspotsEnabled);
   if (!tools.hidden && !event.repeat && event.key.toLowerCase() === 'i') stage?.toggleInspection();
   if (event.key === 'ArrowLeft') navigate(-1);
   if (event.key === 'ArrowRight') navigate(1);
@@ -457,6 +617,7 @@ function setView(view, message = '') {
   if (tools.hidden) cameraViews.hidePopover?.();
   if (view === 'static') markView(null);
   if (view === 'static' && neighbors.getAttribute('aria-pressed') === 'true') setNeighbors(false);
+  syncHotspotsVisibility();
 }
 
 function showPreview() {
@@ -516,14 +677,16 @@ async function startStage() {
     container.appendChild(canvas);
     stage = createStage(canvas, context, {
       navigate, hideHint,
+      onHotspotsUpdate: updateHotspotPositions,
       onReady(view) {
-        markView(views.find(button => button.dataset.view === view));
+        markView(views.find(button => button.dataset.view === view) ?? null, view);
         preview.replaceChildren();
         setView('interactive');
       },
       onModelFailure: showPreview,
       onFailure: disableStage
     });
+    stage.setHotspotsEnabled(hotspotsEnabled);
     stage.setPaused(catalogOpen);
     stage.select(current);
   } catch (error) {
@@ -541,15 +704,24 @@ setup.addEventListener('click', event => {
 document.getElementById('zoom-in').onclick = () => stage?.zoom(0.8);
 document.getElementById('zoom-out').onclick = () => stage?.zoom(1.25);
 document.getElementById('reset-view').onclick = () => {
+  clearHotspot();
   markView(null);
   stage?.reset();
 };
+hotspotsToggle.onclick = () => setHotspotsEnabled(!hotspotsEnabled);
+document.getElementById('hotspot-prev').onclick = () => stepHotspot(-1);
+document.getElementById('hotspot-next').onclick = () => stepHotspot(1);
+document.getElementById('hotspot-close').onclick = () => clearHotspot(true);
 function setNeighbors(show) {
-  if (show) markView(null);
+  if (show) {
+    clearHotspot();
+    markView(null);
+  }
   viewer.classList.toggle('lineup', show);
   neighbors.setAttribute('aria-pressed', String(show));
   neighbors.setAttribute('aria-label', show ? 'Hide side guitars' : 'Show side guitars');
   stage?.setNeighbors(show);
+  syncHotspotsVisibility();
   hideHint();
 }
 neighbors.onclick = () => setNeighbors(!viewer.classList.contains('lineup'));

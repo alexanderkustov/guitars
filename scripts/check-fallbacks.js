@@ -18,6 +18,9 @@ async function checkPreview(page, entry) {
   assert.ok(await page.locator('#cycle-studio').isHidden())
   assert.ok(await page.locator('#camera').isHidden())
   assert.ok(await page.locator('#camera-views').isHidden())
+  assert.ok(await page.locator('#hotspots-toggle').isHidden())
+  assert.ok(await page.locator('#hotspots').isHidden())
+  assert.ok(await page.locator('#hotspot-card').isHidden())
   assert.ok(await page.locator('#hint').isHidden())
 }
 

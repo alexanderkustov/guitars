@@ -1,4 +1,5 @@
 import { MathUtils, Vector3 } from 'three'
+import { HOTSPOT_ORDER, hotspotConfig } from './hotspots.js'
 
 // Measurements in the builders' local millimetres, before the studio pivot.
 // Body: bottom, upper horn, width. Head: nut, tip, lateral centre, width with
@@ -61,9 +62,11 @@ const landmarks = {
 // that dragging a detail keeps that part, even an offset headstock, in frame.
 export function cameraTargets(id, modelMatrix, pivot, height) {
   const { body, head, pickups, piezoY, bridge } = landmarks[id] ?? rg
+  const { controlsBox, tunersBox } = hotspotConfig(id)
   const [bottom, top, width] = body
   const [nut, tip, headX, headWidth] = head
   const [bridgeY, bridgeWidth, bridgeHeight, bridgeX = 0] = bridge
+  const [ctrlX, ctrlY, ctrlZ, ctrlW, ctrlH] = controlsBox
   const locks = id === 'kiesel-zeus'
   // Catch the studio softbox on black saddles without washing out chrome.
   const darkBridge = ['ict700', 'pgm301', 'rg550', 'rg752m', 'rc7x', 'kiesel-zeus'].includes(id)
@@ -71,6 +74,13 @@ export function cameraTargets(id, modelMatrix, pivot, height) {
     const focus = new Vector3(x, y, z).multiplyScalar(0.001).applyMatrix4(modelMatrix).add(pivot)
     return { focus, width: w / 1000, height: h / 1000, pitch, yaw, roll }
   }
+  const headstock = locks
+    ? detail(0, nut - 14, 7, 74, 104, -0.34, -0.12, -0.32)
+    : detail(headX, (nut + tip) / 2, -14, headWidth, tip - nut + 18, id === 'rc7x' ? -0.075 : 0.12, 0.09, -0.22)
+  const tuners = tunersBox
+    ? detail(tunersBox[0], tunersBox[1], tunersBox[2], tunersBox[3], tunersBox[4], -0.42, 0.34, -0.14)
+    : headstock
+  const controlsYaw = ctrlX < 0 ? 0.24 : -0.18
   // The default studio pose keeps the original tilt. Square-on views undo
   // the builder's yaw and compensate for the camera just above the target.
   const full = { focus: new Vector3(), width: width / 1000, height }
@@ -80,16 +90,28 @@ export function cameraTargets(id, modelMatrix, pivot, height) {
     rear: { ...full, pitch: 0.066, yaw: 0.18 - Math.PI, roll: 0 },
     threeQuarter: { ...full, pitch: -0.32, yaw: -0.66, roll: -0.31 },
     body: detail(0, (bottom + top) / 2, -12, width, top - bottom, -0.08, -0.05, -0.13),
-    headstock: locks
-      ? detail(0, nut - 14, 7, 74, 104, -0.34, -0.12, -0.32)
-      : detail(headX, (nut + tip) / 2, -14, headWidth, tip - nut + 18, id === 'rc7x' ? -0.075 : 0.12, 0.09, -0.22),
+    headstock,
+    tuners,
     pickups: pickups
       ? detail(0, (pickups[0] + pickups[1]) / 2, 10, 108, pickups[0] - pickups[1] + 50, -0.12, 0.32, -0.16)
       : detail(0, piezoY, 12, 88, 46, -0.32, 0.03, -0.17),
     bridge: detail(bridgeX, bridgeY, 9, bridgeWidth, bridgeHeight,
       darkBridge ? -0.37 : -0.33, darkBridge ? 0.43 : -0.08, -0.14),
-    fretboard: detail(0, nut / 2, 7, 70, nut + 14, -0.18, 0.04, -0.34)
+    fretboard: detail(0, nut / 2, 7, 70, nut + 14, -0.18, 0.04, -0.34),
+    controls: detail(ctrlX, ctrlY, ctrlZ, ctrlW, ctrlH, -0.18, controlsYaw, -0.14)
   }
+}
+
+// Resolve model-local hotspot points once per cached model, matching cameraTargets.
+export function hotspotAnchors(id, modelMatrix, pivot) {
+  const { anchors } = hotspotConfig(id)
+  const normal = new Vector3(0, 0, 1).transformDirection(modelMatrix)
+  const points = HOTSPOT_ORDER.map(key => {
+    const [x, y, z] = anchors[key]
+    const position = new Vector3(x, y, z).multiplyScalar(0.001).applyMatrix4(modelMatrix).add(pivot)
+    return { key, position, doubleSided: key === 'tuners' }
+  })
+  return { normal, points }
 }
 
 // Fit the rolled subject into the same CSS framing area as the home view.

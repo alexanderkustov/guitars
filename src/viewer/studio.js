@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { createAmpWall } from './ampWall.js'
+import { createGalleryWall } from './galleryWall.js'
+import { instruments as collection } from '../collection.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
@@ -263,7 +264,7 @@ const FilmOpticsShader = {
   `
 }
 
-export function setupStudio(renderer, scene, camera) {
+export function setupStudio(renderer, scene, camera, { onBackdropUpdate } = {}) {
   // Refresh only when the light or stage changes.
   renderer.shadowMap.autoUpdate = false
   renderer.shadowMap.needsUpdate = true
@@ -335,57 +336,9 @@ export function setupStudio(renderer, scene, camera) {
   bounceLight.position.set(0.2, -2.2, 1.1)
   scene.add(bounceLight)
 
-  // World-space staggered multi-brand Wall of Sound (ENGL, Mesa Rectifier,
-  // Marshall, Neural DSP Gojira) with soft stage pools and gentle tube/LED glow.
-  const ampWall = createAmpWall()
-  const backdropUniforms = {
-    wall: { value: ampWall.map },
-    glow: { value: ampWall.glowMap },
-    brightness: { value: 1 }
-  }
-  const backdropMat = new T.ShaderMaterial({
-    uniforms: backdropUniforms,
-    depthWrite: false,
-    vertexShader: `
-      varying vec2 stage;
-      void main() {
-        stage = position.xy;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }
-    `,
-    fragmentShader: `
-      uniform sampler2D wall;
-      uniform sampler2D glow;
-      uniform float brightness;
-      varying vec2 stage;
-      void main() {
-        vec2 p = stage / 1.04;
-        float uvY = (p.y + 0.96) * 512.0 / 1160.0;
-        float row = floor(uvY);
-        // Shift alternating vertical rows by 2 stacks so the wall feels truly infinite.
-        float rowShift = mod(abs(row), 2.0) * 0.5;
-        vec2 uv = vec2(p.x * 0.25 + rowShift, uvY);
-        vec3 stack = texture2D(wall, uv).rgb;
-        vec3 lamps = texture2D(glow, uv).rgb;
-        float colCell = floor(p.x + rowShift * 4.0);
-        float level = 0.85 + 0.15 * sin(dot(vec2(colCell, row), vec2(4.15, 2.6)));
-        // Keep the amp wall in charcoal behind the instrument, with a broad
-        // studio wash and small pools of warm light around the tube lamps.
-        float wash = exp(-dot(p * vec2(0.55, 0.40), p * vec2(0.55, 0.40)));
-        float cabinet = dot(stack, vec3(0.30, 0.59, 0.11)) * level;
-        vec3 col = vec3(1.0, 0.96, 0.88) * (0.005 + 0.022 * wash + cabinet * (0.14 + 0.12 * wash));
-        col += vec3(1.0, 0.55, 0.16) * dot(lamps, vec3(0.4, 0.35, 0.25)) * 0.62;
-        // Blend the wall into the far edge of the floor.
-        col *= brightness * smoothstep(-0.55, 0.12, p.y);
-        gl_FragColor = vec4(col, 1.0);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }
-    `
-  })
-  const backdrop = new T.Mesh(new T.PlaneGeometry(100, 30), backdropMat)
-  backdrop.position.z = -4.6
-  scene.add(backdrop)
+  // Staggered 3D illuminated architectural guitar gallery showcase wall.
+  const galleryWall = createGalleryWall(collection, { onUpdate: onBackdropUpdate })
+  scene.add(galleryWall.group)
 
   // Grounded Infinite Studio Floor with Subtle Mirrored-Camera Planar Reflection (Afterlight technique!)
   const floorGroup = new T.Group()
@@ -393,7 +346,7 @@ export function setupStudio(renderer, scene, camera) {
   floorGroup.position.y = floorY
   scene.add(floorGroup)
 
-  const reflector = new Reflector(new T.CircleGeometry(2.6, 64), {
+  const reflector = new Reflector(new T.CircleGeometry(3.8, 64), {
     clipBias: 0.002,
     multisample: 0,
     textureWidth: 512,
@@ -410,8 +363,9 @@ export function setupStudio(renderer, scene, camera) {
   reflector.position.y = -0.001
   floorGroup.add(reflector)
 
-  // Seamless obsidian studio floor mask: lets a subtle glassy reflection show softly under the guitars
-  // and fades smoothly to 100% solid background color at the outer edge (ZERO hard horizon line or tin-foil glare!)
+  // Seamless obsidian studio floor mask: keeps the hero reflection subtle,
+  // catches a soft warm gallery-wall reflection toward the back, and blends
+  // smoothly into the obsidian edge without a hard horizon seam.
   const floorMaskUniforms = {
     uEdgeColor: { value: STUDIO_PRESETS.obsidian.bgEdge.clone() },
     uCenterColor: { value: STUDIO_PRESETS.obsidian.bgCenter.clone() }
@@ -421,30 +375,36 @@ export function setupStudio(renderer, scene, camera) {
     transparent: true,
     depthWrite: false,
     vertexShader: `
-      varying vec2 vUv;
+      varying vec3 vWorld;
       void main() {
-        vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorld = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
       }
     `,
     fragmentShader: `
       uniform vec3 uEdgeColor;
       uniform vec3 uCenterColor;
-      varying vec2 vUv;
+      varying vec3 vWorld;
       void main() {
-        float dist = length(vUv - 0.5) * 2.0;
+        float dist = length(vWorld.xz) / 2.65;
         // Center: ~0.78 dark obsidian glaze (22% crisp planar reflection visible!)
-        // Outer ring (0.55..0.98): fades smoothly to 1.0 opaque studio edge color -> seamless infinity floor!
-        float alpha = mix(0.78, 1.0, smoothstep(0.28, 0.94, dist));
-        vec3 floorCol = mix(uCenterColor * 0.45, uEdgeColor, smoothstep(0.15, 0.92, dist));
-        floorCol += vec3(0.059, 0.058, 0.056) * (1.0 - smoothstep(0.04, 0.92, dist));
+        // Smoothly deepens to ~95% matte obsidian toward the gallery wall plinths so
+        // the floor catches only a soft warm ambient sheen with zero harsh edge streaks.
+        float alpha = mix(0.78, 0.96, smoothstep(0.26, 0.96, dist));
+        alpha = mix(alpha, 1.0, smoothstep(0.95, 1.38, dist));
+        vec3 floorCol = mix(uCenterColor * 0.42, uEdgeColor, smoothstep(0.15, 0.96, dist));
+        floorCol += vec3(0.048, 0.046, 0.044) * (1.0 - smoothstep(0.04, 0.95, dist));
+        // Architectural shadow crease where the gallery wall plinth meets the floor
+        float wallCrease = smoothstep(-2.55, -2.95, vWorld.z);
+        floorCol *= 1.0 - 0.62 * wallCrease;
         gl_FragColor = vec4(floorCol, alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
     `
   })
-  const floorOverlay = new T.Mesh(new T.CircleGeometry(2.65, 64), floorMaskMat)
+  const floorOverlay = new T.Mesh(new T.CircleGeometry(3.85, 64), floorMaskMat)
   floorOverlay.rotation.x = -Math.PI / 2
   floorOverlay.position.y = 0.0005
   floorGroup.add(floorOverlay)
@@ -525,6 +485,7 @@ export function setupStudio(renderer, scene, camera) {
   }
 
   let floorVisible = true
+  let backdropVisible = true
   let currentPreset = 'obsidian'
   let instrumentId
 
@@ -558,13 +519,17 @@ export function setupStudio(renderer, scene, camera) {
     floorGroup.visible = floorVisible && currentPreset !== 'eclipse' && currentPreset !== 'inspection'
   }
 
+  function updateBackdrop() {
+    galleryWall.setVisible(backdropVisible && currentPreset !== 'inspection')
+  }
+
   function applyPreset(name) {
     currentPreset = Object.hasOwn(STUDIO_PRESETS, name) ? name : 'obsidian'
     const p = STUDIO_PRESETS[currentPreset]
     const inspection = currentPreset === 'inspection'
     accents.visible = currentPreset === 'eclipse'
-    backdrop.visible = !inspection
-    backdropUniforms.brightness.value = accents.visible ? 0.48 : 1
+    galleryWall.setPreset(currentPreset)
+    updateBackdrop()
     scene.background = p.bgEdge.clone()
     scene.environment = getPresetEnv(currentPreset)
     updateFloor()
@@ -593,6 +558,22 @@ export function setupStudio(renderer, scene, camera) {
     setFloorVisible(visible) {
       floorVisible = visible
       updateFloor()
+    },
+    setBackdropVisible(visible) {
+      backdropVisible = visible
+      updateBackdrop()
+    },
+    selectBackdrop(index, step, immediate) {
+      galleryWall.select(index, step, immediate)
+    },
+    setNeighborsBackdrop(show, immediate) {
+      galleryWall.setNeighborsOpen(show, immediate)
+    },
+    updateBackdrop(dt, immediate) {
+      return galleryWall.update(dt, immediate)
+    },
+    dispose() {
+      galleryWall.dispose()
     },
     resize(tier) {
       const { x, y } = renderer.getDrawingBufferSize(new T.Vector2())

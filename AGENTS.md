@@ -25,7 +25,8 @@ changing shared code.
   used for the static image. Desktop users can toggle the adjacent guitars.
   `src/viewer/studio.js` owns lighting presets, environment reflections,
   on-demand shadow updates, the adaptive floor reflector, tone mapping and
-  postprocessing (`src/viewer/ampWall.js` generates the multi-brand backline wall).
+  postprocessing (`src/viewer/galleryWall.js` generates the 3D illuminated
+  guitar gallery showcase wall).
   `src/viewer/optimizeModel.js` batches static single-material meshes and
   prunes sub-texel shadow casters once per loaded guitar. See
   [PERFORMANCE.md](PERFORMANCE.md) for quality tiers, diagnostics and benchmarks.

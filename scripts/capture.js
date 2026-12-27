@@ -12,9 +12,9 @@ const scene = new T.Scene()
 const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.01, 10)
 const studio = setupStudio(renderer, scene, camera)
 studio.setFloorVisible(false)
+studio.setBackdropVisible(false)
 studio.setOpticsEnabled(false)
 scene.background = null
-scene.children.find(child => child.isMesh).visible = false // studio backdrop
 renderer.setClearColor(0, 0)
 const cache = createModelCache(0)
 

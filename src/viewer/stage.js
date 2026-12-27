@@ -5,9 +5,9 @@ import { instruments as collection, loadInstrument } from '../collection.js';
 import { createQuality, pixelRatio } from './quality.js';
 import { createModelCache } from './modelCache.js';
 import { optimizeModel } from './optimizeModel.js';
-import { cameraTargets, fitView, interpolateView } from './cameraPresets.js';
+import { cameraTargets, fitView, hotspotAnchors, interpolateView } from './cameraPresets.js';
 
-export function createStage(canvas, context, { navigate, hideHint, onReady, onFailure, onModelFailure }) {
+export function createStage(canvas, context, { navigate, hideHint, onReady, onFailure, onModelFailure, onHotspotsUpdate }) {
   const container = canvas.parentElement;
   const compact = matchMedia('(pointer: coarse)').matches || navigator.deviceMemory <= 4;
   const quality = createQuality(compact);
@@ -63,13 +63,16 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
     requestRender(false);
   });
 
-  const studio = setupStudio(renderer, scene, camera);
+  const studio = setupStudio(renderer, scene, camera, {
+    onBackdropUpdate: () => requestRender(false)
+  });
   if (new URLSearchParams(location.search).has('stats')) {
     window.guitarStats = () => ({
       tier: quality.tier.name, dpr: renderer.getPixelRatio(),
       ...renderer.info.memory, ...cache.stats(),
       calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
       view, transitioning: Boolean(transition),
+      hotspots: hotspotsEnabled,
       lighting: studio.getPreset(), optics: studio.getOpticsEnabled()
     });
   }
@@ -79,12 +82,18 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
   let lastTime = performance.now();
   const frame = document.getElementById('preview');
   let showNeighbors = false;
+  let hotspotsEnabled = true;
   let current = 0;
   let targetSpinX = 0;
   let targetSpinY = 0;
   let pending = false;
   let stopped = false;
   let paused = false;
+  const projectedPos = new THREE.Vector3();
+  const worldPos = new THREE.Vector3();
+  const worldNormal = new THREE.Vector3();
+  const toCamera = new THREE.Vector3();
+  const hotspotOutput = new Map();
 
   function guard(fn) {
     return (...args) => {
@@ -133,6 +142,7 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
           slot.add(pivot);
           slot.rotation.order = 'ZXY';
           slot.userData.views = cameraTargets(entry.id, model.matrix, pivot.position, bounds.max.y - bounds.min.y);
+          slot.userData.hotspots = hotspotAnchors(entry.id, model.matrix, pivot.position);
           slot.userData.collectionIndex = index;
           entry.slot = slot;
           cache.touch(entry);
@@ -267,6 +277,7 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
     transition = null;
     current = index;
     studio.setInstrument(collection[index].id);
+    studio.selectBackdrop(index, step, !step || motion.matches);
     targetSpinX = 0;
     targetSpinY = 0;
     pending = true;
@@ -428,6 +439,34 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
     requestRender();
   }
 
+  function projectHotspots(slot) {
+    if (!onHotspotsUpdate || !hotspotsEnabled || showNeighbors || !slot || slot.parent !== scene) return;
+    const anchors = slot.userData.hotspots;
+    if (!anchors) return;
+    const { innerWidth: w, innerHeight: h } = window;
+    worldNormal.copy(anchors.normal).applyQuaternion(slot.quaternion).normalize();
+    for (const item of anchors.points) {
+      worldPos.copy(item.position).applyMatrix4(slot.matrixWorld);
+      projectedPos.copy(worldPos).project(camera);
+      const x = Math.round((projectedPos.x * 0.5 + 0.5) * w * 2) / 2;
+      const y = Math.round((-projectedPos.y * 0.5 + 0.5) * h * 2) / 2;
+      const visible = projectedPos.z >= -1 && projectedPos.z <= 1 &&
+        x >= 18 && x <= w - 18 && y >= 18 && y <= h - 18;
+      toCamera.subVectors(camera.position, worldPos).normalize();
+      const behind = !item.doubleSided && worldNormal.dot(toCamera) < -0.15;
+      let out = hotspotOutput.get(item.key);
+      if (!out) {
+        out = { x: 0, y: 0, visible: false, behind: false };
+        hotspotOutput.set(item.key, out);
+      }
+      out.x = x;
+      out.y = y;
+      out.visible = visible;
+      out.behind = behind;
+    }
+    onHotspotsUpdate(hotspotOutput, w);
+  }
+
   function draw(now = performance.now()) {
     rafId = 0;
     if (paused) { wasMoving = false; return; }
@@ -492,13 +531,15 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
       controls.target.copy(focus).applyQuaternion(slot.quaternion).add(controls.target0);
       camera.position.copy(controls.target).add(offset);
     }
+    const wallMoving = studio.updateBackdrop(dt, motion.matches);
     const controlsMoved = controls.update();
-    const moving = Boolean(transition) || stageMoving || controlsMoved;
+    const moving = Boolean(transition) || stageMoving || wallMoving || controlsMoved;
     if (wasMoving && moving && quality.sample(dt * 1000)) resizeBuffers();
     wasMoving = moving;
     renderer.info.reset();
     studio.render(moving);
     if (context.isContextLost()) throw new Error('WebGL context lost');
+    projectHotspots(slot);
     if (pending && collection[current].slot?.parent === scene) {
       pending = false;
       onReady(view);
@@ -521,8 +562,13 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
       setStudio(presetKeys[next]);
     }),
     toggleInspection: guard(() => setStudio(studio.getPreset() === 'inspection' ? previousStudio : 'inspection')),
+    setHotspotsEnabled: guard(enabled => {
+      hotspotsEnabled = enabled;
+      if (enabled) requestRender(false);
+    }),
     setNeighbors: guard(show => {
       showNeighbors = show;
+      studio.setNeighborsBackdrop(show, motion.matches);
       if (show && (view !== 'home' || transition)) {
         view = 'home';
         transition = null;
@@ -548,6 +594,7 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
       window.removeEventListener('resize', resize);
       motion.removeEventListener('change', syncMotion);
       scene.clear();
+      studio.dispose();
       cache.trim(0);
       controls.dispose();
       renderer.dispose();

@@ -82,6 +82,52 @@ async function checkCameraViews(page, shot, home) {
   assert.equal(await page.evaluate(() => window.guitarStats().view), 'rear')
 }
 
+async function checkHotspots(page, shot, home) {
+  const pins = page.locator('#hotspots .hotspot-pin:visible')
+  // Arriving from rear view dims front-surface pins; clicking one rotates back to front.
+  assert.ok(await page.locator('.hotspot-pin[data-hotspot="pickups"].is-behind').count())
+  await page.click('.hotspot-pin[data-hotspot="pickups"]')
+  await page.locator('#hotspot-card:visible').waitFor()
+  assert.equal(await page.evaluate(() => window.guitarStats().view), 'pickups')
+  assert.match(await page.textContent('#hotspot-specs'), /DiMarzio X2N/)
+  assert.ok(!(await shot()).equals(home), 'hotspot moves the camera toward the component')
+  assert.equal(await page.locator('.hotspot-pin[data-hotspot="pickups"].is-behind').count(), 0)
+
+  // Step forward through bridge and controls via the inspector card.
+  await page.click('#hotspot-next')
+  assert.equal(await page.evaluate(() => window.guitarStats().view), 'bridge')
+  assert.match(await page.textContent('#hotspot-title'), /Gibraltar Custom/)
+  await page.click('#hotspot-next')
+  assert.equal(await page.evaluate(() => window.guitarStats().view), 'controls')
+  assert.match(await page.textContent('#hotspot-title'), /Volume, Tone & 3-Way Toggle/)
+
+  // Switching guitars while inspecting keeps the active hotspot updated.
+  await page.click('#next')
+  await page.waitForURL(/guitar=pgm301/)
+  assert.match(await page.textContent('#hotspot-subtitle'), /PGM301/)
+  assert.match(await page.textContent('#hotspot-title'), /Single Volume/)
+  await page.click('#prev')
+  await page.waitForURL(/guitar=ict700/)
+
+  // Escape closes the card; Reset restores home with all six front-facing hotspots visible.
+  await page.keyboard.press('Escape')
+  assert.ok(await page.locator('#hotspot-card').isHidden())
+  await page.click('#reset-view')
+  assert.ok((await shot()).equals(home), 'reset restores initial framing after hotspot inspection')
+  assert.equal(await pins.count(), 6, 'all six component hotspots are visible on ict700')
+  assert.equal(await page.locator('#hotspots .hotspot-pin.is-behind').count(), 0)
+
+  // Toolbar button and H shortcut disable and re-enable hotspots.
+  await page.click('#hotspots-toggle')
+  assert.equal(await page.getAttribute('#hotspots-toggle', 'aria-pressed'), 'false')
+  assert.ok(await page.locator('#hotspots').isHidden())
+  assert.equal(await page.evaluate(() => window.guitarStats().hotspots), false)
+  await page.keyboard.press('h')
+  assert.equal(await page.getAttribute('#hotspots-toggle', 'aria-pressed'), 'true')
+  await shot()
+  assert.equal(await pins.count(), 6)
+}
+
 async function checkViewer(page, url) {
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
@@ -126,6 +172,7 @@ async function checkViewer(page, url) {
   await page.click('#reset-view')
   assert.ok((await shot()).equals(front), 'reset restores the initial view')
   await checkCameraViews(page, shot, front)
+  await checkHotspots(page, shot, front)
 
   await page.click('#neighbors')
   assert.equal(await page.getAttribute('#neighbors', 'aria-pressed'), 'true')
@@ -135,12 +182,16 @@ async function checkViewer(page, url) {
   await page.keyboard.press('ArrowLeft')
   await page.waitForURL(/guitar=ict700/)
   await page.click('#neighbors')
-  for (const light of ['Eclipse', 'Luthier', 'Obsidian']) {
+  for (const light of ['Eclipse', 'Luthier', 'Inspection', 'Obsidian']) {
     await page.click('#cycle-studio')
     assert.equal(await page.textContent('#studio-label'), light)
   }
 
   await page.click('.swatch-btn[aria-label*="Kiesel"]')
+  await page.click('.hotspot-pin[data-hotspot="tuners"]')
+  assert.equal(await page.textContent('#hotspot-category'), 'Headless tuners')
+  assert.equal(await page.evaluate(() => window.guitarStats().view), 'tuners')
+  await page.click('#hotspot-close')
   await page.click('#camera')
   await page.getByRole('button', { name: 'String locks', exact: true }).click()
   assert.equal(await page.evaluate(() => window.guitarStats().view), 'headstock')
@@ -207,6 +258,17 @@ async function checkTouch(browser, url) {
   await page.tap('#camera')
   await page.getByRole('button', { name: 'Piezo saddles', exact: true }).tap()
   assert.equal(await page.evaluate(() => window.guitarStats().view), 'pickups')
+  await page.tap('#reset-view')
+  await page.tap('.hotspot-pin[data-hotspot="controls"]')
+  await page.locator('#hotspot-card:visible').waitFor()
+  assert.match(await page.textContent('#hotspot-title'), /RMC 5-Slider/)
+  await page.tap('#hotspot-close')
+  assert.ok(await page.locator('#hotspot-card').isHidden())
+  await page.tap('#hotspots-toggle')
+  assert.ok(await page.locator('#hotspots').isHidden())
+  await page.tap('#hotspots-toggle')
+  await page.tap('#camera')
+  await page.getByRole('button', { name: 'Piezo saddles', exact: true }).tap()
   await page.tap('#prev')
   await page.waitForURL(/guitar=cordoba-stage/)
   assert.equal(await page.evaluate(() => window.guitarStats().view), 'pickups')
