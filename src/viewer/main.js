@@ -1,4 +1,5 @@
 import { instruments as collection } from '../collection.js';
+import { catalogItem, filterLabel, filters, modelName, queryCatalog } from './catalog.js';
 
 const container = document.getElementById('canvas-container');
 const viewer = document.getElementById('viewer');
@@ -35,8 +36,11 @@ const catalogSearchEl = document.getElementById('catalog-search');
 const catalogSearchClearBtn = document.getElementById('catalog-search-clear');
 const catalogFiltersEl = document.getElementById('catalog-filters');
 const catalogBodyEl = document.getElementById('catalog-body');
-const groupTypeBtn = document.getElementById('group-type');
-const groupBrandBtn = document.getElementById('group-brand');
+const catalogSort = document.getElementById('catalog-sort');
+const catalogClear = document.getElementById('catalog-clear');
+const toggleFilters = document.getElementById('toggle-filters');
+const cardTemplate = document.getElementById('catalog-card');
+const catalogItems = collection.map(catalogItem);
 
 const CATEGORY_META = [
   { key: '6-string', label: '6-String Electric' },
@@ -47,9 +51,6 @@ const CATEGORY_META = [
 // Resolve the link before building the first set of visible models.
 const requested = new URLSearchParams(location.search).get('guitar')?.trim().toLowerCase();
 let current = Math.max(0, collection.findIndex(entry => entry.id === requested));
-let activeFilter = 'all';
-let groupMode = 'type';
-let searchQuery = '';
 
 function renderDetails(entry) {
   document.getElementById('setup-title').textContent = entry.name;
@@ -62,29 +63,6 @@ function renderDetails(entry) {
     dd.textContent = value;
     setupList.append(dt, dd);
   }
-}
-
-function entrySearchText(entry) {
-  if (!entry._searchText) {
-    const parts = [
-      entry.name,
-      entry.brand,
-      entry.category,
-      entry.summary,
-      ...(entry.tags || []),
-      entry.placeholder ? 'placeholder awaiting photos' : 'modeled',
-      ...(entry.details || []).flat()
-    ];
-    entry._searchText = parts.filter(Boolean).join(' ').toLowerCase();
-  }
-  return entry._searchText;
-}
-
-function matchesFilter(entry, filterKey) {
-  if (filterKey === 'all') return true;
-  if (filterKey === 'placeholders') return Boolean(entry.placeholder);
-  if (filterKey === 'ibanez') return entry.brand === 'Ibanez';
-  return entry.category === filterKey;
 }
 
 // Build compact finish-swatch rail once
@@ -132,163 +110,125 @@ function updateSwatchRail() {
   });
 }
 
-const FILTER_DEFS = [
-  { key: 'all', label: 'All' },
-  { key: '6-string', label: '6-String' },
-  { key: '7-string', label: '7-String' },
-  { key: 'nylon', label: 'Nylon' },
-  { key: 'ibanez', label: 'Ibanez' },
-  { key: 'placeholders', label: 'Awaiting Photos' }
-];
-
-function renderCatalogFilters() {
-  catalogFiltersEl.replaceChildren();
-  for (const f of FILTER_DEFS) {
-    const count = collection.filter(e => matchesFilter(e, f.key)).length;
-    if (f.key === 'placeholders' && count === 0) continue;
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'filter-chip';
-    btn.setAttribute('aria-pressed', String(activeFilter === f.key));
-    btn.innerHTML = `<span>${f.label}</span><span class="chip-count">${count}</span>`;
-    btn.addEventListener('click', () => {
-      activeFilter = f.key;
-      for (const chip of catalogFiltersEl.children) {
-        chip.setAttribute('aria-pressed', String(chip === btn));
-      }
-      renderCatalogGrid();
-    });
-    catalogFiltersEl.appendChild(btn);
-  }
+const menus = {};
+for (const [key, label] of Object.entries(filters)) {
+  const wrap = document.createElement('label');
+  wrap.className = 'catalog-filter';
+  const caption = document.createElement('span');
+  caption.setAttribute('aria-hidden', 'true');
+  const menu = document.createElement('select');
+  menu.id = `filter-${key}`;
+  menu.setAttribute('aria-label', label);
+  menu.add(new Option('All', ''));
+  const values = [...new Set(catalogItems.map(item => item.fields[key]))];
+  values.sort((a, b) => filterLabel(key, a).localeCompare(filterLabel(key, b), 'en'));
+  for (const value of values) menu.add(new Option(filterLabel(key, value), value));
+  menus[key] = { menu, caption, wrap };
+  wrap.append(caption, menu);
+  catalogClear.before(wrap);
 }
 
-function createCatalogCard(entry, idx) {
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'catalog-card';
-  if (idx === current) btn.classList.add('is-current');
-  if (entry.placeholder) btn.classList.add('is-placeholder');
-
-  const thumb = document.createElement('div');
-  thumb.className = 'card-thumb';
-  const image = new Image();
-  image.alt = ''; // The card already names the instrument.
-  image.decoding = 'async';
-  image.draggable = false;
+function createCatalogCard({ entry, index, model, fields, date }) {
+  const btn = cardTemplate.content.firstElementChild.cloneNode(true);
+  const active = index === current;
+  if (active) {
+    btn.classList.add('is-current');
+    btn.setAttribute('aria-current', 'true');
+  }
+  const image = btn.querySelector('img');
   image.onerror = () => {
+    btn.querySelector('.card-thumb').style.background = entry.swatch;
     image.remove();
-    thumb.style.background = entry.swatch;
   };
   image.src = new URL(`./thumbnails/${entry.id}.webp`, document.baseURI).href;
-  thumb.appendChild(image);
-
-  const info = document.createElement('div');
-  info.className = 'card-info';
-
-  const top = document.createElement('div');
-  top.className = 'card-top';
-  const num = document.createElement('span');
-  num.className = 'card-num';
-  num.textContent = String(idx + 1).padStart(2, '0');
-  const brand = document.createElement('span');
-  brand.textContent = entry.brand || 'Guitar';
-  top.append(num, brand);
-
-  if (idx === current) {
-    const badge = document.createElement('span');
-    badge.className = 'card-status active';
-    badge.textContent = 'Viewing';
-    top.appendChild(badge);
-  } else if (entry.placeholder) {
-    const badge = document.createElement('span');
-    badge.className = 'card-status placeholder';
-    badge.textContent = 'Placeholder';
-    top.appendChild(badge);
-  }
-
-  const name = document.createElement('div');
-  name.className = 'card-name';
-  name.textContent = entry.name;
-
-  const sub = document.createElement('div');
-  sub.className = 'card-sub';
-  sub.textContent = entry.summary || '';
-
-  const tagsWrap = document.createElement('div');
-  tagsWrap.className = 'card-tags';
-  for (const t of (entry.tags || []).slice(0, 3)) {
-    const tag = document.createElement('span');
-    tag.className = 'card-tag';
-    tag.textContent = t;
-    tagsWrap.appendChild(tag);
-  }
-
-  info.append(top, name, sub, tagsWrap);
-  btn.append(thumb, info);
-
+  btn.querySelector('.card-status').textContent = active ? 'On stage'
+    : entry.placeholder ? 'Awaiting photos' : String(index + 1).padStart(2, '0');
+  btn.querySelector('.card-maker').textContent = entry.manufacturer;
+  btn.querySelector('.card-name').textContent = model;
+  btn.querySelector('.card-country').textContent = entry.country;
+  btn.querySelector('.card-date').textContent = date ?? '';
+  btn.querySelector('.card-specs').textContent = [
+    `${entry.strings}-string${entry.category === 'nylon' ? ' nylon' : ''}`,
+    filterLabel('pickups', fields.pickups), filterLabel('bridge', fields.bridge)
+  ].join(' · ');
   btn.addEventListener('click', () => {
-    selectInstrument(idx);
     setCatalogOpen(false);
+    selectInstrument(index);
   });
   return btn;
 }
 
-function renderCatalogGrid() {
-  const q = searchQuery.trim().toLowerCase();
-  const matched = collection
-    .map((entry, idx) => ({ entry, idx }))
-    .filter(({ entry }) => matchesFilter(entry, activeFilter))
-    .filter(({ entry }) => !q || entrySearchText(entry).includes(q));
+function catalogSections(results) {
+  if (catalogSort.value === 'brand') {
+    const byBrand = new Map();
+    for (const item of results) {
+      const brand = item.entry.manufacturer;
+      if (!byBrand.has(brand)) byBrand.set(brand, []);
+      byBrand.get(brand).push(item);
+    }
+    return [...byBrand].sort(([a, left], [b, right]) =>
+      right.length - left.length || a.localeCompare(b));
+  }
+  if (catalogSort.value === 'type') {
+    const sections = CATEGORY_META.map(({ key, label }) =>
+      [label, results.filter(({ entry }) => !entry.placeholder && entry.category === key)]);
+    sections.push(['Awaiting photos', results.filter(item => item.entry.placeholder)]);
+    return sections.filter(([, items]) => items.length);
+  }
+  return [[null, results]];
+}
 
-  catalogCountEl.textContent = matched.length === collection.length
+function renderCatalogGrid() {
+  const query = catalogSearchEl.value;
+  const selected = Object.fromEntries(Object.entries(menus).map(([key, { menu }]) => [key, menu.value]));
+  const { results, counts } = queryCatalog(catalogItems, query, selected, catalogSort.value);
+  const active = Object.values(selected).filter(Boolean).length;
+  document.getElementById('filter-count').textContent = active || '';
+  catalogClear.disabled = !active && !query;
+  catalogSearchClearBtn.hidden = !query;
+  catalogCountEl.textContent = results.length === collection.length
     ? `${collection.length} guitars`
-    : `${matched.length} of ${collection.length} guitars`;
+    : `${results.length} of ${collection.length} guitars`;
+
+  for (const [key, { menu, caption, wrap }] of Object.entries(menus)) {
+    wrap.classList.toggle('active', Boolean(menu.value));
+    caption.textContent = menu.value ? filterLabel(key, menu.value) : filters[key];
+    const total = [...counts[key].values()].reduce((sum, count) => sum + count, 0);
+    for (const option of menu.options) {
+      const label = option.value ? filterLabel(key, option.value) : 'All';
+      const count = option.value ? counts[key].get(option.value) ?? 0 : total;
+      option.text = `${label} (${count})`;
+    }
+  }
 
   catalogBodyEl.replaceChildren();
-  if (!matched.length) {
+  catalogBodyEl.scrollTop = 0;
+  if (!results.length) {
     const empty = document.createElement('div');
     empty.className = 'catalog-empty';
-    empty.textContent = 'No guitars match that filter or search.';
-    catalogBodyEl.appendChild(empty);
+    empty.textContent = 'No guitars match your search and filters.';
+    const clear = document.createElement('button');
+    clear.type = 'button';
+    clear.textContent = 'Clear search and filters';
+    clear.addEventListener('click', clearCatalog);
+    empty.append(clear);
+    catalogBodyEl.append(empty);
     return;
   }
 
-  const sections = [];
-  if (groupMode === 'brand') {
-    const byBrand = new Map();
-    for (const item of matched) {
-      const b = item.entry.brand || 'Other';
-      if (!byBrand.has(b)) byBrand.set(b, []);
-      byBrand.get(b).push(item);
-    }
-    const sortedBrands = [...byBrand.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
-    for (const [brand, items] of sortedBrands) {
-      sections.push({ label: `${brand} (${items.length})`, items });
-    }
-  } else {
-    const modeled = matched.filter(({ entry }) => !entry.placeholder);
-    const placeholders = matched.filter(({ entry }) => entry.placeholder);
-    for (const cat of CATEGORY_META) {
-      const items = modeled.filter(({ entry }) => entry.category === cat.key);
-      if (items.length) sections.push({ label: `${cat.label} (${items.length})`, items });
-    }
-    if (placeholders.length) {
-      sections.push({ label: `Awaiting Photos (${placeholders.length})`, items: placeholders });
-    }
-  }
-
-  for (const sec of sections) {
+  for (const [label, items] of catalogSections(results)) {
     const wrap = document.createElement('section');
-    const head = document.createElement('div');
-    head.className = 'catalog-section-head';
-    head.textContent = sec.label;
+    if (label) {
+      const head = document.createElement('h3');
+      head.className = 'catalog-section-head';
+      head.textContent = `${label} (${items.length})`;
+      wrap.append(head);
+    }
     const grid = document.createElement('div');
     grid.className = 'catalog-grid';
-    for (const { entry, idx } of sec.items) {
-      grid.appendChild(createCatalogCard(entry, idx));
-    }
-    wrap.append(head, grid);
-    catalogBodyEl.appendChild(wrap);
+    grid.append(...items.map(createCatalogCard));
+    wrap.append(grid);
+    catalogBodyEl.append(wrap);
   }
 }
 
@@ -301,7 +241,6 @@ function setCatalogOpen(open, focusSearch = false) {
   openCatalogBtn.setAttribute('aria-expanded', String(open));
   if (open) {
     hideHint();
-    renderCatalogFilters();
     renderCatalogGrid();
     if (focusSearch) {
       requestAnimationFrame(() => {
@@ -332,7 +271,7 @@ function updateStage(step = 0) {
   instrumentEl.textContent = entry.name;
   document.getElementById('maker').textContent = entry.brand;
   const model = document.getElementById('model');
-  const name = entry.name.startsWith(entry.brand + ' ') ? entry.name.slice(entry.brand.length + 1) : entry.name;
+  const name = modelName(entry);
   model.textContent = name.replace(' · ', ' ');
   model.className = name.length > 18 ? 'wide' : name.length > 14 ? 'long' : '';
   const type = entry.category === 'nylon' ? 'Nylon hybrid' : `${entry.strings}-string electric`;
@@ -381,29 +320,54 @@ catalogCloseBtn.onclick = () => setCatalogOpen(false);
 catalogOverlay.addEventListener('click', e => {
   if (e.target === catalogOverlay) setCatalogOpen(false);
 });
-catalogSearchEl.addEventListener('input', () => {
-  searchQuery = catalogSearchEl.value;
-  catalogSearchClearBtn.classList.toggle('visible', searchQuery.length > 0);
+function clearCatalog() {
+  for (const { menu } of Object.values(menus)) menu.value = '';
+  catalogSearchEl.value = '';
   renderCatalogGrid();
+  catalogSearchEl.focus();
+}
+catalogClear.addEventListener('click', clearCatalog);
+catalogFiltersEl.addEventListener('change', renderCatalogGrid);
+catalogSort.addEventListener('change', renderCatalogGrid);
+toggleFilters.addEventListener('click', () => {
+  const expanded = catalogFiltersEl.classList.toggle('expanded');
+  toggleFilters.setAttribute('aria-expanded', String(expanded));
+});
+catalogSearchEl.addEventListener('input', renderCatalogGrid);
+catalogSearchEl.addEventListener('keydown', event => {
+  if (event.isComposing || (event.key !== 'ArrowDown' && event.key !== 'Enter')) return;
+  const first = catalogBodyEl.querySelector('.catalog-card');
+  if (!first) return;
+  // Selecting restores focus to Browse all. Don't activate that button with the same Enter.
+  event.preventDefault();
+  if (event.key === 'ArrowDown') first.focus();
+  else first.click();
 });
 catalogSearchClearBtn.addEventListener('click', () => {
-  searchQuery = '';
   catalogSearchEl.value = '';
-  catalogSearchClearBtn.classList.remove('visible');
   renderCatalogGrid();
   catalogSearchEl.focus();
 });
-groupTypeBtn.addEventListener('click', () => {
-  groupMode = 'type';
-  groupTypeBtn.setAttribute('aria-pressed', 'true');
-  groupBrandBtn.setAttribute('aria-pressed', 'false');
-  renderCatalogGrid();
-});
-groupBrandBtn.addEventListener('click', () => {
-  groupMode = 'brand';
-  groupBrandBtn.setAttribute('aria-pressed', 'true');
-  groupTypeBtn.setAttribute('aria-pressed', 'false');
-  renderCatalogGrid();
+catalogBodyEl.addEventListener('keydown', event => {
+  if (!event.target.matches('.catalog-card') || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+  event.preventDefault();
+  const cards = [...catalogBodyEl.querySelectorAll('.catalog-card')];
+  const index = cards.indexOf(event.target);
+  if (event.key === 'ArrowLeft') return cards[index - 1]?.focus();
+  if (event.key === 'ArrowRight') return cards[index + 1]?.focus();
+
+  // Groups can have incomplete rows. Find the closest column in the adjacent row.
+  const step = event.key === 'ArrowUp' ? -1 : 1;
+  let next;
+  for (let i = index + step; cards[i]; i += step) {
+    const card = cards[i];
+    if (card.offsetTop === event.target.offsetTop) continue;
+    if (next && card.offsetTop !== next.offsetTop) break;
+    next = card;
+    if (step * (card.offsetLeft - event.target.offsetLeft) >= 0) break;
+  }
+  next?.focus();
 });
 
 window.addEventListener('keydown', event => {
@@ -416,7 +380,7 @@ window.addEventListener('keydown', event => {
     return;
   }
   if (inInput) return;
-  if (event.key === 'g' || event.key === 'G') {
+  if ((event.key === 'g' || event.key === 'G') && !(event.target instanceof HTMLSelectElement)) {
     event.preventDefault();
     setCatalogOpen(!catalogOpen);
     return;

@@ -8,7 +8,7 @@
 - [ ] [GTR-04 — Implement graceful rendering fallbacks](#gtr-04--implement-graceful-rendering-fallbacks)
 - [ ] [GTR-05 — Redesign the main viewer interface](#gtr-05--redesign-the-main-viewer-interface)
 - [x] [GTR-06 — Generate actual guitar thumbnails](#gtr-06--generate-actual-guitar-thumbnails)
-- [ ] [GTR-07 — Improve the collection browser](#gtr-07--improve-the-collection-browser)
+- [x] [GTR-07 — Improve the collection browser](#gtr-07--improve-the-collection-browser)
 - [ ] [GTR-08 — Add cinematic camera presets](#gtr-08--add-cinematic-camera-presets)
 - [ ] [GTR-09 — Introduce model-specific studio lighting](#gtr-09--introduce-model-specific-studio-lighting)
 - [ ] [GTR-10 — Add fullscreen exhibition mode](#gtr-10--add-fullscreen-exhibition-mode)

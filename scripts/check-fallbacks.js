@@ -41,13 +41,23 @@ async function noWebGL(page) {
   const cards = await page.locator('.catalog-card').evaluateAll(cards => Promise.all(cards.map(async card => {
     const image = card.querySelector('.card-thumb img')
     await image.decode()
-    return [card.querySelector('.card-name').textContent, image.currentSrc]
+    return [image.currentSrc, {
+      maker: card.querySelector('.card-maker').textContent,
+      model: card.querySelector('.card-name').textContent
+    }]
   })))
   assert.equal(cards.length, instruments.length)
-  const byName = new Map(cards)
-  for (const { name, id } of instruments) {
-    assert.equal(byName.get(name), url + `thumbnails/${id}.webp`)
+  const byImage = new Map(cards)
+  for (const { name, manufacturer, id } of instruments) {
+    const { maker, model } = byImage.get(url + `thumbnails/${id}.webp`)
+    assert.equal(maker, manufacturer)
+    assert.equal(name.startsWith(maker + ' ') ? maker + ' ' + model : model, name)
   }
+  await page.selectOption('#catalog-sort', 'oldest')
+  assert.equal(await page.locator('.card-name').first().textContent(), 'MIJ 1989')
+  await page.selectOption('#filter-strings', '7')
+  assert.equal(await page.locator('.catalog-card').count(), 4)
+  await page.click('#catalog-clear')
   assert.equal(scripts.length, initialScripts, 'opening Collection loads no additional JavaScript')
   assert.ok(images.slice(initialImages).every(src => src.includes('/thumbnails/')))
   await page.keyboard.press('Escape')
@@ -60,10 +70,21 @@ async function noWebGL(page) {
   assert.ok(!scripts.some(src => /\/(stage|three.module|ibanez)-/.test(src)))
   await page.locator('.swatch-btn').nth(4).click()
   await checkPreview(page, instruments[4])
+  await page.keyboard.press('/')
+  await page.waitForSelector('#catalog-search:focus')
+  await page.keyboard.type('Ibanez')
+  await page.keyboard.press('Enter')
+  await checkPreview(page, instruments[1]) // first Ibanez in oldest-first order
+  assert.equal(await page.getAttribute('#open-catalog', 'aria-expanded'), 'false')
+  await page.keyboard.press('ArrowLeft')
+  await checkPreview(page, instruments[0])
   await page.setViewportSize({ width: 390, height: 844 })
   await page.keyboard.press('/')
+  await page.waitForSelector('#catalog-search:focus')
   await page.fill('#catalog-search', 'pgm301')
-  await page.locator('.filter-chip').filter({ hasText: 'Ibanez' }).click()
+  await page.click('#toggle-filters')
+  await page.selectOption('#filter-manufacturer', 'Ibanez')
+  assert.equal(await page.textContent('#catalog-count'), `1 of ${instruments.length} guitars`)
   await page.click('.catalog-card')
   await checkPreview(page, instruments[1])
   await page.route('**/fallbacks/ict700.webp', route => route.abort())

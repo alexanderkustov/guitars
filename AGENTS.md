@@ -29,6 +29,11 @@ changing shared code.
   `src/viewer/optimizeModel.js` batches static single-material meshes and
   prunes sub-texel shadow casters once per loaded guitar. See
   [PERFORMANCE.md](PERFORMANCE.md) for quality tiers, diagnostics and benchmarks.
+- `src/viewer/catalog.js` builds a searchable index from public records and
+  installed hardware. Search and filters apply together. Each filter counts
+  options using the search and all other filters. Sort only the results and
+  keep each original index for stage selection. Year order uses the documented
+  year or the start of a production range, with undated models last.
 - `src/collection.js` exports `instruments` in display order and
   `loadInstrument(spec)`. Each guitar uses a lazy `load: () => import(...)`
   function so Vite code-splits every builder into its own chunk. Entries
