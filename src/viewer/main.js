@@ -30,7 +30,7 @@ let catalogOpen = false;
 let stage;
 let unavailable = false;
 let loadingTimer;
-let hotspotsEnabled = true;
+let hotspotsEnabled = false;
 let activeHotspot = null;
 let lastHotspotPositions = null;
 let lastHotspotWidth = 0;
@@ -439,6 +439,7 @@ function syncHotspotsVisibility() {
   const show = container.dataset.view === 'interactive' && hotspotsEnabled && !viewer.classList.contains('lineup');
   hotspotsEl.hidden = !show;
   if (!show && activeHotspot) clearHotspot();
+  else if (show && lastHotspotPositions) updateHotspotPositions(lastHotspotPositions, lastHotspotWidth);
 }
 
 function clearHotspot(restoreFocus = false) {
@@ -484,14 +485,16 @@ function stepHotspot(delta) {
 }
 
 function setHotspotsEnabled(enabled) {
+  if (enabled && viewer.classList.contains('lineup')) setNeighbors(false);
   hotspotsEnabled = enabled;
-  hotspotsToggle.setAttribute('aria-pressed', String(enabled));
-  hotspotsToggle.setAttribute('aria-label', enabled ? 'Hide hotspots' : 'Show hotspots');
+  hotspotsToggle.setAttribute('aria-checked', String(enabled));
   if (!enabled) clearHotspot();
   stage?.setHotspotsEnabled(enabled);
   syncHotspotsVisibility();
   hideHint();
 }
+
+const wordmarkEl = document.querySelector('.wordmark');
 
 function overlapsRect(x, y, rect, pad = 10) {
   return rect && x >= rect.left - pad && x <= rect.right + pad &&
@@ -501,12 +504,19 @@ function overlapsRect(x, y, rect, pad = 10) {
 function updateHotspotPositions(positions, viewportWidth) {
   lastHotspotPositions = positions;
   lastHotspotWidth = viewportWidth;
+  if (hotspotsEl.hidden) return;
   const maxY = hotspotsEl.clientHeight - 16;
-  const toolsRect = tools.hidden ? null : tools.getBoundingClientRect();
-  const cardRect = hotspotCardEl.hidden ? null : hotspotCardEl.getBoundingClientRect();
+  const blockers = [
+    wordmarkEl.getBoundingClientRect(),
+    openCatalogBtn.getBoundingClientRect(),
+    !hotspotsToggle.hidden && hotspotsToggle.getBoundingClientRect(),
+    !light.hidden && light.getBoundingClientRect(),
+    !tools.hidden && tools.getBoundingClientRect(),
+    !hotspotCardEl.hidden && hotspotCardEl.getBoundingClientRect()
+  ].filter(Boolean);
   for (const [key, state] of hotspotPins) {
     const pos = positions.get(key);
-    const occluded = Boolean(pos && (overlapsRect(pos.x, pos.y, toolsRect) || overlapsRect(pos.x, pos.y, cardRect)));
+    const occluded = Boolean(pos && blockers.some(rect => overlapsRect(pos.x, pos.y, rect)));
     const visible = Boolean(pos?.visible && pos.y <= maxY && !occluded);
     const behind = Boolean(pos?.behind);
     const alignLeft = Boolean(pos && pos.x > viewportWidth - 210);
@@ -613,7 +623,7 @@ function setView(view, message = '') {
   notice.hidden = !message;
   status.textContent = message;
   retry.hidden = view !== 'static';
-  light.hidden = hint.hidden = tools.hidden = view !== 'interactive';
+  light.hidden = hotspotsToggle.hidden = hint.hidden = tools.hidden = view !== 'interactive';
   if (tools.hidden) cameraViews.hidePopover?.();
   if (view === 'static') markView(null);
   if (view === 'static' && neighbors.getAttribute('aria-pressed') === 'true') setNeighbors(false);
@@ -714,7 +724,8 @@ document.getElementById('hotspot-next').onclick = () => stepHotspot(1);
 document.getElementById('hotspot-close').onclick = () => clearHotspot(true);
 function setNeighbors(show) {
   if (show) {
-    clearHotspot();
+    if (hotspotsEnabled) setHotspotsEnabled(false);
+    else clearHotspot();
     markView(null);
   }
   viewer.classList.toggle('lineup', show);

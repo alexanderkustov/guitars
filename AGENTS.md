@@ -30,6 +30,12 @@ changing shared code.
   `src/viewer/optimizeModel.js` batches static single-material meshes and
   prunes sub-texel shadow casters once per loaded guitar. See
   [PERFORMANCE.md](PERFORMANCE.md) for quality tiers, diagnostics and benchmarks.
+- `src/viewer/hotspots.js` holds model-specific component anchors (in builder
+  local mm), hotspot labels and public specification callouts for tuners, neck,
+  body, pickups, bridge and controls without importing Three.js.
+  `src/viewer/cameraPresets.js` transforms those anchors into slot-local vectors
+  and adds dedicated `controls` and headless `tuners` camera targets;
+  `src/viewer/stage.js` projects them to screen coordinates per rendered frame.
 - `src/viewer/catalog.js` builds a searchable index from public records and
   installed hardware. Search and filters apply together. Each filter counts
   options using the search and all other filters. Sort only the results and

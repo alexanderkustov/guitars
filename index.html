@@ -33,6 +33,10 @@
         <img class="mark" src="./src/viewer/pick.svg" alt="" />
         Guitar Collection
       </div>
+      <button hidden id="hotspots-toggle" role="switch" aria-checked="false" title="Toggle component hotspots (H)" type="button">
+        <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+        <span class="switch-label">Hotspots</span>
+      </button>
       <button hidden id="cycle-studio" title="Cycle studio lighting · Press I to toggle inspection" type="button">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V4h4m10 0h4v4m0 8v4h-4M7 20H3v-4"/><circle cx="12" cy="12" r="4"/></svg>
@@ -56,9 +60,6 @@
     <div id="tools" role="group" aria-label="3D view controls" hidden>
       <button type="button" id="camera" aria-label="Camera views" popovertarget="camera-views">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/></svg>
-      </button>
-      <button type="button" id="hotspots-toggle" aria-pressed="true" aria-label="Hide hotspots">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
       </button>
       <button type="button" id="zoom-in" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg></button>
       <button type="button" id="zoom-out" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M4 12h16"/></svg></button>

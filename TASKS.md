@@ -11,7 +11,7 @@
 - [x] [GTR-07 — Improve the collection browser](#gtr-07--improve-the-collection-browser)
 - [x] [GTR-08 — Add cinematic camera presets](#gtr-08--add-cinematic-camera-presets)
 - [ ] [GTR-09 — Introduce model-specific studio lighting](#gtr-09--introduce-model-specific-studio-lighting)
-- [ ] [GTR-13 — Add interactive component hotspots](#gtr-13--add-interactive-component-hotspots)
+- [x] [GTR-13 — Add interactive component hotspots](#gtr-13--add-interactive-component-hotspots)
 - [ ] [GTR-14 — Build a collection overview](#gtr-14--build-a-collection-overview)
 - [ ] [GTR-15 — Add guitar history and provenance](#gtr-15--add-guitar-history-and-provenance)
 - [ ] [GTR-16 — Add private collection management](#gtr-16--add-private-collection-management)

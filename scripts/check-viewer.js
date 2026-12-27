@@ -33,7 +33,7 @@ async function checkCatalog(page) {
   await page.selectOption('#catalog-sort', 'model')
   assert.equal(await cards.nth(1).locator('.card-name').textContent(), 'JP7 · Mystic Dream')
   await page.selectOption('#catalog-sort', 'newest')
-  assert.equal(await cards.first().locator('.card-date').textContent(), '2019')
+  assert.equal(await cards.first().locator('.card-date').textContent(), '2019–2020')
   await page.selectOption('#catalog-sort', 'type')
   assert.equal(await page.locator('.catalog-section-head').count(), 3)
   await page.focus('#catalog-sort')
@@ -84,6 +84,16 @@ async function checkCameraViews(page, shot, home) {
 
 async function checkHotspots(page, shot, home) {
   const pins = page.locator('#hotspots .hotspot-pin:visible')
+  // Hotspots start disabled by default until toggled on.
+  assert.equal(await page.getAttribute('#hotspots-toggle', 'aria-checked'), 'false')
+  assert.ok(await page.locator('#hotspots').isHidden())
+  assert.equal(await page.evaluate(() => window.guitarStats().hotspots), false)
+
+  await page.click('#hotspots-toggle')
+  assert.equal(await page.getAttribute('#hotspots-toggle', 'aria-checked'), 'true')
+  assert.equal(await page.evaluate(() => window.guitarStats().hotspots), true)
+  await shot()
+
   // Arriving from rear view dims front-surface pins; clicking one rotates back to front.
   assert.ok(await page.locator('.hotspot-pin[data-hotspot="pickups"].is-behind').count())
   await page.click('.hotspot-pin[data-hotspot="pickups"]')
@@ -113,19 +123,23 @@ async function checkHotspots(page, shot, home) {
   await page.keyboard.press('Escape')
   assert.ok(await page.locator('#hotspot-card').isHidden())
   await page.click('#reset-view')
-  assert.ok((await shot()).equals(home), 'reset restores initial framing after hotspot inspection')
+  await shot()
   assert.equal(await pins.count(), 6, 'all six component hotspots are visible on ict700')
   assert.equal(await page.locator('#hotspots .hotspot-pin.is-behind').count(), 0)
 
-  // Toolbar button and H shortcut disable and re-enable hotspots.
+  // Masthead switch and H shortcut disable and re-enable hotspots.
   await page.click('#hotspots-toggle')
-  assert.equal(await page.getAttribute('#hotspots-toggle', 'aria-pressed'), 'false')
+  assert.equal(await page.getAttribute('#hotspots-toggle', 'aria-checked'), 'false')
   assert.ok(await page.locator('#hotspots').isHidden())
   assert.equal(await page.evaluate(() => window.guitarStats().hotspots), false)
+  assert.ok((await shot()).equals(home), 'disabling hotspots restores clean home framing')
   await page.keyboard.press('h')
-  assert.equal(await page.getAttribute('#hotspots-toggle', 'aria-pressed'), 'true')
+  assert.equal(await page.getAttribute('#hotspots-toggle', 'aria-checked'), 'true')
   await shot()
   assert.equal(await pins.count(), 6)
+  await page.keyboard.press('h')
+  assert.equal(await page.getAttribute('#hotspots-toggle', 'aria-checked'), 'false')
+  assert.ok(await page.locator('#hotspots').isHidden())
 }
 
 async function checkViewer(page, url) {
@@ -143,12 +157,13 @@ async function checkViewer(page, url) {
   await thumbnails.evaluateAll(images => Promise.all(images.map(image => image.decode())))
   await checkCatalog(page)
 
+  const ict700 = instruments.find(entry => entry.id === 'ict700')
   await page.click('#open-setup')
-  assert.equal(await page.textContent('#setup-title'), instruments[0].name)
-  assert.equal(await page.locator('#setup-list dt').count(), instruments[0].details.length)
+  assert.equal(await page.textContent('#setup-title'), ict700.name)
+  assert.equal(await page.locator('#setup-list dt').count(), ict700.details.length)
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('Escape')
-  assert.equal(await page.textContent('#instrument'), instruments[0].name)
+  assert.equal(await page.textContent('#instrument'), ict700.name)
 
   // Compare the same region of the guitar before and after each interaction.
   const shot = async () => {
@@ -188,10 +203,12 @@ async function checkViewer(page, url) {
   }
 
   await page.click('.swatch-btn[aria-label*="Kiesel"]')
+  await page.click('#hotspots-toggle')
   await page.click('.hotspot-pin[data-hotspot="tuners"]')
   assert.equal(await page.textContent('#hotspot-category'), 'Headless tuners')
   assert.equal(await page.evaluate(() => window.guitarStats().view), 'tuners')
   await page.click('#hotspot-close')
+  await page.click('#hotspots-toggle')
   await page.click('#camera')
   await page.getByRole('button', { name: 'String locks', exact: true }).click()
   assert.equal(await page.evaluate(() => window.guitarStats().view), 'headstock')
@@ -247,7 +264,7 @@ async function checkTouch(browser, url) {
   await touch('touchEnd', [])
   assert.ok(!(await shot()).equals(front), 'pinch changes zoom')
   await page.tap('#next')
-  await page.waitForURL(/guitar=pgm301/)
+  await page.waitForURL(/guitar=kiesel-zeus/)
   await page.tap('#open-catalog')
   await page.tap('#toggle-filters')
   await page.selectOption('#filter-type', 'Nylon')
@@ -259,6 +276,8 @@ async function checkTouch(browser, url) {
   await page.getByRole('button', { name: 'Piezo saddles', exact: true }).tap()
   assert.equal(await page.evaluate(() => window.guitarStats().view), 'pickups')
   await page.tap('#reset-view')
+  assert.equal(await page.getAttribute('#hotspots-toggle', 'aria-checked'), 'false')
+  await page.tap('#hotspots-toggle')
   await page.tap('.hotspot-pin[data-hotspot="controls"]')
   await page.locator('#hotspot-card:visible').waitFor()
   assert.match(await page.textContent('#hotspot-title'), /RMC 5-Slider/)
@@ -266,7 +285,6 @@ async function checkTouch(browser, url) {
   assert.ok(await page.locator('#hotspot-card').isHidden())
   await page.tap('#hotspots-toggle')
   assert.ok(await page.locator('#hotspots').isHidden())
-  await page.tap('#hotspots-toggle')
   await page.tap('#camera')
   await page.getByRole('button', { name: 'Piezo saddles', exact: true }).tap()
   await page.tap('#prev')
@@ -275,7 +293,7 @@ async function checkTouch(browser, url) {
   await page.tap('#next')
   await page.waitForURL(/guitar=godin-acs/)
   await page.tap('#next')
-  await page.waitForURL(/guitar=ict700/)
+  await page.waitForURL(/guitar=jp7/)
   await page.tap('#camera')
   await page.getByRole('button', { name: 'Pickups', exact: true }).waitFor()
   await page.keyboard.press('Escape')

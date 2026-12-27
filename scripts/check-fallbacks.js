@@ -7,6 +7,7 @@ import { instruments } from '../src/collection.js'
 const server = await preview({ preview: { host: '127.0.0.1', port: 0, open: false } })
 const url = server.resolvedUrls.local[0]
 const errors = []
+const byId = id => instruments.find(entry => entry.id === id)
 
 async function checkPreview(page, entry) {
   await page.locator('#preview img').waitFor()
@@ -37,8 +38,8 @@ async function noWebGL(page) {
     if (request.resourceType() === 'script') scripts.push(request.url())
     if (request.resourceType() === 'image') images.push(request.url())
   })
-  await page.goto(url + '?guitar=pgm301')
-  await checkPreview(page, instruments[1])
+  await page.goto(url + '?guitar=kiesel-zeus')
+  await checkPreview(page, byId('kiesel-zeus'))
   assert.ok(!images.some(src => src.includes('/thumbnails/')))
   const initialScripts = scripts.length
   const initialImages = images.length
@@ -79,10 +80,10 @@ async function noWebGL(page) {
   await page.waitForSelector('#catalog-search:focus')
   await page.keyboard.type('Ibanez')
   await page.keyboard.press('Enter')
-  await checkPreview(page, instruments[1]) // first Ibanez in oldest-first order
+  await checkPreview(page, byId('pgm301')) // first Ibanez in oldest-first order
   assert.equal(await page.getAttribute('#open-catalog', 'aria-expanded'), 'false')
   await page.keyboard.press('ArrowLeft')
-  await checkPreview(page, instruments[0])
+  await checkPreview(page, byId('ict700'))
   await page.setViewportSize({ width: 390, height: 844 })
   await page.keyboard.press('/')
   await page.waitForSelector('#catalog-search:focus')
@@ -91,12 +92,12 @@ async function noWebGL(page) {
   await page.selectOption('#filter-manufacturer', 'Ibanez')
   assert.equal(await page.textContent('#catalog-count'), `1 of ${instruments.length} guitars`)
   await page.click('.catalog-card')
-  await checkPreview(page, instruments[1])
+  await checkPreview(page, byId('pgm301'))
   await page.route('**/fallbacks/ict700.webp', route => route.abort())
   await page.click('#prev')
   await page.getByText('Preview unavailable', { exact: false }).waitFor()
   await page.keyboard.press('ArrowRight')
-  await checkPreview(page, instruments[1])
+  await checkPreview(page, byId('pgm301'))
 }
 
 async function failures(page) {
@@ -109,18 +110,18 @@ async function failures(page) {
   await page.goto(url + '?guitar=pgm301', { waitUntil: 'domcontentloaded' })
   await page.getByText('Loading Ibanez PGM301…').waitFor()
   unblock()
-  await checkPreview(page, instruments[1])
+  await checkPreview(page, byId('pgm301'))
   await page.route('**/thumbnails/pgm301.webp', route => route.abort())
   await page.click('#open-catalog')
   const thumb = page.locator('.catalog-card.is-current .card-thumb')
   await thumb.locator('img').waitFor({ state: 'detached' })
   assert.ok(await thumb.evaluate(el => el.style.background), 'a missing thumbnail shows the finish')
   await thumb.click()
-  await checkPreview(page, instruments[1])
+  await checkPreview(page, byId('pgm301'))
   await page.route('**/ibanez-*.js', route => route.abort())
   await page.click('#retry')
   await page.getByText('3D model unavailable', { exact: false }).waitFor()
-  await checkPreview(page, instruments[1])
+  await checkPreview(page, byId('pgm301'))
   await page.click('#prev')
   await page.waitForSelector('[data-view="interactive"] canvas')
   await page.click('#cycle-studio')
@@ -131,18 +132,18 @@ async function failures(page) {
     const canvas = document.querySelector('#canvas-container canvas')
     canvas.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()
   })
-  await checkPreview(page, instruments[0])
+  await checkPreview(page, byId('ict700'))
   await page.click('#prev')
-  await checkPreview(page, instruments.at(-1))
+  await checkPreview(page, byId('rg752m'))
   await page.unroute('**/ibanez-*.js')
   await page.click('#retry')
   await page.waitForSelector('[data-view="interactive"] canvas')
-  assert.equal(await page.locator('#instrument').textContent(), instruments.at(-1).name)
+  assert.equal(await page.locator('#instrument').textContent(), byId('rg752m').name)
   await page.evaluate(() => {
     WebGL2RenderingContext.prototype.drawElements = () => { throw Error('Simulated frame failure') }
     window.dispatchEvent(new Event('resize'))
   })
-  await checkPreview(page, instruments.at(-1))
+  await checkPreview(page, byId('rg752m'))
 }
 
 try {

@@ -46,11 +46,11 @@ test('filters use the installed bridge and tolerate undocumented hardware', () =
 })
 
 test('year sorts use the first production year, keeping undated reissues last in both directions', () => {
-  const dated = ['charvel-1989', 'pgm301', 'les-paul-bfg', 'godin-acs', 's1xxv', 'lhm1', 'rg752m']
+  const dated = ['charvel-1989', 'pgm301', 'les-paul-bfg', 'godin-acs', 's1xxv', 'rg752m', 'lhm1']
   const oldest = ids({}, '', 'oldest')
   const newest = ids({}, '', 'newest')
   assert.deepEqual(oldest.slice(0, dated.length), dated)
-  assert.deepEqual(newest.slice(0, dated.length), ['lhm1', 'rg752m', ...dated.slice(0, -2).reverse()])
+  assert.deepEqual(newest.slice(0, dated.length), ['rg752m', 'lhm1', ...dated.slice(0, -2).reverse()])
   assert.ok(oldest.indexOf('rg550') >= dated.length)
   assert.deepEqual(newest.slice(dated.length), oldest.slice(dated.length))
 })

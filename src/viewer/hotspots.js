@@ -164,7 +164,7 @@ const configs = {
     anchors: {
       tuners: [-34, 571, -12],
       neck: [0, 247, 8],
-      body: [-114, -78, 2],
+      body: [-94, -84, 2],
       pickups: [10, -156, 13],
       bridge: [-64, -165, 7],
       controls: [104, -147, 13]
@@ -175,7 +175,7 @@ const configs = {
     anchors: {
       tuners: [-34, 567, -12],
       neck: [0, 245, 8],
-      body: [106, -68, 2],
+      body: [92, -88, 2],
       pickups: [-18, -158, 13],
       bridge: [62, -162, 9],
       controls: [-88, 82, 4]

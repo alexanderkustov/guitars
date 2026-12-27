@@ -10,9 +10,9 @@ const detail = (entry, label) => Object.fromEntries(entry.details)[label]
 test('the public collection validates without invoking guitar builders', () => {
   validateCollection(instruments)
   assert.deepEqual(instruments.map(entry => entry.id), [
+    'jp7', 'kiesel-zeus', 'rc7x', 'rg752m',
     'ict700', 'pgm301', 'lhm1', 'rg550', 's1xxv', 'yjm-white', 'yjm-red',
-    'charvel-1989', 'les-paul-bfg', 'richardson-cutlass-6', 'rg752m', 'rc7x',
-    'kiesel-zeus', 'jp7', 'cordoba-stage', 'godin-acs'
+    'charvel-1989', 'les-paul-bfg', 'richardson-cutlass-6', 'cordoba-stage', 'godin-acs'
   ])
   for (const entry of instruments) {
     assert.equal(typeof entry.load, 'function')

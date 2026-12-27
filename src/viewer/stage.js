@@ -82,7 +82,7 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
   let lastTime = performance.now();
   const frame = document.getElementById('preview');
   let showNeighbors = false;
-  let hotspotsEnabled = true;
+  let hotspotsEnabled = false;
   let current = 0;
   let targetSpinX = 0;
   let targetSpinY = 0;
@@ -539,11 +539,11 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
     renderer.info.reset();
     studio.render(moving);
     if (context.isContextLost()) throw new Error('WebGL context lost');
-    projectHotspots(slot);
     if (pending && collection[current].slot?.parent === scene) {
       pending = false;
       onReady(view);
     }
+    projectHotspots(slot);
 
     if (moving) {
       rafId = requestAnimationFrame(animate);

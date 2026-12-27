@@ -7,6 +7,155 @@ function pickup(manufacturer, model) {
 
 export const instruments = [
   {
+    id: 'jp7',
+    name: 'Music Man JP7 · Mystic Dream',
+    manufacturer: 'Music Man',
+    category: '7-string',
+    strings: 7,
+    shape: 'jp',
+    swatch: 'linear-gradient(135deg, #00b5b0 0%, #1f4d7a 42%, #6d35ad 78%, #984cd4 100%)',
+    tags: ['7-string', 'Piezo', 'Mystic Dream'],
+    load: () => import('./guitars/jp7.js').then(m => m.buildJP7()),
+    summary: 'John Petrucci · JP7 Piezo',
+    year: null,
+    country: null,
+    factory: {
+      scaleLengthMm: 648,
+      fretCount: 24,
+      materials: { body: 'Basswood', neck: 'Maple', fretboard: 'Rosewood' },
+      bridge: { type: 'tremolo', model: 'Music Man floating tremolo' },
+      pickups: {
+        configuration: 'HH + piezo',
+        neck: pickup('DiMarzio', 'LiquiFire 7'),
+        bridge: pickup('DiMarzio', 'Crunch Lab 7'),
+        piezo: pickup(null, '7 piezo saddles')
+      }
+    },
+    tuning: null,
+    modifications: null,
+    describe: ({ scaleLengthMm, body, neck, fretboard, fretCount, bridge, pickups }) => [
+      ['Body', `${body} · Sculpted arm scoop · Mystic Dream gloss`],
+      ['Neck', `Oil-finished ${neck.toLowerCase()} · 5-bolt heel · ${inches(scaleLengthMm)}″ scale`],
+      ['Fingerboard', `${fretboard} · 15″ radius · ${fretCount} frets · JP shield inlays`],
+      ['Headstock', 'Matching Mystic Dream · 5+2 Schaller locking tuners'],
+      ['Bridge', `${bridge.model} · ${pickups.piezo.model}`],
+      ['Pickups', `${pickupName(pickups.neck)} (neck) · ${pickups.bridge.model} (bridge)`],
+      ['Controls', 'Magnetic volume & tone · Piezo volume · Two 3-way toggles'],
+      ['Piezo preamp', '9V · Bass, treble & mix trims · Stereo and mono outputs']
+    ]
+  },
+  {
+    id: 'kiesel-zeus',
+    name: 'Kiesel Zeus 2 Yellow',
+    manufacturer: 'Kiesel',
+    category: '7-string',
+    strings: 7,
+    shape: 'headless',
+    swatch: 'linear-gradient(135deg, #ffd41f 0%, #ebb400 68%, #8f6a00 100%)',
+    tags: ['7-string', 'Headless', 'Multiscale'],
+    load: () => import('./guitars/kiesel.js').then(m => m.buildKieselZeus()),
+    summary: 'Headless · 7-string Multiscale',
+    year: null,
+    country: 'USA',
+    factory: {
+      scaleLengthMm: { bass: 673.1, treble: 647.7 },
+      fretCount: 24,
+      materials: { body: null, neck: 'Maple', fretboard: 'Ebony' },
+      bridge: { type: 'fixed', model: 'Kiesel / Hipshot 7-string headless multiscale bridge' },
+      pickups: {
+        configuration: 'HH',
+        neck: pickup('Fishman', 'Fluence Modern 7'),
+        bridge: pickup('Fishman', 'Fluence Modern 7')
+      }
+    },
+    tuning: null,
+    modifications: null,
+    describe: ({ country, scaleLengthMm, neck, fretboard, fretCount, bridge, pickups }) => [
+      ['Origin & Model', `Made in ${country} (Escondido, CA) · Kiesel Zeus ZM7`],
+      ['Scale & Frets', `${inches(scaleLengthMm.bass)}"–${inches(scaleLengthMm.treble)}" fanned multiscale · ${fretCount} stainless frets`],
+      ['Body & Slant', 'Sculpted compact single-cut · Wide bass arm bevel & tuner scoop'],
+      ['Finish & Logo', 'Gloss Golden-Canary Yellow · Vertical black KIESEL body logo'],
+      ['Neck & Board', `Tung-oil ${neck} · Jet-black ${fretboard} · Staggered offset pearloid dots`],
+      ['Bridge', `Slanted ${bridge.model}`],
+      ['Pickups', `Slanted direct-mount ${pickupName(pickups.neck)} (N/B) · Black`],
+      ['Controls & Back', 'Volume · Tone (push/pull) · Slanted 5-way blade · 5-bolt heel · 9V']
+    ]
+  },
+  {
+    id: 'rc7x',
+    name: 'Rusty Cooley RC7X · Lazer',
+    manufacturer: 'Dean',
+    category: '7-string',
+    strings: 7,
+    shape: 'blade',
+    swatch: 'linear-gradient(135deg, #98a2b2 0%, #525968 50%, #1d2028 100%)',
+    tags: ['7-string', 'Floyd 7', 'EMG 707'],
+    load: () => import('./guitars/rc7x.js').then(m => m.buildRC7X()),
+    summary: 'Dean Custom Run · RC7X Lazer',
+    year: null,
+    country: null,
+    factory: {
+      scaleLengthMm: 648,
+      fretCount: 24,
+      materials: { body: null, neck: 'Maple', fretboard: 'Maple' },
+      bridge: { type: 'locking-tremolo', model: 'Original Floyd Rose 7-string' },
+      pickups: {
+        configuration: 'HH',
+        neck: pickup('EMG', '707'),
+        bridge: pickup('EMG', '707')
+      }
+    },
+    tuning: null,
+    modifications: null,
+    describe: ({ neck, fretboard, bridge, pickups }) => [
+      ['Edition', 'Dean Custom Run (DCR) RC7X Lazer · ~150 made'],
+      ['Top & Finish', 'Biomechanical Xenocide laser-etched silver top · Black back'],
+      ['Neck & Board', `Cooley Spec slim ${neck} · ${fretboard} board · Black eclipse inlays`],
+      ['Headstock', '7-in-line matching laser-etched Dean · Grover tuners'],
+      ['Bridge & Nut', `Recessed ${bridge.model} · 48mm locking nut`],
+      ['Pickups', `Slanted ${pickupName(pickups.neck)} (N) · Straight ${pickupName(pickups.bridge)} (B) · Active 9V`],
+      ['Controls', '1 Black Dome Volume · Angled 3-way blade switch']
+    ]
+  },
+  {
+    id: 'rg752m',
+    name: 'Ibanez RG752M-DY Prestige',
+    manufacturer: 'Ibanez',
+    category: '7-string',
+    strings: 7,
+    shape: 'rg',
+    swatch: 'linear-gradient(135deg, #faf014 0%, #e8d300 70%, #8f7e00 100%)',
+    tags: ['7-string', 'Lo-Pro Edge 7', 'Desert Yellow'],
+    load: () => import('./guitars/ibanez.js').then(m => m.buildRG752M()),
+    summary: 'Prestige 7-String · Desert Yellow',
+    year: null,
+    productionYears: [2019, 2020],
+    country: 'Japan',
+    factory: {
+      scaleLengthMm: 648,
+      fretCount: 24,
+      materials: { body: 'Basswood', neck: 'Maple/Wenge', fretboard: 'Maple' },
+      bridge: { type: 'locking-tremolo', model: 'Lo-Pro Edge 7' },
+      pickups: {
+        configuration: 'HH',
+        neck: pickup('DiMarzio', 'PAF 7'),
+        bridge: pickup('DiMarzio', 'PAF 7')
+      }
+    },
+    tuning: null,
+    modifications: null,
+    describe: ({ country, productionYears, scaleLengthMm, body, neck, fretboard, fretCount, bridge, pickups }) => [
+      ['Origin & Line', `Made in ${country} (FujiGen) · Prestige (${productionYears.join('–')})`],
+      ['Body & Finish', `Ibanez RG ${body} · Gloss Desert Yellow (DY)`],
+      ['Neck & Scale', `5-pc ${neck} Wizard-7 Prestige · ${inches(scaleLengthMm)}" (${scaleLengthMm}mm) · AANJ 4-bolt`],
+      ['Fretboard & Nut', `${fretboard} · 430mmR · ${fretCount} jumbo frets (Prestige edge) · 48mm Top-Lok III`],
+      ['Headstock', 'Matching DY 7-in-line Prestige · Gotoh SG381 Cosmo Black · Team J. Craft'],
+      ['Bridge', `Cosmo Black ${bridge.model} double-locking tremolo`],
+      ['Pickups', `Direct-mount ${pickupName(pickups.neck)} (N/B) · Passive/Ceramic · Black`],
+      ['Controls', 'Master Volume · Master Tone (Gotoh VK1-19 domes) · 5-way blade']
+    ]
+  },
+  {
     id: 'ict700',
     name: 'Ibanez Iceman ICT700',
     manufacturer: 'Ibanez',
@@ -384,155 +533,6 @@ export const instruments = [
       ['Bridge', `Polished Gold ${bridge.model} floating tremolo · Push-in gold arm`],
       ['Pickups', `Custom ${pickupName(pickups.set)} · White bobbins · Gold poles`],
       ['Controls', 'Gold 3-way toggle · Knurled Gold Vol (20dB boost) & Tone (coil tap)']
-    ]
-  },
-  {
-    id: 'rg752m',
-    name: 'Ibanez RG752M-DY Prestige',
-    manufacturer: 'Ibanez',
-    category: '7-string',
-    strings: 7,
-    shape: 'rg',
-    swatch: 'linear-gradient(135deg, #faf014 0%, #e8d300 70%, #8f7e00 100%)',
-    tags: ['7-string', 'Lo-Pro Edge 7', 'Desert Yellow'],
-    load: () => import('./guitars/ibanez.js').then(m => m.buildRG752M()),
-    summary: 'Prestige 7-String · Desert Yellow',
-    year: null,
-    productionYears: [2019, 2020],
-    country: 'Japan',
-    factory: {
-      scaleLengthMm: 648,
-      fretCount: 24,
-      materials: { body: 'Basswood', neck: 'Maple/Wenge', fretboard: 'Maple' },
-      bridge: { type: 'locking-tremolo', model: 'Lo-Pro Edge 7' },
-      pickups: {
-        configuration: 'HH',
-        neck: pickup('DiMarzio', 'PAF 7'),
-        bridge: pickup('DiMarzio', 'PAF 7')
-      }
-    },
-    tuning: null,
-    modifications: null,
-    describe: ({ country, productionYears, scaleLengthMm, body, neck, fretboard, fretCount, bridge, pickups }) => [
-      ['Origin & Line', `Made in ${country} (FujiGen) · Prestige (${productionYears.join('–')})`],
-      ['Body & Finish', `Ibanez RG ${body} · Gloss Desert Yellow (DY)`],
-      ['Neck & Scale', `5-pc ${neck} Wizard-7 Prestige · ${inches(scaleLengthMm)}" (${scaleLengthMm}mm) · AANJ 4-bolt`],
-      ['Fretboard & Nut', `${fretboard} · 430mmR · ${fretCount} jumbo frets (Prestige edge) · 48mm Top-Lok III`],
-      ['Headstock', 'Matching DY 7-in-line Prestige · Gotoh SG381 Cosmo Black · Team J. Craft'],
-      ['Bridge', `Cosmo Black ${bridge.model} double-locking tremolo`],
-      ['Pickups', `Direct-mount ${pickupName(pickups.neck)} (N/B) · Passive/Ceramic · Black`],
-      ['Controls', 'Master Volume · Master Tone (Gotoh VK1-19 domes) · 5-way blade']
-    ]
-  },
-  {
-    id: 'rc7x',
-    name: 'Rusty Cooley RC7X · Lazer',
-    manufacturer: 'Dean',
-    category: '7-string',
-    strings: 7,
-    shape: 'blade',
-    swatch: 'linear-gradient(135deg, #98a2b2 0%, #525968 50%, #1d2028 100%)',
-    tags: ['7-string', 'Floyd 7', 'EMG 707'],
-    load: () => import('./guitars/rc7x.js').then(m => m.buildRC7X()),
-    summary: 'Dean Custom Run · RC7X Lazer',
-    year: null,
-    country: null,
-    factory: {
-      scaleLengthMm: 648,
-      fretCount: 24,
-      materials: { body: null, neck: 'Maple', fretboard: 'Maple' },
-      bridge: { type: 'locking-tremolo', model: 'Original Floyd Rose 7-string' },
-      pickups: {
-        configuration: 'HH',
-        neck: pickup('EMG', '707'),
-        bridge: pickup('EMG', '707')
-      }
-    },
-    tuning: null,
-    modifications: null,
-    describe: ({ neck, fretboard, bridge, pickups }) => [
-      ['Edition', 'Dean Custom Run (DCR) RC7X Lazer · ~150 made'],
-      ['Top & Finish', 'Biomechanical Xenocide laser-etched silver top · Black back'],
-      ['Neck & Board', `Cooley Spec slim ${neck} · ${fretboard} board · Black eclipse inlays`],
-      ['Headstock', '7-in-line matching laser-etched Dean · Grover tuners'],
-      ['Bridge & Nut', `Recessed ${bridge.model} · 48mm locking nut`],
-      ['Pickups', `Slanted ${pickupName(pickups.neck)} (N) · Straight ${pickupName(pickups.bridge)} (B) · Active 9V`],
-      ['Controls', '1 Black Dome Volume · Angled 3-way blade switch']
-    ]
-  },
-  {
-    id: 'kiesel-zeus',
-    name: 'Kiesel Zeus 2 Yellow',
-    manufacturer: 'Kiesel',
-    category: '7-string',
-    strings: 7,
-    shape: 'headless',
-    swatch: 'linear-gradient(135deg, #ffd41f 0%, #ebb400 68%, #8f6a00 100%)',
-    tags: ['7-string', 'Headless', 'Multiscale'],
-    load: () => import('./guitars/kiesel.js').then(m => m.buildKieselZeus()),
-    summary: 'Headless · 7-string Multiscale',
-    year: null,
-    country: 'USA',
-    factory: {
-      scaleLengthMm: { bass: 673.1, treble: 647.7 },
-      fretCount: 24,
-      materials: { body: null, neck: 'Maple', fretboard: 'Ebony' },
-      bridge: { type: 'fixed', model: 'Kiesel / Hipshot 7-string headless multiscale bridge' },
-      pickups: {
-        configuration: 'HH',
-        neck: pickup('Fishman', 'Fluence Modern 7'),
-        bridge: pickup('Fishman', 'Fluence Modern 7')
-      }
-    },
-    tuning: null,
-    modifications: null,
-    describe: ({ country, scaleLengthMm, neck, fretboard, fretCount, bridge, pickups }) => [
-      ['Origin & Model', `Made in ${country} (Escondido, CA) · Kiesel Zeus ZM7`],
-      ['Scale & Frets', `${inches(scaleLengthMm.bass)}"–${inches(scaleLengthMm.treble)}" fanned multiscale · ${fretCount} stainless frets`],
-      ['Body & Slant', 'Sculpted compact single-cut · Wide bass arm bevel & tuner scoop'],
-      ['Finish & Logo', 'Gloss Golden-Canary Yellow · Vertical black KIESEL body logo'],
-      ['Neck & Board', `Tung-oil ${neck} · Jet-black ${fretboard} · Staggered offset pearloid dots`],
-      ['Bridge', `Slanted ${bridge.model}`],
-      ['Pickups', `Slanted direct-mount ${pickupName(pickups.neck)} (N/B) · Black`],
-      ['Controls & Back', 'Volume · Tone (push/pull) · Slanted 5-way blade · 5-bolt heel · 9V']
-    ]
-  },
-  {
-    id: 'jp7',
-    name: 'Music Man JP7 · Mystic Dream',
-    manufacturer: 'Music Man',
-    category: '7-string',
-    strings: 7,
-    shape: 'jp',
-    swatch: 'linear-gradient(135deg, #00b5b0 0%, #1f4d7a 42%, #6d35ad 78%, #984cd4 100%)',
-    tags: ['7-string', 'Piezo', 'Mystic Dream'],
-    load: () => import('./guitars/jp7.js').then(m => m.buildJP7()),
-    summary: 'John Petrucci · JP7 Piezo',
-    year: null,
-    country: null,
-    factory: {
-      scaleLengthMm: 648,
-      fretCount: 24,
-      materials: { body: 'Basswood', neck: 'Maple', fretboard: 'Rosewood' },
-      bridge: { type: 'tremolo', model: 'Music Man floating tremolo' },
-      pickups: {
-        configuration: 'HH + piezo',
-        neck: pickup('DiMarzio', 'LiquiFire 7'),
-        bridge: pickup('DiMarzio', 'Crunch Lab 7'),
-        piezo: pickup(null, '7 piezo saddles')
-      }
-    },
-    tuning: null,
-    modifications: null,
-    describe: ({ scaleLengthMm, body, neck, fretboard, fretCount, bridge, pickups }) => [
-      ['Body', `${body} · Sculpted arm scoop · Mystic Dream gloss`],
-      ['Neck', `Oil-finished ${neck.toLowerCase()} · 5-bolt heel · ${inches(scaleLengthMm)}″ scale`],
-      ['Fingerboard', `${fretboard} · 15″ radius · ${fretCount} frets · JP shield inlays`],
-      ['Headstock', 'Matching Mystic Dream · 5+2 Schaller locking tuners'],
-      ['Bridge', `${bridge.model} · ${pickups.piezo.model}`],
-      ['Pickups', `${pickupName(pickups.neck)} (neck) · ${pickups.bridge.model} (bridge)`],
-      ['Controls', 'Magnetic volume & tone · Piezo volume · Two 3-way toggles'],
-      ['Piezo preamp', '9V · Bass, treble & mix trims · Stereo and mono outputs']
     ]
   },
   {
