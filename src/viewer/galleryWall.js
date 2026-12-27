@@ -1113,12 +1113,12 @@ export function createGalleryWall(instruments, { onUpdate } = {}) {
     let changed = false
 
     const scrollDelta = targetScroll - scrollPos
-    if (Math.abs(scrollDelta) > 1e-4) {
+    if (Math.abs(scrollDelta) > 1.5e-3) {
       changed = true
       if (immediate) {
         scrollPos = targetScroll
       } else {
-        const panAlpha = 1 - Math.exp(-8.5 * dt)
+        const panAlpha = 1 - Math.exp(-11.5 * dt)
         scrollPos += scrollDelta * panAlpha
         moving = true
       }
@@ -1127,19 +1127,19 @@ export function createGalleryWall(instruments, { onUpdate } = {}) {
       changed = true
     }
 
-    const doorAlpha = immediate ? 1 : 1 - Math.exp(-9.0 * dt)
+    const doorAlpha = immediate ? 1 : 1 - Math.exp(-12.0 * dt)
     ensureOpenKeys()
 
     for (const [col, val] of openAmounts.entries()) {
       const goal = goalOpenFor(col)
       const diff = goal - val
-      if (Math.abs(diff) > 1e-4) {
+      if (Math.abs(diff) > 1.5e-3) {
         changed = true
         if (immediate) {
           if (goal === 0) openAmounts.delete(col)
           else openAmounts.set(col, goal)
         } else {
-          const proximity = goal === 1 ? T.MathUtils.clamp(1.25 - Math.abs(targetScroll - scrollPos) * 0.45, 0.2, 1.0) : 1.0
+          const proximity = goal === 1 ? T.MathUtils.clamp(1.25 - Math.abs(targetScroll - scrollPos) * 0.45, 0.25, 1.0) : 1.0
           openAmounts.set(col, val + diff * doorAlpha * proximity)
           moving = true
         }

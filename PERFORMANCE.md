@@ -145,11 +145,15 @@ viewer to static images. **Retry 3D** reloads the selected URL to request a
 fresh context and retry failed module downloads.
 
 A failed individual builder affects only that selection. Other models can
-still render in 3D. If the selected model is still loading after 12 seconds,
-the viewer requests its static image while the import continues. A successful
-frame replaces the image. If the image also fails, the catalogue and specs
-remain usable. Reduced motion disables stage interpolation, camera damping and
-UI transitions, including when the preference changes during a session.
+still render in 3D. While a 3D model or static preview loads, the `#preview`
+framing box displays an immediate guitar-shaped skeleton and, when WebGL2 is
+available, fades in the instrument's lightweight thumbnail as a low-resolution
+poster alongside a frosted-glass loading indicator. If the selected model is
+still loading after 12 seconds, the viewer requests its full-resolution static
+image while the import continues. A successful frame replaces the poster or
+static image. If the image also fails, the catalogue and specs remain usable.
+Reduced motion disables stage interpolation, camera damping, loading shimmer
+and UI transitions, including when the preference changes during a session.
 
 ### Capture and verification
 
@@ -159,7 +163,7 @@ both sets of transparent WebPs on a WebGL2-capable machine.
 | Command | Output | When the viewer requests it |
 | --- | --- | --- |
 | `npm run render:fallbacks` | `public/fallbacks/<id>.webp`, 800 × 1920 | Only when the selected guitar needs a static preview |
-| `npm run render:thumbnails` | `public/thumbnails/<id>.webp`, 160 × 384 | When Collection builds the matching cards |
+| `npm run render:thumbnails` | `public/thumbnails/<id>.webp`, 160 × 384 | As a low-resolution loading poster while a 3D model loads, and when Collection builds the matching cards |
 
 Both commands load the procedural builders one at a time with Obsidian
 lighting and an orthographic camera fitted to each instrument's bounds.

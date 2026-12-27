@@ -2,6 +2,7 @@ import { instruments as collection } from '../collection.js';
 import { catalogItem, filterLabel, filters, modelName, queryCatalog } from './catalog.js';
 import { HOTSPOT_ORDER, HOTSPOT_VIEWS, hotspotLabel, hotspotSpec } from './hotspots.js';
 import { createLuthierPanel } from './luthier.js';
+import { skeletonFamily, skeletonPaths } from './skeletons.js';
 
 const container = document.getElementById('canvas-container');
 const viewer = document.getElementById('viewer');
@@ -650,16 +651,68 @@ window.addEventListener('keydown', event => {
 
 // Catalogue controls stay available while the optional 3D stage starts or fails.
 const preview = document.getElementById('preview');
+const stageLoader = document.getElementById('stage-loader');
+const skeletonBody = document.getElementById('skeleton-body');
+const skeletonClipPath = document.getElementById('skeleton-clip-path');
+const skeletonDetails = document.getElementById('skeleton-details');
+const stagePoster = stageLoader.querySelector('.stage-poster');
 const notice = document.getElementById('viewer-notice');
 const status = document.getElementById('viewer-status');
 const retry = document.getElementById('retry');
 const light = document.getElementById('cycle-studio');
 
+let posterId = null;
+let posterRequestId = 0;
+
+function updateSkeleton(entry) {
+  const family = skeletonFamily(entry.shape);
+  if (stageLoader.dataset.shape === family) return;
+  const { body, details } = skeletonPaths(entry.shape);
+  stageLoader.dataset.shape = family;
+  skeletonBody.setAttribute('d', body);
+  skeletonClipPath.setAttribute('d', body);
+  skeletonDetails.setAttribute('d', details);
+}
+
+function clearPoster() {
+  posterRequestId++;
+  posterId = null;
+  stageLoader.classList.remove('has-poster');
+  stagePoster.classList.remove('loaded');
+  stagePoster.onload = stagePoster.onerror = null;
+  stagePoster.removeAttribute('src');
+}
+
+function loadPoster(entry) {
+  if (posterId === entry.id && stageLoader.classList.contains('has-poster')) return;
+  const requestId = ++posterRequestId;
+  posterId = entry.id;
+  stageLoader.classList.remove('has-poster');
+  stagePoster.classList.remove('loaded');
+  const url = new URL(`./thumbnails/${entry.id}.webp`, document.baseURI).href;
+  const reveal = () => {
+    if (requestId !== posterRequestId || container.dataset.view !== 'loading') return;
+    stageLoader.classList.add('has-poster');
+    stagePoster.classList.add('loaded');
+  };
+  stagePoster.onload = reveal;
+  stagePoster.onerror = () => {
+    if (requestId !== posterRequestId) return;
+    posterId = null;
+    stageLoader.classList.remove('has-poster');
+    stagePoster.classList.remove('loaded');
+  };
+  stagePoster.src = url;
+  if (stagePoster.complete && stagePoster.naturalWidth) reveal();
+}
+
 function setView(view, message = '') {
   clearTimeout(loadingTimer);
+  if (view !== 'loading') posterRequestId++;
   container.dataset.view = view;
   container.setAttribute('aria-busy', String(view === 'loading'));
   notice.hidden = !message;
+  notice.classList.toggle('is-loading', view === 'loading');
   status.textContent = message;
   retry.hidden = view !== 'static';
   light.hidden = hotspotsToggle.hidden = hint.hidden = tools.hidden = view !== 'interactive';
@@ -674,6 +727,8 @@ function setView(view, message = '') {
 
 function showPreview() {
   const entry = collection[current];
+  updateSkeleton(entry);
+  if (posterId !== entry.id) clearPoster();
   const image = new Image();
   image.alt = entry.name;
   image.hidden = true;
@@ -693,10 +748,13 @@ function showPreview() {
 }
 
 function showInstrument(entry, step) {
+  updateSkeleton(entry);
   if (unavailable) return showPreview();
   preview.replaceChildren();
   if (!entry.slot || container.dataset.view !== 'interactive') {
     setView('loading', `Loading ${entry.name}…`);
+    if (!entry.slot) loadPoster(entry);
+    else clearPoster();
     // A stalled chunk should not leave the user waiting indefinitely.
     loadingTimer = setTimeout(() => {
       if (!entry.slot) showPreview();
@@ -716,14 +774,22 @@ function disableStage(error) {
   failedStage?.stop();
 }
 
-async function startStage() {
+function probeWebGL2() {
   try {
     const canvas = document.createElement('canvas');
     canvas.addEventListener('webglcontextlost', () => disableStage(), { once: true });
     const context = canvas.getContext('webgl2', { powerPreference: 'high-performance' });
     // The HDR scene, bloom and mirror need renderable half-float targets.
     if (!context || !(context.getExtension('EXT_color_buffer_float') ||
-        context.getExtension('EXT_color_buffer_half_float'))) return disableStage();
+        context.getExtension('EXT_color_buffer_half_float'))) return null;
+    return { canvas, context };
+  } catch {
+    return null;
+  }
+}
+
+async function startStage({ canvas, context }) {
+  try {
     const { createStage } = await import('./stage.js');
     if (unavailable) return;
     container.appendChild(canvas);
@@ -785,5 +851,7 @@ matchMedia('(max-aspect-ratio: 1/1), (max-height: 540px)').addEventListener('cha
 });
 light.onclick = () => stage?.cycleStudio();
 retry.onclick = () => location.reload();
+const webgl = probeWebGL2();
+if (!webgl) unavailable = true;
 updateStage();
-startStage();
+if (webgl) startStage(webgl);

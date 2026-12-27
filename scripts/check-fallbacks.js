@@ -13,6 +13,10 @@ async function checkPreview(page, entry) {
   await page.locator('#preview img').waitFor()
   assert.equal(await page.locator('#preview img').getAttribute('alt'), entry.name)
   assert.ok((await page.locator('#preview img').getAttribute('src')).endsWith('/fallbacks/' + entry.id + '.webp'))
+  assert.equal(await page.locator('#canvas-container').getAttribute('data-view'), 'static')
+  assert.equal(await page.locator('#canvas-container').getAttribute('aria-busy'), 'false')
+  assert.ok(await page.locator('#stage-loader').isHidden())
+  assert.ok(!(await page.locator('#viewer-notice').evaluate(el => el.classList.contains('is-loading'))))
   assert.equal(await page.locator('#instrument').textContent(), entry.name)
   assert.equal(await page.locator('#setup-summary').textContent(), entry.summary)
   assert.equal(new URL(page.url()).searchParams.get('guitar'), entry.id)
@@ -100,6 +104,72 @@ async function noWebGL(page) {
   await checkPreview(page, byId('pgm301'))
 }
 
+async function loadingFeedback(page) {
+  let releaseStage, releasePoster
+  const stallStage = new Promise(resolve => { releaseStage = resolve })
+  const stallPoster = new Promise(resolve => { releasePoster = resolve })
+  const holdStage = async route => {
+    await stallStage
+    await route.continue()
+  }
+  const holdPoster = async route => {
+    await stallPoster
+    await route.continue()
+  }
+  await page.route('**/stage-*.js', holdStage)
+  await page.route('**/thumbnails/kiesel-zeus.webp', holdPoster)
+  await page.goto(url + '?guitar=kiesel-zeus', { waitUntil: 'domcontentloaded' })
+  await page.getByText('Loading Kiesel Zeus 2 Yellow…').waitFor()
+  assert.equal(await page.locator('#canvas-container').getAttribute('data-view'), 'loading')
+  assert.equal(await page.locator('#canvas-container').getAttribute('aria-busy'), 'true')
+  assert.ok(await page.locator('#stage-loader').isVisible())
+  assert.equal(await page.locator('#stage-loader').getAttribute('data-shape'), 'headless')
+  assert.ok(await page.locator('.stage-skeleton').isVisible())
+  assert.ok(!(await page.locator('#stage-loader').evaluate(el => el.classList.contains('has-poster'))))
+  assert.ok(await page.locator('#viewer-notice.is-loading .loader-spinner').isVisible())
+  const previewBox = await page.locator('#preview').boundingBox()
+  const loaderBox = await page.locator('#stage-loader').boundingBox()
+  assert.deepEqual(loaderBox, previewBox, 'loader matches the exact preview framing box')
+
+  releasePoster()
+  await page.waitForSelector('#stage-loader.has-poster .stage-poster.loaded')
+  assert.ok((await page.locator('.stage-poster').getAttribute('src')).endsWith('/thumbnails/kiesel-zeus.webp'))
+  assert.ok(await page.locator('.stage-poster').evaluate(img => img.naturalWidth > 0))
+
+  releaseStage()
+  await page.waitForSelector('[data-view="interactive"] canvas')
+  await page.unroute('**/stage-*.js', holdStage)
+  await page.unroute('**/thumbnails/kiesel-zeus.webp', holdPoster)
+  assert.equal(await page.locator('#canvas-container').getAttribute('aria-busy'), 'false')
+  assert.ok(await page.locator('#stage-loader').isHidden())
+  assert.ok(await page.locator('#viewer-notice').isHidden())
+
+  // Switching to an uncached guitar still shows its tailored skeleton even if the poster fails.
+  let releaseIceman
+  const stallIceman = new Promise(resolve => { releaseIceman = resolve })
+  const holdIceman = async route => {
+    await stallIceman
+    await route.continue()
+  }
+  const failPoster = route => route.abort()
+  await page.route('**/iceman-*.js', holdIceman)
+  await page.route('**/thumbnails/ict700.webp', failPoster)
+  await page.click('.swatch-btn[aria-label*="Iceman"]')
+  await page.getByText('Loading Ibanez Iceman ICT700…').waitFor()
+  assert.ok(await page.locator('#stage-loader').isVisible())
+  assert.equal(await page.locator('#stage-loader').getAttribute('data-shape'), 'iceman')
+  assert.ok(await page.locator('.stage-skeleton').isVisible())
+  assert.ok(await page.locator('#viewer-notice.is-loading .loader-spinner').isVisible())
+  await page.waitForFunction(() => !document.querySelector('#stage-loader').classList.contains('has-poster'))
+
+  releaseIceman()
+  await page.waitForSelector('[data-view="interactive"] canvas')
+  await page.unroute('**/iceman-*.js', holdIceman)
+  await page.unroute('**/thumbnails/ict700.webp', failPoster)
+  assert.equal(await page.locator('#canvas-container').getAttribute('aria-busy'), 'false')
+  assert.ok(await page.locator('#stage-loader').isHidden())
+}
+
 async function failures(page) {
   let unblock
   const stall = new Promise(resolve => { unblock = resolve })
@@ -109,14 +179,15 @@ async function failures(page) {
   }, { times: 1 })
   await page.goto(url + '?guitar=pgm301', { waitUntil: 'domcontentloaded' })
   await page.getByText('Loading Ibanez PGM301…').waitFor()
+  await page.waitForSelector('#stage-loader.has-poster .stage-poster.loaded')
   unblock()
   await checkPreview(page, byId('pgm301'))
-  await page.route('**/thumbnails/pgm301.webp', route => route.abort())
+  await page.route('**/thumbnails/ict700.webp', route => route.abort())
   await page.click('#open-catalog')
-  const thumb = page.locator('.catalog-card.is-current .card-thumb')
-  await thumb.locator('img').waitFor({ state: 'detached' })
-  assert.ok(await thumb.evaluate(el => el.style.background), 'a missing thumbnail shows the finish')
-  await thumb.click()
+  const missingThumb = page.locator('.catalog-card:has-text("Iceman") .card-thumb')
+  await missingThumb.locator('img').waitFor({ state: 'detached' })
+  assert.ok(await missingThumb.evaluate(el => el.style.background), 'a missing thumbnail shows the finish')
+  await page.locator('.catalog-card.is-current').click()
   await checkPreview(page, byId('pgm301'))
   await page.route('**/ibanez-*.js', route => route.abort())
   await page.click('#retry')
@@ -149,7 +220,7 @@ async function failures(page) {
 try {
   const browser = await chromium.launch({ channel: 'chromium' })
   try {
-    for (const scenario of [noWebGL, failures]) {
+    for (const scenario of [noWebGL, loadingFeedback, failures]) {
       const page = await browser.newPage({ reducedMotion: 'reduce' })
       page.on('pageerror', error => errors.push(error.message))
       await scenario(page)

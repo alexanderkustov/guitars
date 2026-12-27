@@ -461,6 +461,8 @@ export function setupStudio(renderer, scene, camera, { onBackdropUpdate } = {}) 
   let stride = 1
   let motionFrame = 0
   let shadowsDirty = true
+  let forceShadow = false
+  let lightTransition = null
   for (const target of [bloomPass.renderTargetBright,
     ...bloomPass.renderTargetsHorizontal, ...bloomPass.renderTargetsVertical]) {
     target.depthBuffer = false
@@ -484,30 +486,95 @@ export function setupStudio(renderer, scene, camera, { onBackdropUpdate } = {}) 
   let currentPreset = 'obsidian'
   let instrumentId
 
-  function setInstrument(id) {
+  function applyLightingValues(values) {
+    scene.environmentIntensity = values.envIntensity
+    scene.environmentRotation.y = values.envYaw
+    renderer.toneMappingExposure = values.exposure
+
+    keyLight.color.setHex(values.keyColor)
+    keyLight.intensity = values.keyIntensity
+    keyLight.position.set(...values.keyPos)
+
+    fillLight.color.setHex(values.fillColor)
+    fillLight.intensity = values.fillIntensity
+    fillLight.position.set(...values.fillPos)
+
+    rimLight.color.setHex(values.rimColor)
+    rimLight.intensity = values.rimIntensity
+    rimLight.position.set(...values.rimPos)
+
+    bounceLight.color.setHex(values.bounceColor)
+    bounceLight.intensity = values.bounceIntensity
+
+    for (const light of accents.children) light.intensity = light.userData.baseIntensity * values.spot
+  }
+
+  function setInstrument(id, immediate = true) {
+    const first = instrumentId === undefined
     instrumentId = id
     const p = lightingFor(currentPreset, id)
-    scene.environmentIntensity = p.envIntensity
-    scene.environmentRotation.y = p.envYaw
-    renderer.toneMappingExposure = p.exposure
-
+    if (immediate || first) {
+      lightTransition = null
+      applyLightingValues(p)
+      shadowsDirty = true
+      forceShadow = true
+      return
+    }
+    const fromSpot = accents.children[0]?.userData.baseIntensity
+      ? accents.children[0].intensity / accents.children[0].userData.baseIntensity
+      : p.spot
+    const from = {
+      envIntensity: scene.environmentIntensity,
+      envYaw: scene.environmentRotation.y,
+      exposure: renderer.toneMappingExposure,
+      keyIntensity: keyLight.intensity,
+      keyPos: [keyLight.position.x, keyLight.position.y, keyLight.position.z],
+      fillIntensity: fillLight.intensity,
+      rimIntensity: rimLight.intensity,
+      bounceIntensity: bounceLight.intensity,
+      spot: fromSpot
+    }
+    // Apply discrete colors & static positions immediately; smoothly blend intensities, yaw & key position.
     keyLight.color.setHex(p.keyColor)
-    keyLight.intensity = p.keyIntensity
-    keyLight.position.set(...p.keyPos)
-
     fillLight.color.setHex(p.fillColor)
-    fillLight.intensity = p.fillIntensity
     fillLight.position.set(...p.fillPos)
-
     rimLight.color.setHex(p.rimColor)
-    rimLight.intensity = p.rimIntensity
     rimLight.position.set(...p.rimPos)
-
     bounceLight.color.setHex(p.bounceColor)
-    bounceLight.intensity = p.bounceIntensity
-
-    for (const light of accents.children) light.intensity = light.userData.baseIntensity * p.spot
+    lightTransition = { from, to: p, elapsed: 0, duration: 0.36 }
     shadowsDirty = true
+    forceShadow = true
+  }
+
+  function updateLighting(dt, immediate = false) {
+    if (!lightTransition) return false
+    const { from, to } = lightTransition
+    lightTransition.elapsed += dt
+    const t = immediate ? 1 : Math.min(1, lightTransition.elapsed / lightTransition.duration)
+    const e = 1 - (1 - t) ** 3
+    scene.environmentIntensity = T.MathUtils.lerp(from.envIntensity, to.envIntensity, e)
+    scene.environmentRotation.y = T.MathUtils.lerp(from.envYaw, to.envYaw, e)
+    renderer.toneMappingExposure = T.MathUtils.lerp(from.exposure, to.exposure, e)
+    keyLight.intensity = T.MathUtils.lerp(from.keyIntensity, to.keyIntensity, e)
+    const prevX = keyLight.position.x, prevY = keyLight.position.y, prevZ = keyLight.position.z
+    keyLight.position.set(
+      T.MathUtils.lerp(from.keyPos[0], to.keyPos[0], e),
+      T.MathUtils.lerp(from.keyPos[1], to.keyPos[1], e),
+      T.MathUtils.lerp(from.keyPos[2], to.keyPos[2], e)
+    )
+    if (keyLight.position.x !== prevX || keyLight.position.y !== prevY || keyLight.position.z !== prevZ) {
+      shadowsDirty = true
+    }
+    fillLight.intensity = T.MathUtils.lerp(from.fillIntensity, to.fillIntensity, e)
+    rimLight.intensity = T.MathUtils.lerp(from.rimIntensity, to.rimIntensity, e)
+    bounceLight.intensity = T.MathUtils.lerp(from.bounceIntensity, to.bounceIntensity, e)
+    const spot = T.MathUtils.lerp(from.spot, to.spot, e)
+    for (const light of accents.children) light.intensity = light.userData.baseIntensity * spot
+    if (t === 1) {
+      lightTransition = null
+      return false
+    }
+    return true
   }
 
   function updateFloor() {
@@ -546,9 +613,11 @@ export function setupStudio(renderer, scene, camera, { onBackdropUpdate } = {}) 
     applyPreset,
     setInstrument,
     getPreset: () => currentPreset,
-    markShadowsDirty() {
+    markShadowsDirty(force = false) {
       shadowsDirty = true
+      if (force) forceShadow = true
     },
+    updateLighting,
     setOpticsEnabled(enabled) {
       opticsEnabled = enabled
     },
@@ -596,11 +665,13 @@ export function setupStudio(renderer, scene, camera, { onBackdropUpdate } = {}) 
       motionFrame = 0
     },
     render(moving) {
-      // Stagger the two extra scene passes. Always finish with fresh maps.
+      // Stagger the two extra scene passes. Always finish with fresh maps,
+      // and flush immediately on instrument switches so stale shadows never flash.
       refreshMirror = !moving || motionFrame % stride === 0
-      if (shadowsDirty && (!moving || motionFrame % stride === 1 || !keyLight.shadow.map)) {
+      if (shadowsDirty && (forceShadow || !moving || motionFrame % stride === 1 || !keyLight.shadow.map)) {
         renderer.shadowMap.needsUpdate = true
         shadowsDirty = false
+        forceShadow = false
       }
       motionFrame = moving ? motionFrame + 1 : 0
       if (opticsEnabled) composer.render()
