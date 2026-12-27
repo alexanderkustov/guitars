@@ -114,20 +114,33 @@ UI transitions, including when the preference changes during a session.
 
 ### Capture and verification
 
-Run `npx playwright install chromium` once. Run `npm run render:fallbacks`
-on a WebGL2-capable machine to regenerate all 16 transparent 800 × 1920 WebPs.
-The capture script uses the existing builders, default studio lighting and
-a fitted orthographic camera. It exports directly from the render canvas,
-excluding the backdrop, floor and viewer controls. Review the results and
-include the images in the repository so GitHub Pages builds need no browser.
-Only the selected preview is requested when the viewer needs it.
+Run `npx playwright install chromium` once. After changing a model, regenerate
+both sets of transparent WebPs on a WebGL2-capable machine.
+
+| Command | Output | When the viewer requests it |
+| --- | --- | --- |
+| `npm run render:fallbacks` | `public/fallbacks/<id>.webp`, 800 × 1920 | Only when the selected guitar needs a static preview |
+| `npm run render:thumbnails` | `public/thumbnails/<id>.webp`, 160 × 384 | When Collection builds the matching cards |
+
+Both commands load the procedural builders one at a time with Obsidian
+lighting and an orthographic camera fitted to each instrument's bounds.
+The floor, backdrop and viewer controls are excluded. Thumbnail capture
+renders at 640 × 1536 and halves each dimension twice before WebP encoding
+to keep the strings and fretwork visible. The catalogue uses plain images
+and falls back to the finish swatch if a thumbnail fails to load.
+
+Review and commit both sets so local builds work without Chromium. The
+GitHub Pages workflow regenerates thumbnails with Chromium's SwiftShader
+software renderer before the build checks and publishes them in the Pages
+artifact. It does not write back to the repository.
 
 Run `npm run build` and then `npm run test:viewer` for desktop controls,
 catalogue layout and emulated touch gestures.
 Run `npm run test:fallbacks` to test the production
 bundle with WebGL disabled, blocked stage and model chunks, a missing image,
-context loss and a simulated draw failure. The tests also exercise search,
-selection, wraparound and recovery with reduced motion enabled.
+context loss and a simulated draw failure. The tests also verify that opening
+Collection decodes the correct thumbnail for every guitar without loading
+additional scripts or full-size previews.
 
 ## GTR-05 viewer benchmark
 

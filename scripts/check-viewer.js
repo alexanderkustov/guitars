@@ -13,6 +13,13 @@ async function checkViewer(page, url) {
   await page.waitForSelector('[data-view="interactive"] canvas')
   await page.evaluate(() => document.fonts.ready)
 
+  await page.click('#open-catalog')
+  const thumbnails = page.locator('.card-thumb img')
+  assert.equal(await thumbnails.count(), instruments.length)
+  await thumbnails.evaluateAll(images => Promise.all(images.map(image => image.decode())))
+  assert.equal(await page.evaluate(() => window.guitarStats().cached), 3)
+  await page.keyboard.press('Escape')
+
   await page.click('#open-setup')
   assert.equal(await page.textContent('#setup-title'), instruments[0].name)
   assert.equal(await page.locator('#setup-list dt').count(), instruments[0].details.length)
@@ -65,7 +72,7 @@ async function checkViewer(page, url) {
   assert.ok(await page.locator('.catalog-filters').evaluate(el => el.clientHeight >= el.scrollHeight))
   await page.click('#group-brand')
   await page.fill('#catalog-search', 'pgm301')
-  await page.click('.catalog-card')
+  await page.click('.card-thumb img')
   await page.waitForURL(/guitar=pgm301/)
   assert.equal(await page.textContent('#model'), 'PGM301')
   await page.click('#open-setup')

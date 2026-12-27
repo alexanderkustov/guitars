@@ -38,54 +38,6 @@ const catalogBodyEl = document.getElementById('catalog-body');
 const groupTypeBtn = document.getElementById('group-type');
 const groupBrandBtn = document.getElementById('group-brand');
 
-// Compact SVG mask data URIs for crisp per-body silhouette cards (zero WebGL cost)
-function svgMaskUri(pathD) {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 56"><path fill="white" d="${pathD}"/></svg>`;
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
-}
-const SILHOUETTE_MASKS = {
-  iceman: {
-    neck: svgMaskUri('M18.2 26 L18.5 7 L15 2.5 L21.5 1.5 L21.5 7 L21.8 26 Z'),
-    body: svgMaskUri('M17.5 23 C14 24 10 25 8.5 28 C7.5 31 10 34 9.5 38 C7 42 5.5 47 8.5 50.5 C12 53.5 17 53.5 20.5 55 C21.5 52.5 26 52 29.5 50 C33 48 33 43.5 30 39 C28.5 36.5 29.5 33 32 28 C34 24 34 20.5 31.5 20.5 C29.5 20.5 28 22.5 27.5 23.8 C28.5 24 27 25.5 25.5 27.5 C24 29 22.5 28.5 22.2 23 Z')
-  },
-  rg: {
-    neck: svgMaskUri('M18 25 L18.4 7 L16.2 4.5 L22.2 1.2 L23 3.2 L21.6 7 L22 25 Z'),
-    body: svgMaskUri('M17.6 22 C16.5 25 14 25 13 21.5 C12 18.5 10 19.5 9.2 23.5 C8.5 27.5 10.5 31.5 10.2 35 C8.5 39 7 44 8.5 48 C10.5 52 15 53.5 20 53.5 C25 53.5 29.5 52 31.5 48 C33 44 31.5 39 29.8 35 C29.5 31.5 31.5 28.5 31 24.5 C30.5 21 28.5 21.5 27.5 24.5 C26.5 27 23.5 27 22.4 23 Z')
-  },
-  slim: {
-    neck: svgMaskUri('M18 25 L18.4 7 L16.5 4.2 L22.4 1.5 L23 3.5 L21.6 7 L22 25 Z'),
-    body: svgMaskUri('M17.6 23 C16.2 25.5 14 25 13 22 C12 19 9.8 20.5 9.4 24.5 C9 28.5 11.2 32 10.8 35.5 C9 39.5 7.6 44.5 9.5 48.5 C11.5 52 15.5 53.5 20 53.5 C24.5 53.5 28.5 52 30.5 48.5 C32.4 44.5 31 39.5 29.2 35.5 C28.8 32 30.8 29 30.5 25.2 C30 22 28.2 22.2 27.2 25 C26 27.5 23.5 27.5 22.4 23.5 Z')
-  },
-  strat: {
-    neck: svgMaskUri('M18.2 25 L18.4 7.5 C16.5 6.5 17 2.2 20 1.6 C22.8 1.1 24.4 3.4 23.2 5.8 L21.8 8 L21.8 25 Z'),
-    body: svgMaskUri('M17.6 22.5 C16 25 14.2 24.5 13.4 21 C12.4 17.8 10 18.2 9.2 22.5 C8.5 26.5 10.8 31.5 10.4 35.5 C8.5 39.5 7.2 44.5 9.2 48.8 C11.2 52.5 15.5 53.8 20.5 53.5 C25.5 53.2 29.8 51.2 31.6 47 C33.2 43 31.2 38.5 29.5 34.5 C29.2 31.2 31.4 28.5 30.8 25 C30.2 22.2 28 22.5 27 25.2 C25.8 27.5 23.6 27 22.4 23.5 Z')
-  },
-  blade: {
-    neck: svgMaskUri('M17.8 25 L18.2 7 L15.5 5 L22.5 1 L23.5 3 L21.8 7 L22.2 25 Z'),
-    body: svgMaskUri('M17.4 23.5 L14.5 26 L11 19 L7.5 25.5 L10.8 35.5 L6.5 46 L10.5 52 L20 54 L29.5 52 L33.5 46 L29.2 35.5 L32 27 L29 21.5 L25.5 27.5 L22.6 24.5 Z')
-  },
-  headless: {
-    neck: svgMaskUri('M17.8 25 L18.3 6 L21.7 6 L22.2 25 Z'),
-    body: svgMaskUri('M17.5 22.5 C15 21 12.5 20.5 10.8 22.8 C9 25.5 9.5 31 10.5 34.5 C9 38.5 8 44 10 48.2 C11.8 51.5 14.5 52.5 16.8 52.5 L17.6 50.5 L22.4 50.5 L23.2 52.5 C26 52.5 28.8 51 30.2 47.8 C31.8 43.8 30.5 38.5 29.2 35 C29.2 31.5 31.2 28 29.8 25.2 C28.5 23.2 26 24.5 24.5 26.5 C23.2 27.5 22.5 25.5 22.2 23.5 Z')
-  },
-  jp: {
-    neck: svgMaskUri('M17.8 25 L18.2 7 L16.2 4.5 L20 1.8 L23.6 4.2 L21.8 7 L22.2 25 Z'),
-    body: svgMaskUri('M17.5 22.5 C16 25 13.8 24.2 12.8 20.2 C11.8 17.5 9.5 18.8 9.2 23.2 C8.8 27.5 10.8 31.5 10.5 35.5 C8.5 40 7.2 45 9.4 49 C11.4 52.4 15.5 53.8 20 53.8 C24.8 53.8 29 52.2 31 48.5 C32.8 44.5 31 39.2 29.5 35.2 C29.2 31.5 31.2 28.5 30.4 24.8 C29.6 22 27.8 22.8 26.8 25.4 C25.6 27.6 23.5 27 22.4 23.5 Z')
-  },
-  nylon: {
-    neck: svgMaskUri('M17.8 23 L18 8 L16.8 2.5 L23.2 2.5 L22 8 L22.2 23 Z'),
-    body: svgMaskUri('M17.6 21.5 C13 21.5 9.8 24.5 9.8 29 C9.8 32 11.2 34.2 11.2 36.2 C9 39.5 7.4 43.8 9 48 C10.8 52 15 53.8 20 53.8 C25 53.8 29.2 52 31 48 C32.6 43.8 31 39.5 28.8 36.2 C28.8 34.2 30.2 32 30.2 29 C30.2 25.2 27.5 23.5 25.5 25.5 C24.2 26.8 22.8 25.5 22.4 22.5 Z')
-  },
-  single: {
-    neck: svgMaskUri('M18 24 L18.2 7.5 L16.4 2.2 L23.6 2.2 L21.8 7.5 L22 24 Z'),
-    body: svgMaskUri('M17.6 22 C12.5 22 9.4 25.5 9.6 30.2 C9.8 33 11.4 34.8 11.2 36.8 C9 40 7.6 44.5 9.4 48.5 C11.2 52.2 15.2 53.8 20 53.8 C24.8 53.8 28.8 52.2 30.6 48.5 C32.4 44.5 31 40 28.8 36.8 C28.6 34.8 30.5 32.2 30.2 28.5 C29.8 25.8 27.6 25.2 26.5 27.2 C25.2 29 23 27.8 22.4 23.5 Z')
-  },
-  double: {
-    neck: svgMaskUri('M18 25 L18.3 7 L16.6 4.2 L20 1.8 L23.4 4.2 L21.7 7 L22 25 Z'),
-    body: svgMaskUri('M17.6 22.5 C16 25 14 24.5 13 20.8 C12 18 9.8 18.8 9.2 23 C8.6 27 10.8 31.5 10.4 35.5 C8.5 39.8 7.5 44.8 9.5 48.8 C11.5 52.2 15.5 53.6 20 53.6 C24.5 53.6 28.5 52.2 30.5 48.8 C32.5 44.8 31.5 39.8 29.6 35.5 C29.2 31.5 31.4 28 30.6 24.5 C29.8 21.8 27.8 22.2 26.8 25 C25.6 27.2 23.4 27 22.4 23.5 Z')
-  }
-};
-
 const CATEGORY_META = [
   { key: '6-string', label: '6-String Electric' },
   { key: '7-string', label: '7-String / Extended Range' },
@@ -219,23 +171,16 @@ function createCatalogCard(entry, idx) {
 
   const thumb = document.createElement('div');
   thumb.className = 'card-thumb';
-  const silWrap = document.createElement('div');
-  silWrap.className = 'card-sil-wrap';
-  const masks = SILHOUETTE_MASKS[entry.shape] || SILHOUETTE_MASKS.rg;
-
-  const neck = document.createElement('div');
-  neck.className = 'card-sil-neck';
-  neck.style.webkitMaskImage = masks.neck;
-  neck.style.maskImage = masks.neck;
-
-  const body = document.createElement('div');
-  body.className = 'card-sil-body';
-  body.style.webkitMaskImage = masks.body;
-  body.style.maskImage = masks.body;
-  body.style.background = entry.swatch || '#888';
-
-  silWrap.append(neck, body);
-  thumb.appendChild(silWrap);
+  const image = new Image();
+  image.alt = ''; // The card already names the instrument.
+  image.decoding = 'async';
+  image.draggable = false;
+  image.onerror = () => {
+    image.remove();
+    thumb.style.background = entry.swatch;
+  };
+  image.src = new URL(`./thumbnails/${entry.id}.webp`, document.baseURI).href;
+  thumb.appendChild(image);
 
   const info = document.createElement('div');
   info.className = 'card-info';

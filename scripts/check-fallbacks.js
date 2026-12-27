@@ -27,11 +27,30 @@ async function noWebGL(page) {
     }
   })
   const scripts = []
+  const images = []
   page.on('request', request => {
     if (request.resourceType() === 'script') scripts.push(request.url())
+    if (request.resourceType() === 'image') images.push(request.url())
   })
   await page.goto(url + '?guitar=pgm301')
   await checkPreview(page, instruments[1])
+  assert.ok(!images.some(src => src.includes('/thumbnails/')))
+  const initialScripts = scripts.length
+  const initialImages = images.length
+  await page.keyboard.press('g')
+  const cards = await page.locator('.catalog-card').evaluateAll(cards => Promise.all(cards.map(async card => {
+    const image = card.querySelector('.card-thumb img')
+    await image.decode()
+    return [card.querySelector('.card-name').textContent, image.currentSrc]
+  })))
+  assert.equal(cards.length, instruments.length)
+  const byName = new Map(cards)
+  for (const { name, id } of instruments) {
+    assert.equal(byName.get(name), url + `thumbnails/${id}.webp`)
+  }
+  assert.equal(scripts.length, initialScripts, 'opening Collection loads no additional JavaScript')
+  assert.ok(images.slice(initialImages).every(src => src.includes('/thumbnails/')))
+  await page.keyboard.press('Escape')
   await page.keyboard.press('ArrowLeft')
   for (const entry of instruments) {
     await checkPreview(page, entry)
@@ -64,6 +83,13 @@ async function failures(page) {
   await page.goto(url + '?guitar=pgm301', { waitUntil: 'domcontentloaded' })
   await page.getByText('Loading Ibanez PGM301…').waitFor()
   unblock()
+  await checkPreview(page, instruments[1])
+  await page.route('**/thumbnails/pgm301.webp', route => route.abort())
+  await page.click('#open-catalog')
+  const thumb = page.locator('.catalog-card.is-current .card-thumb')
+  await thumb.locator('img').waitFor({ state: 'detached' })
+  assert.ok(await thumb.evaluate(el => el.style.background), 'a missing thumbnail shows the finish')
+  await thumb.click()
   await checkPreview(page, instruments[1])
   await page.route('**/ibanez-*.js', route => route.abort())
   await page.click('#retry')

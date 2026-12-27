@@ -93,7 +93,8 @@ changing shared code.
    `src/viewer/modelCache.js`. Avoid rebuilding meshes per frame or disposing
    resources in navigation handlers.
 5. After adding or visibly changing a model, run `npm run render:fallbacks`
-   and review the WebP renders in `public/fallbacks/` before committing.
+   and `npm run render:thumbnails`. Review the WebPs in `public/fallbacks/`
+   and `public/thumbnails/` before committing.
    See [PERFORMANCE.md](PERFORMANCE.md#static-view) for the capture workflow.
 
 ## Public specifications
@@ -123,7 +124,7 @@ Check reference images and metadata before adding them. Vite copies files in
 
 ## Verify changes
 
-Run `npm test` for catalogue, render and fallback asset checks. Run `npm run build` after code
+Run `npm test` for catalogue, render, thumbnail and fallback asset checks. Run `npm run build` after code
 changes. It runs the tests and checks the public source and built
 files for common private fields, amounts and stamped numbers. This text check
 cannot inspect images or replace manual review. The build doesn't execute the
