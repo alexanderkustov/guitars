@@ -58,10 +58,8 @@ function createFeatheredSoftboxTexture(tint = '#ffffff', grid = true, graduated 
 // Off-axis diffusers give the flat faces of metal parts something to reflect
 // between the existing side strips. Keep the centre dim on glossy lacquer.
 const frontPanel = { graduated: true, w: 4.6, h: 6.4, color: 0xffffff, intensity: 0.56, pos: [-1.45, 0.4, 4] }
-const hardwarePanels = [
-  { graduated: true, w: 3.8, h: 2.6, color: 0xffffff, intensity: 0.94, pos: [-1.95, 2.55, 3.3] },
-  { graduated: true, w: 2.6, h: 5.2, color: 0xffffff, intensity: 1.65, pos: [2.6, 2.1, 3.2] }
-]
+const leftPanel = { graduated: true, w: 3.8, h: 2.6, color: 0xffffff, intensity: 0.94, pos: [-1.95, 2.55, 3.3] }
+const rightPanel = { graduated: true, w: 2.6, h: 5.2, color: 0xffffff, intensity: 1.65, pos: [2.6, 2.1, 3.2] }
 
 export const STUDIO_PRESETS = {
   obsidian: {
@@ -83,7 +81,7 @@ export const STUDIO_PRESETS = {
       { w: 3.6, h: 3.4, color: 0xfff2e0, intensity: 2.5, pos: [0.2, 1.7, -4.1] },
       { w: 2.4, h: 4.0, color: 0xd2e4ff, intensity: 1.8, pos: [-2.9, 0.5, -2.6] },
       { w: 6.4, h: 6.4, color: 0x161a24, intensity: 0.7, pos: [0, -4.2, 0] },
-      frontPanel, ...hardwarePanels
+      frontPanel, leftPanel, rightPanel
     ]
   },
   eclipse: {
@@ -124,13 +122,13 @@ export const STUDIO_PRESETS = {
       { w: 4.0, h: 3.8, color: 0xfffaf2, intensity: 2.6, pos: [0.0, 1.6, -4.0] },
       { w: 2.6, h: 4.2, color: 0xe2ecff, intensity: 2.0, pos: [-2.6, 0.5, -2.5] },
       { w: 6.4, h: 6.4, color: 0x262a34, intensity: 1.0, pos: [0, -4.2, 0] },
-      frontPanel, ...hardwarePanels
+      frontPanel, leftPanel, rightPanel
     ]
   },
   inspection: {
     label: 'Inspection',
     bgEdge: new T.Color(0x515151), bgCenter: new T.Color(0x515151),
-    envBg: 0x464646, envIntensity: 1, exposure: 1,
+    envBg: 0x2e2e2e, envIntensity: 1, exposure: 0.96,
     keyColor: 0xffffff, keyIntensity: 1.82, keyPos: [1.1, 3.6, 2.5],
     fillColor: 0xffffff, fillIntensity: 1.18, fillPos: [-3.2, 1.2, 2.3],
     rimColor: 0xffffff, rimIntensity: 0.85, rimPos: [-1, 1.8, -2.8],
@@ -139,8 +137,9 @@ export const STUDIO_PRESETS = {
       { graduated: true, w: 4, h: 7, color: 0xffffff, intensity: 2, pos: [-3.9, 0.6, 1.4] },
       { graduated: true, w: 3, h: 6, color: 0xffffff, intensity: 1.7, pos: [3.9, 0.3, 1.1] },
       { graduated: true, w: 6, h: 4, color: 0xffffff, intensity: 1.6, pos: [0, 4, -1.5] },
-      { ...frontPanel, intensity: 0.37, pos: [-0.7, 0.45, 4] },
-      ...hardwarePanels
+      // Keep reflections off the centre of glossy tops and soften chrome in the bridge view.
+      { ...frontPanel, intensity: 0.26, pos: [-1.8, 0.3, 4] },
+      { ...leftPanel, intensity: 0.62 }, rightPanel
     ]
   }
 }
@@ -268,10 +267,6 @@ export function setupStudio(renderer, scene, camera, { onBackdropUpdate } = {}) 
   // Refresh only when the light or stage changes.
   renderer.shadowMap.autoUpdate = false
   renderer.shadowMap.needsUpdate = true
-
-  // Roll off specular highlights without shifting saturated paint hues.
-  renderer.toneMapping = T.NeutralToneMapping
-  renderer.toneMappingExposure = STUDIO_PRESETS.obsidian.exposure
 
   const pmrem = new T.PMREMGenerator(renderer)
   pmrem.compileEquirectangularShader()
@@ -527,6 +522,9 @@ export function setupStudio(renderer, scene, camera, { onBackdropUpdate } = {}) 
     currentPreset = Object.hasOwn(STUDIO_PRESETS, name) ? name : 'obsidian'
     const p = STUDIO_PRESETS[currentPreset]
     const inspection = currentPreset === 'inspection'
+    // Preserve shadow detail on dark metal in Inspection. The studio presets
+    // use Neutral's highlight roll-off for the brighter specular reflections.
+    renderer.toneMapping = inspection ? T.LinearToneMapping : T.NeutralToneMapping
     accents.visible = currentPreset === 'eclipse'
     galleryWall.setPreset(currentPreset)
     updateBackdrop()
@@ -570,7 +568,8 @@ export function setupStudio(renderer, scene, camera, { onBackdropUpdate } = {}) 
       galleryWall.setNeighborsOpen(show, immediate)
     },
     updateBackdrop(dt, immediate) {
-      return galleryWall.update(dt, immediate)
+      // Keep the hidden wall in sync without rendering a door animation in Inspection.
+      return galleryWall.update(dt, immediate || !galleryWall.group.visible)
     },
     dispose() {
       galleryWall.dispose()

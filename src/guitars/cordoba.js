@@ -462,9 +462,9 @@ export function buildCordobaStage() {
   topMesh.receiveShadow = true
   group.add(topMesh)
 
-  // Dark recessed acoustic chamber lining cleanly tucked at z = -0.0046 behind the 4.5mm maple top cap!
-  const chamberBack = new T.Mesh(new T.PlaneGeometry(0.088, 0.120), darkChamberMat)
-  chamberBack.position.set(-0.092, 0.074, -TOP_THICK + 0.0002)
+  // Cover all three ports while keeping the lining inside the curved upper bout.
+  const chamberBack = new T.Mesh(new T.PlaneGeometry(0.054, 0.098), darkChamberMat)
+  chamberBack.position.set(-0.091, 0.074, -TOP_THICK + 0.0002)
   group.add(chamberBack)
   // Subtle warm spruce internal acoustic brace glimpsed inside the dark chamber
   const brace = new T.Mesh(new T.BoxGeometry(0.068, 0.005, 0.002), spruceInteriorMat)

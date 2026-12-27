@@ -116,6 +116,25 @@ shot starts from the current pose, even mid-transition. Reduced motion skips
 the interpolation. With `?stats`, `window.guitarStats()` reports the selected
 `view` and whether the camera is `transitioning`.
 
+## Studio lighting
+
+Click or tap the lighting control to cycle through Obsidian, Eclipse, Luthier
+and Inspection. Press **I** to switch between Inspection and the previous
+studio, even after changing guitars. With `?stats`, `window.guitarStats()`
+reports the preset key in `lighting` (`showroom` for Luthier) and whether
+film effects are active in `optics`.
+
+The three studio presets use the selected guitar's entry in `lightingByModel`
+in `src/viewer/studio.js`. Light intensities are multipliers. The environment
+rotates by `yaw` degrees, or `eclipseYaw` for Eclipse's coloured panels.
+This keeps one cached reflection map per preset across the whole collection.
+After tuning Obsidian, regenerate both sets of static images below.
+
+Inspection uses the same white light sources and grey background for every
+guitar. Linear tone mapping keeps detail in dark hardware. The gallery,
+floor, bloom and film effects are hidden, while the scene keeps its usual
+depth buffer and antialiasing.
+
 ## Static view
 
 The catalogue, selection and deep links load before the 3D stage. A WebGL2

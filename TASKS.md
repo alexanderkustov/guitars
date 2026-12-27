@@ -10,7 +10,7 @@
 - [x] [GTR-06 — Generate actual guitar thumbnails](#gtr-06--generate-actual-guitar-thumbnails)
 - [x] [GTR-07 — Improve the collection browser](#gtr-07--improve-the-collection-browser)
 - [x] [GTR-08 — Add cinematic camera presets](#gtr-08--add-cinematic-camera-presets)
-- [ ] [GTR-09 — Introduce model-specific studio lighting](#gtr-09--introduce-model-specific-studio-lighting)
+- [x] [GTR-09 — Introduce model-specific studio lighting](#gtr-09--introduce-model-specific-studio-lighting)
 - [x] [GTR-13 — Add interactive component hotspots](#gtr-13--add-interactive-component-hotspots)
 - [ ] [GTR-14 — Build a collection overview](#gtr-14--build-a-collection-overview)
 - [ ] [GTR-15 — Add guitar history and provenance](#gtr-15--add-guitar-history-and-provenance)

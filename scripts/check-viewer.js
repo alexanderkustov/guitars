@@ -142,6 +142,35 @@ async function checkHotspots(page, shot, home) {
   assert.ok(await page.locator('#hotspots').isHidden())
 }
 
+async function checkLighting(page, shot) {
+  await page.click('#cycle-studio')
+  assert.equal(await page.textContent('#studio-label'), 'Eclipse')
+  const eclipse = await shot()
+
+  // Enter Inspection on the PGM301, then return to the Iceman while it is active.
+  await page.click('#next')
+  await page.waitForURL(/guitar=pgm301/)
+  await page.keyboard.press('i')
+  await page.click('#prev')
+  await page.waitForURL(/guitar=ict700/)
+  assert.equal(await page.textContent('#studio-label'), 'Inspection')
+  assert.equal(await page.evaluate(() => window.guitarStats().optics), false)
+  const inspection = await shot()
+  assert.ok(!inspection.equals(eclipse))
+
+  await page.keyboard.press('i')
+  assert.equal(await page.textContent('#studio-label'), 'Eclipse')
+  assert.equal(await page.evaluate(() => window.guitarStats().optics), true)
+  assert.ok((await shot()).equals(eclipse), 'restores Eclipse with the current guitar’s lighting')
+
+  await page.click('#cycle-studio')
+  assert.equal(await page.textContent('#studio-label'), 'Luthier')
+  await page.click('#cycle-studio')
+  assert.ok((await shot()).equals(inspection), 'Inspection looks the same from either preset')
+  await page.click('#cycle-studio')
+  assert.equal(await page.textContent('#studio-label'), 'Obsidian')
+}
+
 async function checkViewer(page, url) {
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
@@ -197,10 +226,7 @@ async function checkViewer(page, url) {
   await page.keyboard.press('ArrowLeft')
   await page.waitForURL(/guitar=ict700/)
   await page.click('#neighbors')
-  for (const light of ['Eclipse', 'Luthier', 'Inspection', 'Obsidian']) {
-    await page.click('#cycle-studio')
-    assert.equal(await page.textContent('#studio-label'), light)
-  }
+  await checkLighting(page, shot)
 
   await page.click('.swatch-btn[aria-label*="Kiesel"]')
   await page.click('#hotspots-toggle')
@@ -258,6 +284,11 @@ async function checkTouch(browser, url) {
   assert.ok(!(await shot()).equals(front), 'one finger rotates the guitar')
   await page.tap('#reset-view')
   assert.ok((await shot()).equals(front), 'reset works on touchscreens')
+  for (const light of ['Eclipse', 'Luthier', 'Inspection', 'Obsidian']) {
+    await page.tap('#cycle-studio')
+    assert.equal(await page.textContent('#studio-label'), light)
+  }
+  assert.ok((await shot()).equals(front), 'cycling lights on touch restores the original studio')
   const fingers = spread => [{ x: 145 - spread, y: 350, id: 0 }, { x: 225 + spread, y: 350, id: 1 }]
   await touch('touchStart', fingers(0))
   await touch('touchMove', fingers(40))
