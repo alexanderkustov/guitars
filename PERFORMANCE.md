@@ -229,3 +229,31 @@ Mac and Chromium version gave the following results.
 
 The longest intervals still occur during model loading. Warm navigation
 stayed below 18 ms per frame on both profiles in this run.
+
+## Offloaded procedural texture generation
+
+Shared PBR micro-surface/wood maps (`src/lib/materials.js`) and the heaviest
+model-specific procedural finishes (Richardson Cutlass Buckeye Burl & Alder back,
+Godin ACS Cedar & Mahogany, Ibanez LHM1 Flamed Maple & Nyatoh, Les Paul BFG
+Cherry & Mahogany, Córdoba Stage Wine Burst & Mahogany, and Iceman Rosewood)
+live as pure, Three.js-free recipes in `src/lib/proceduralTextures.js`.
+
+`loadInstrument()` calls `prewarmInstrumentTextures(id)` in
+`src/lib/textureForge.js`, which dispatches missing recipes to a module Web
+Worker pool (`src/lib/textureWorker.js`) using `OffscreenCanvas` and transfers
+the resulting `ImageBitmap`s zero-copy back to the main thread. Builders remain
+synchronous and consume prewarmed bitmaps immediately, falling back cleanly to
+synchronous main-thread generation when `Worker` or `OffscreenCanvas` is
+unavailable.
+
+Main-thread build time comparison on Apple M5 / Chromium 151 (shared materials
+warm for per-guitar rows):
+
+| Target | Before (ms) | After Worker prewarm (ms) | Reduction |
+| --- | ---: | ---: | ---: |
+| Shared `materials.js` set (9 recipes) | 225.3 | 0.2 | −99.9% |
+| `richardson-cutlass-6` | 1289.7 | 177.6 | −86% |
+| `godin-acs` | 307.5 | 90.8 | −70% |
+| `lhm1` | 264.4 | 190.4 | −28% |
+| `les-paul-bfg` | 204.1 | 113.0 | −45% |
+| `cordoba-stage` | 127.9 | 14.4 | −89% |

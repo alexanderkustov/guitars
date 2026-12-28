@@ -83,6 +83,7 @@ export function buildFretboard({
   widthAtY,
   surfaceZ,
   baseZ,
+  bassInsetAtY = null,
   sideBottomZ = 0,
   endCapW,
   endCapDepth = 0.0022,
@@ -110,6 +111,8 @@ export function buildFretboard({
   sideDotDoubleSpacing = 0.0028
 }) {
   const fbGroup = new T.Group()
+  // Some cutaway boards taper to partial frets on the treble side.
+  const inset = y => bassInsetAtY?.(y) ?? 0
 
   // Radiused playing surface
   const fbPos = []
@@ -119,11 +122,12 @@ export function buildFretboard({
     const ty = j / segY
     const y = T.MathUtils.lerp(yStart, yEnd, ty)
     const halfW = widthAtY(y) * 0.5
+    const left = -halfW + inset(y)
     for (let i = 0; i <= segX; i++) {
       const u = i / segX
-      const x = T.MathUtils.lerp(-halfW, halfW, u)
+      const x = T.MathUtils.lerp(left, halfW, u)
       fbPos.push(x, y, surfaceZ(x))
-      fbUV.push(u, ty * uvScaleY)
+      fbUV.push(bassInsetAtY ? (x + halfW) / (2 * halfW) : u, ty * uvScaleY)
     }
   }
   const stride = segX + 1
@@ -147,22 +151,28 @@ export function buildFretboard({
 
   // Tapered fretboard side walls
   for (const s of [-1, 1]) {
-    const sPos = []
-    for (let i = 0; i <= 1; i++) {
-      const y = i === 0 ? yStart : yEnd
-      const x = s * widthAtY(y) * 0.5
+    const sPos = [], indices = []
+    const segments = s < 0 && bassInsetAtY ? segY : 1
+    for (let i = 0; i <= segments; i++) {
+      const y = T.MathUtils.lerp(yStart, yEnd, i / segments)
+      const x = s * widthAtY(y) * 0.5 + (s < 0 ? inset(y) : 0)
       sPos.push(x, y, surfaceZ(x), x, y, sideBottomZ)
+      if (i === segments) break
+      const a = i * 2
+      if (s > 0) indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2)
+      else indices.push(a + 1, a, a + 2, a + 3, a + 1, a + 2)
     }
     const sGeo = new T.BufferGeometry()
     sGeo.setAttribute('position', new T.Float32BufferAttribute(sPos, 3))
-    sGeo.setIndex(s > 0 ? [0, 1, 2, 1, 3, 2] : [1, 0, 2, 3, 1, 2])
+    sGeo.setIndex(indices)
     sGeo.computeVertexNormals()
     fbGroup.add(new T.Mesh(sGeo, material))
   }
 
   // Body-end cap
-  const fbCap = new T.Mesh(new T.BoxGeometry(endCapW ?? widthAtY(yStart), endCapDepth, endCapHeight), material)
-  fbCap.position.set(0, yStart, endCapCenterZ)
+  const trim = inset(yStart)
+  const fbCap = new T.Mesh(new T.BoxGeometry((endCapW ?? widthAtY(yStart)) - trim, endCapDepth, endCapHeight), material)
+  fbCap.position.set(trim / 2, yStart, endCapCenterZ)
   fbGroup.add(fbCap)
 
   // Curved fret wires + optional face and side dots
@@ -178,9 +188,10 @@ export function buildFretboard({
   for (let n = 1; n <= frets; n++) {
     const fy = fretY(n)
     const halfW = widthAtY(fy) * 0.5 - fretInset
+    const left = -halfW + inset(fy)
     const pts = []
     for (let k = 0; k <= fretSamples; k++) {
-      const x = T.MathUtils.lerp(-halfW, halfW, k / fretSamples)
+      const x = T.MathUtils.lerp(left, halfW, k / fretSamples)
       pts.push(new T.Vector3(x, fy, surfaceZ(x) + fretLift))
     }
     fbGroup.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), fretSamples + 2, fretRadius, 8, false), fretMat))

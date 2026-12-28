@@ -141,41 +141,60 @@ function stratBellyLift(x, y) {
 // 3. PROCEDURAL TEXTURES (CAR METALLIC / VINTAGE WHITE, AMBER MAPLE, CBS DECAL)
 // ============================================================================
 
-function createStratBodyFinishTexture(variant) {
+// A fine, mipmapped normal field scatters the metallic base reflections.
+// Its grain disappears with distance, leaving the clear lacquer smooth.
+function metallicFlakes() {
+  const size = 128
+  const pixels = new Uint8Array(size * size * 4)
+  const rand = mulberry32(197101)
+  for (let i = 0; i < pixels.length; i += 4) {
+    pixels[i] = rand() * 256
+    pixels[i + 1] = rand() * 256
+    pixels[i + 2] = pixels[i + 3] = 255
+  }
+  const map = new T.DataTexture(pixels, size, size)
+  map.wrapS = map.wrapT = T.RepeatWrapping
+  map.repeat.set(10, 14)
+  map.magFilter = T.LinearFilter
+  map.minFilter = T.LinearMipmapLinearFilter
+  map.generateMipmaps = true
+  map.anisotropy = 4
+  map.needsUpdate = true
+  return map
+}
+
+function candyAppleRed(lacquer) {
+  const paint = new T.MeshPhysicalMaterial({
+    color: 0xfff5e6, metalness: 0.62, roughness: 0.405,
+    normalMap: metallicFlakes(), normalScale: new T.Vector2(0.09, 0.09),
+    clearcoat: 1, clearcoatRoughness: 0.085,
+    clearcoatNormalMap: lacquer.normalMap, clearcoatNormalScale: new T.Vector2(0.07, 0.07)
+  })
+  // Tint light returning from the metal before adding neutral clearcoat glints.
+  // At grazing angles the longer path through the dye deepens the red.
+  paint.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <transmission_fragment>', `
+      #include <transmission_fragment>
+      float grazing = 1.0 - saturate(dot(nonPerturbedNormal, geometryViewDir));
+      vec3 dye = vec3(0.75, 0.009, 0.016) * exp(-vec3(1.7, 3.7, 2.6) * grazing);
+      totalDiffuse *= dye;
+      totalSpecular *= dye;
+    `)
+  }
+  return paint
+}
+
+function vintageWhiteTexture() {
   const w = 1024, h = 1024
   const canvas = document.createElement('canvas')
   canvas.width = w; canvas.height = h
   const ctx = canvas.getContext('2d')
-  const rand = mulberry32(variant === 'red' ? 197101 : 197102)
-
-  if (variant === 'red') {
-    // Deep Luminous Candy Apple Red Metallic (calibrated from user's photos — pure deep ruby-cherry!)
-    const grad = ctx.createRadialGradient(w * 0.50, h * 0.48, w * 0.06, w * 0.50, h * 0.50, w * 0.65)
-    grad.addColorStop(0.0, '#c20a1c')
-    grad.addColorStop(0.55, '#9d0513')
-    grad.addColorStop(1.0, '#6e020b')
-    ctx.fillStyle = grad
-    ctx.fillRect(0, 0, w, h)
-
-    // Fine shimmering metallic silver-gold basecoat micro-flake under translucent candy red coat!
-    for (let i = 0; i < 16000; i++) {
-      const fx = rand() * w, fy = rand() * h
-      const lum = rand()
-      ctx.fillStyle = lum > 0.65
-        ? `rgba(255, 110, 110, ${0.06 + rand() * 0.10})`
-        : `rgba(70, 0, 8, ${0.05 + rand() * 0.08})`
-      ctx.fillRect(fx, fy, 1.2, 1.2)
-    }
-  } else {
-    // Iconic Yngwie Malmsteen Gloss Vintage White (warm creamy buttercream-vanilla from daylight photo!)
-    const grad = ctx.createRadialGradient(w * 0.50, h * 0.48, w * 0.06, w * 0.50, h * 0.50, w * 0.65)
-    grad.addColorStop(0.0, '#f5e5be')
-    grad.addColorStop(0.58, '#f1e1b2')
-    grad.addColorStop(1.0, '#ebd7a6')
-    ctx.fillStyle = grad
-    ctx.fillRect(0, 0, w, h)
-  }
-
+  const grad = ctx.createRadialGradient(w * 0.50, h * 0.48, w * 0.06, w * 0.50, h * 0.50, w * 0.65)
+  grad.addColorStop(0.0, '#f5e5be')
+  grad.addColorStop(0.58, '#f1e1b2')
+  grad.addColorStop(1.0, '#ebd7a6')
+  ctx.fillStyle = grad
+  ctx.fillRect(0, 0, w, h)
   const tex = new T.CanvasTexture(canvas)
   tex.colorSpace = T.SRGBColorSpace
   tex.anisotropy = 8
@@ -327,7 +346,6 @@ function buildFenderYjmStrat(variant = 'red') {
   group.rotation.set(0.04, -0.18, 0)
   group.position.y = -0.055
 
-  const bodyTex = createStratBodyFinishTexture(variant)
   const mapleFrontTex = createAmberMapleTexture(false, variant)
   const mapleBackTex = createAmberMapleTexture(true, variant)
   const cbsDecalTex = fenderDecal()
@@ -375,13 +393,11 @@ function buildFenderYjmStrat(variant = 'red') {
     ? new T.MeshStandardMaterial({ map: dimarzioTopTex, roughness: 0.28 })
     : null
 
-  // Body Finish Material (Metallic Candy Apple Red OR Gloss Vintage White!)
-  const bodyMat = new T.MeshPhysicalMaterial({
-    map: bodyTex,
-    roughness: isRed ? 0.26 : 0.32,
-    metalness: isRed ? 0.18 : 0.0,
+  const bodyMat = isRed ? candyAppleRed(lacquerMicro) : new T.MeshPhysicalMaterial({
+    map: vintageWhiteTexture(),
+    roughness: 0.32,
     clearcoat: 1.0,
-    clearcoatRoughness: isRed ? 0.075 : 0.095,
+    clearcoatRoughness: 0.095,
     clearcoatNormalMap: lacquerMicro.normalMap,
     clearcoatNormalScale: new T.Vector2(0.07, 0.07),
     ior: 1.5

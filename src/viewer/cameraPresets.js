@@ -51,7 +51,7 @@ const landmarks = {
     pickups: [-28, -109], bridge: [-163, 108, 56, 5]
   },
   'cordoba-stage': {
-    body: [-314, 159, 358], head: [494, 663, 0, 96], piezoY: -156, bridge: [-164, 196, 42]
+    body: [-318, 158, 354], head: [494, 663, 0, 96], piezoY: -156, bridge: [-164, 180, 42]
   },
   'godin-acs': {
     body: [-314, 168, 380], head: [490, 662, 0, 122], piezoY: -158, bridge: [-167, 188, 40]

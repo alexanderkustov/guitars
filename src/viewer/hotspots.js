@@ -167,9 +167,9 @@ const configs = {
       body: [-94, -84, 2],
       pickups: [10, -156, 13],
       bridge: [-64, -165, 7],
-      controls: [104, -147, 13]
+      controls: [120, -156, 16]
     },
-    controlsBox: [104, -147, 11, 74, 118]
+    controlsBox: [112, -156, 11, 74, 126]
   },
   'godin-acs': {
     anchors: {

@@ -5,6 +5,46 @@ import { createNoise2D } from '../src/lib/materials.js'
 import { createQuality, pixelRatio } from '../src/viewer/quality.js'
 import { createModelCache } from '../src/viewer/modelCache.js'
 import { optimizeModel } from '../src/viewer/optimizeModel.js'
+import { rgBody, tiltHeelLift } from '../src/lib/rgBody.js'
+import { traceStageOutline } from '../src/lib/cordobaProfile.js'
+
+test('Stage Edge Burst outline fits the body and both bouts including the edge roll', () => {
+  const outline = new T.Shape()
+  traceStageOutline(outline)
+  const points = outline.getPoints(100)
+  const bounds = new T.Box2().setFromPoints(points)
+  const upper = new T.Box2().setFromPoints(points.filter(p => p.y > 0))
+  const waist = new T.Box2().setFromPoints(points.filter(p => Math.abs(p.y + 22) < 0.1))
+  const width = box => Math.round(box.max.x - box.min.x + 2 * 2)
+  assert.equal(width(upper), 270)
+  assert.equal(width(waist), 226)
+  assert.equal(width(bounds), 352)
+  assert.equal(bounds.max.y - bounds.min.y + 2 * 1.75, 457)
+})
+
+test('RG550 heel supports the tilted plate and rolls smoothly into the back', () => {
+  const body = new T.Mesh(rgBody(0.044, false))
+  const ray = new T.Raycaster(new T.Vector3(), new T.Vector3(0, 0, 1))
+  function rearLift(x, y) {
+    ray.ray.origin.set(x, y, -0.1)
+    const hit = ray.intersectObject(body)[0]
+    assert.ok(hit, `missing body under hardware at ${x}, ${y}`)
+    return hit.point.z + 0.044
+  }
+  for (const x of [-0.019, 0.019]) {
+    for (const y of [0.044, 0.096]) {
+      assert.ok(Math.abs(rearLift(x, y) - tiltHeelLift(x, y)) < 0.0001)
+    }
+  }
+  const heights = [0, 0.010, 0.020, 0.030, 0.040, 0.050].map(y => rearLift(0, y))
+  const rises = heights.slice(1).map((height, i) => height - heights[i])
+  assert.ok(rises[0] > 0 && rises[0] < rises[1] && rises[1] < rises[2])
+  // The centerline finishes curving 25 mm above the origin.
+  assert.ok(Math.abs(rises[3] - rises[4]) < 0.0001)
+  for (const x of [-0.0165, 0.0165]) {
+    assert.ok(rearLift(x, -0.095) > 0.006, 'clearance behind each spring')
+  }
+})
 
 test('sustained misses lower quality, recovery is slower and respects the device ceiling', () => {
   for (const compact of [true, false]) {

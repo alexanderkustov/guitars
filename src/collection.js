@@ -408,7 +408,7 @@ export const instruments = [
     strings: 6,
     shape: 'strat',
     finish: 'Candy Apple Red',
-    swatch: 'linear-gradient(135deg, #de1529 0%, #9c0716 62%, #55030b 100%)',
+    swatch: 'linear-gradient(135deg, #800512 0%, #eb2530 32%, #ad0613 56%, #57030a 100%)',
     tags: ['6-string', 'Scalloped', 'SSS'],
     load: () => import('./guitars/fenderYjm.js').then(m => m.buildFenderYjmRed()),
     summary: 'Yngwie Malmsteen · MIJ',
@@ -551,13 +551,13 @@ export const instruments = [
   },
   {
     id: 'cordoba-stage',
-    name: 'Córdoba Stage · Wine Burst',
+    name: 'Córdoba Stage · Edge Burst',
     manufacturer: 'Córdoba',
     category: 'nylon',
     strings: 6,
     shape: 'nylon',
-    finish: 'Wine Burst',
-    swatch: 'radial-gradient(circle at 48% 58%, #9e2f36 0%, #5d1322 52%, #19050b 100%)',
+    finish: 'Edge Burst',
+    swatch: 'radial-gradient(circle at 48% 58%, #d98546 0%, #aa4827 52%, #210b09 100%)',
     tags: ['Nylon', 'Thinline', 'Piezo'],
     load: () => import('./guitars/cordoba.js').then(m => m.buildCordobaStage()),
     summary: 'Córdoba Stage · Thinline Nylon',
@@ -566,7 +566,7 @@ export const instruments = [
     factory: {
       scaleLengthMm: 650,
       fretCount: 22,
-      materials: { body: 'Mahogany', top: 'Spruce + Flamed Maple', neck: 'Mahogany', fretboard: 'Pau Ferro' },
+      materials: { body: 'Mahogany', top: 'Solid spruce with flame maple veneer', neck: 'Mahogany', fretboard: 'Pau Ferro' },
       bridge: { type: 'tie-block', model: 'Pau Ferro classical tie-block' },
       pickups: {
         configuration: 'piezo + body sensors',
@@ -578,11 +578,11 @@ export const instruments = [
     modifications: null,
     describe: ({ body, top, neck, fretboard, fretCount, bridge, pickups }) => [
       ['Model & Style', 'Córdoba Stage · Chambered thinline nylon hybrid'],
-      ['Top & Soundholes', `${top} Garnet Burst · 3 arch sound ports`],
-      ['Body & Back', `40mm (1.5") chambered ${body} · Set-in heel · 9V box`],
+      ['Top & Soundholes', `${top} · Edge Burst · 3 arch sound ports`],
+      ['Body & Back', `38mm (1.5") chambered ${body} · Set-in heel · 9V box`],
       ['Neck & Board', `Fusion ${neck} · 16"R ${fretboard} · ${fretCount} frets · 48mm bone nut`],
       ['Headstock', 'Slotted Pau Ferro · Pearloid Arches · Gold/Black tuners'],
-      ['Bridge', `${bridge.model} · Mosaic strip · Bone saddle`],
+      ['Bridge', `${bridge.model} · Bone saddle`],
       ['Electronics', `${pickupName(pickups.piezo)} + ${pickups.body.model} · Vol · EQ · Body Blend`]
     ]
   },

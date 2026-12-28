@@ -6,9 +6,10 @@ import { INSTRUMENT_RECIPES, SHARED_RECIPE_KEYS, runRecipe } from './proceduralT
 // transferred ImageBitmaps (or fall back to synchronous main-thread generation
 // if called directly without prewarming or when Workers are unavailable).
 
-let worker = null
+const workers = []
 let workerFailed = false
 let nextRequestId = 1
+let nextWorkerIdx = 0
 
 const pending = new Map() // requestId -> { key, resolve }
 const inflight = new Map() // key -> Promise<void>
@@ -19,12 +20,9 @@ function canUseWorker() {
   return !workerFailed && typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined'
 }
 
-function failWorker() {
+function failWorkers() {
   workerFailed = true
-  if (worker) {
-    worker.terminate()
-    worker = null
-  }
+  while (workers.length) workers.pop().terminate()
   for (const { key, resolve } of pending.values()) {
     inflight.delete(key)
     resolve()
@@ -34,25 +32,30 @@ function failWorker() {
 
 function getWorker() {
   if (!canUseWorker()) return null
-  if (worker) return worker
-  try {
-    worker = new Worker(new URL('./textureWorker.js', import.meta.url), { type: 'module' })
-    worker.onmessage = ({ data }) => {
-      const req = pending.get(data.id)
-      if (!req) return
-      pending.delete(data.id)
-      inflight.delete(req.key)
-      if (!data.error && data.bitmaps) {
-        ready.set(req.key, data.bitmaps)
+  const cores = typeof navigator !== 'undefined' ? (navigator.hardwareConcurrency || 2) : 2
+  const poolSize = cores >= 4 ? 2 : 1
+  if (workers.length < poolSize) {
+    try {
+      const w = new Worker(new URL('./textureWorker.js', import.meta.url), { type: 'module' })
+      w.onmessage = ({ data }) => {
+        const req = pending.get(data.id)
+        if (!req) return
+        pending.delete(data.id)
+        inflight.delete(req.key)
+        if (!data.error && data.bitmaps) {
+          ready.set(req.key, data.bitmaps)
+        }
+        req.resolve()
       }
-      req.resolve()
+      w.onerror = () => failWorkers()
+      workers.push(w)
+      return w
+    } catch {
+      failWorkers()
+      return null
     }
-    worker.onerror = () => failWorker()
-    return worker
-  } catch {
-    failWorker()
-    return null
   }
+  return workers[nextWorkerIdx++ % workers.length]
 }
 
 export function markSharedRecipeBuilt(key) {
@@ -94,10 +97,7 @@ export function consumeRecipeSources(key) {
 }
 
 export function disposeTextureWorker() {
-  if (worker) {
-    worker.terminate()
-    worker = null
-  }
+  while (workers.length) workers.pop().terminate()
   for (const bitmaps of ready.values()) {
     for (const bmp of Object.values(bitmaps)) bmp?.close?.()
   }

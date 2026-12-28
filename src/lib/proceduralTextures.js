@@ -1,3 +1,5 @@
+import { traceStageOutline } from './cordobaProfile.js'
+
 // Pure procedural texture recipes with zero Three.js or DOM dependencies.
 // Runs identically inside a Web Worker (via OffscreenCanvas) or synchronously
 // on the main thread (via HTMLCanvasElement) as a graceful fallback.
@@ -1229,68 +1231,53 @@ function generateBfgMahogany() {
   }
 }
 
-// --- Córdoba Stage (Wine Burst Flamed Top + Chambered Mahogany) ---
-function generateCordobaWineBurst() {
-  const w = 1024, h = 1024
-  const dCanvas = makeCanvas(w, h)
-  const ctx = dCanvas.getContext('2d')
-  const hCanvas = makeCanvas(w, h)
-  const hCtx = hCanvas.getContext('2d')
+// --- Córdoba Stage, bookmatched flame maple over spruce ---
+function generateCordobaEdgeBurst() {
+  const w = 1024, h = 1280
+  const map = makeCanvas(w, h)
+  const ctx = map.getContext('2d')
+  const pixels = ctx.createImageData(w, h)
   const rand = mulberry32(65022)
+  const grain = createNoise2D(6571, 64)
+  const curl = createNoise2D(6572, 64)
 
-  const rad = ctx.createRadialGradient(w * 0.50, h * 0.56, w * 0.05, w * 0.50, h * 0.54, w * 0.54)
-  rad.addColorStop(0.00, '#a62632')
-  rad.addColorStop(0.32, '#861b26')
-  rad.addColorStop(0.62, '#500d17')
-  rad.addColorStop(0.84, '#21060b')
-  rad.addColorStop(1.00, '#0c0305')
-  ctx.fillStyle = rad
-  ctx.fillRect(0, 0, w, h)
-
-  hCtx.fillStyle = '#808080'
-  hCtx.fillRect(0, 0, w, h)
-
-  for (let y = 0; y < h; y += 2) {
-    const waveL = Math.sin(y * 0.11) * 0.52 + Math.sin(y * 0.24 + 1.1) * 0.30 + Math.cos(y * 0.05) * 0.18
-    const waveR = Math.sin(y * 0.108 + 0.5) * 0.52 + Math.sin(y * 0.235 + 2.2) * 0.30 + Math.cos(y * 0.052 + 1.2) * 0.18
-    for (let side = 0; side < 2; side++) {
-      const val = side === 0 ? waveL : waveR
-      const x0 = side === 0 ? 0 : w / 2
-      const bw = w / 2
-      const bend = Math.sin(y * 0.02 + side * 1.4) * 8
-      ctx.strokeStyle = val > 0
-        ? `rgba(255, 182, 162, ${val * 0.14})`
-        : `rgba(12, 2, 4, ${-val * 0.28})`
-      ctx.lineWidth = 2.4
-      ctx.beginPath()
-      ctx.moveTo(x0, y)
-      ctx.quadraticCurveTo(x0 + bw * 0.5, y + bend, x0 + bw, y + (side === 0 ? -3 : 3))
-      ctx.stroke()
-
-      const hv = Math.round(128 + val * 26)
-      hCtx.strokeStyle = `rgb(${hv},${hv},${hv})`
-      hCtx.lineWidth = 2.2
-      hCtx.stroke()
+  // Both halves follow the same wandering figure, with slight variation
+  // between the adjacent slices. The flame opens into a V near the shoulders.
+  for (let y = 0; y < h; y++) {
+    const v = y / h
+    const sweep = 0.008 + 0.058 * smoothstep(v, 0.38, 1)
+    for (let x = 0; x < w; x++) {
+      const u = Math.abs(x / w - 0.5) * 2
+      const warp = curl(u * 0.075, v * 0.26) - 0.5
+      const t = v - u * sweep + warp * 0.013 + (x < w / 2 ? 0.0012 : 0)
+      const figure = curl(u * 0.064, t * 2.8, 3)
+      const fine = curl(u * 0.22, t * 7.1)
+      const fiber = grain(u * 3.5 + warp * 0.03, v * 0.14, 2)
+      const value = (figure - 0.5) * 1.16 + (fine - 0.5) * 0.42 +
+        (fiber - 0.5) * 0.31 + (rand() - 0.5) * 0.14
+      const i = 4 * (y * w + x)
+      pixels.data[i] = 182 + value * 198
+      pixels.data[i + 1] = 80 + value * 151
+      pixels.data[i + 2] = 46 + value * 82
+      pixels.data[i + 3] = 255
     }
   }
+  ctx.putImageData(pixels, 0, 0)
 
-  for (let i = 0; i < 600; i++) {
-    const x = rand() * w
-    ctx.strokeStyle = rand() > 0.4 ? `rgba(14, 2, 4, ${0.04 + rand() * 0.08})` : `rgba(255, 200, 180, ${0.02 + rand() * 0.04})`
-    ctx.lineWidth = 0.7 + rand() * 1.3
-    ctx.beginPath()
-    ctx.moveTo(x, 0)
-    ctx.bezierCurveTo(x + (rand() - 0.5) * 12, h * 0.33, x + (rand() - 0.5) * 12, h * 0.66, x, h)
+  // Spray successive translucent passes inwards from the rim. The canvas
+  // starts at the tail, matching the unflipped UVs on both rendering paths.
+  ctx.scale(w / 352, h / 457)
+  ctx.translate(176, 305.5)
+  ctx.beginPath()
+  traceStageOutline(ctx)
+  ctx.lineJoin = 'round'
+  for (let r = 40; r > 0; r--) {
+    ctx.strokeStyle = r > 19 ? '#481106' : '#100609'
+    ctx.globalAlpha = 0.23 * (1 - r / 40) ** 2
+    ctx.lineWidth = 2 * r
     ctx.stroke()
   }
-
-  ctx.fillStyle = 'rgba(15, 2, 4, 0.18)'
-  ctx.fillRect(w / 2 - 0.8, 0, 1.6, h)
-
-  return {
-    map: dCanvas,
-    normalMap: heightCanvasToNormalCanvas(hCanvas, 1.15, false)
-  }
+  return { map }
 }
 
 function generateCordobaMahogany() {
@@ -1303,11 +1290,11 @@ function generateCordobaMahogany() {
   const rCtx = rCanvas.getContext('2d')
   const rand = mulberry32(44812)
 
-  ctx.fillStyle = '#471e16'
+  ctx.fillStyle = '#bf8050'
   ctx.fillRect(0, 0, w, h)
   hCtx.fillStyle = '#888888'
   hCtx.fillRect(0, 0, w, h)
-  rCtx.fillStyle = '#525252'
+  rCtx.fillStyle = '#bdbdbd'
   rCtx.fillRect(0, 0, w, h)
 
   for (let i = 0; i < 420; i++) {
@@ -1315,10 +1302,10 @@ function generateCordobaMahogany() {
     const width = 1.5 + rand() * 12
     const pick = rand()
     ctx.strokeStyle = pick < 0.5
-      ? `rgba(38, 13, 9, ${0.14 + rand() * 0.22})`
+      ? `rgba(111, 51, 20, ${0.04 + rand() * 0.09})`
       : pick < 0.82
-        ? `rgba(104, 46, 30, ${0.10 + rand() * 0.18})`
-        : `rgba(148, 74, 46, ${0.07 + rand() * 0.12})`
+        ? `rgba(196, 121, 60, ${0.10 + rand() * 0.18})`
+        : `rgba(255, 194, 112, ${0.07 + rand() * 0.12})`
     ctx.lineWidth = width
     ctx.beginPath()
     ctx.moveTo(x, 0)
@@ -1328,7 +1315,7 @@ function generateCordobaMahogany() {
 
   for (let i = 0; i < 12000; i++) {
     const px = rand() * w, py = rand() * h, len = 4 + rand() * 24, pw = 0.6 + rand() * 1.1
-    const a = 0.18 + rand() * 0.34
+    const a = 0.035 + rand() * 0.12
     ctx.fillStyle = `rgba(22, 7, 5, ${a})`
     ctx.fillRect(px, py, pw, len)
     hCtx.fillStyle = `rgba(34, 34, 34, ${a})`
@@ -1339,7 +1326,7 @@ function generateCordobaMahogany() {
 
   return {
     map: dCanvas,
-    normalMap: heightCanvasToNormalCanvas(hCanvas, 2.0, true),
+    normalMap: heightCanvasToNormalCanvas(hCanvas, 0.55, true),
     roughnessMap: rCanvas
   }
 }
@@ -1432,7 +1419,7 @@ export const RECIPES = {
   'lhm1:nyatohBack': generateLhm1NyatohBack,
   'bfg:cherryTop': generateBfgCherryTop,
   'bfg:mahogany': generateBfgMahogany,
-  'cordoba:wineBurst': generateCordobaWineBurst,
+  'cordoba:edgeBurst': generateCordobaEdgeBurst,
   'cordoba:mahogany': generateCordobaMahogany,
   'iceman:rosewood': generateIcemanRosewood
 }
@@ -1456,7 +1443,7 @@ export const INSTRUMENT_RECIPES = {
     'lacquer', 'knurled', 'brushedMetal', 'pebbled',
     'richardson:body', 'richardson:roastedBoard', 'richardson:roastedNeck'
   ],
-  'cordoba-stage': ['lacquer', 'brushedMetal', 'wood:rosewood', 'wood:walnut', 'cordoba:wineBurst', 'cordoba:mahogany'],
+  'cordoba-stage': ['lacquer', 'brushedMetal', 'wood:rosewood', 'wood:walnut', 'cordoba:edgeBurst', 'cordoba:mahogany'],
   'godin-acs': ['brushedMetal', 'wood:rosewood', 'wood:ebony', 'godin:cedarTop', 'godin:mahogany']
 }
 
