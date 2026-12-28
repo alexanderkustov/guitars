@@ -280,6 +280,7 @@ function renderCatalogGrid() {
 
 function setCatalogOpen(open, focusSearch = false) {
   if (open) {
+    swatchTip.hidden = true;
     dismissBootSplash();
     cameraViews.hidePopover?.();
   }
@@ -320,20 +321,25 @@ function renderFacts(entry) {
     if (typeof scale === 'object') length = `${inches(scale.bass)}″–${inches(scale.treble)}″`;
     else length = entry.category === 'nylon' ? `${scale} mm` : `${inches(scale)}″`;
   }
+  const configuration = pickups && filterLabel('pickups', pickups.configuration);
   const facts = [
     type, length && `${length} scale`,
-    entry.tuning?.name || (fretCount && `${fretCount} frets`),
-    pickups && filterLabel('pickups', pickups.configuration)
+    entry.tuning?.name || (fretCount && `${fretCount} frets`)
   ].filter(Boolean);
+  // A reference to the labelled list only announces its label in some browsers.
+  document.getElementById('stage-summary').textContent = [
+    entry.summary, facts.join(', '), configuration && `Pickup configuration ${configuration}`, bridge?.model
+  ].filter(Boolean).join('. ');
+  if (configuration) facts.push(configuration);
   document.getElementById('facts').replaceChildren(...facts.map(text => {
     const item = document.createElement('li');
     item.textContent = text;
     return item;
   }));
-  document.getElementById('stage-summary').textContent = [entry.summary, bridge?.model].filter(Boolean).join('. ');
 }
 
 function updateStage(step = 0) {
+  swatchTip.hidden = true;
   const n = collection.length;
   const prevIdx = (current - 1 + n) % n;
   const nextIdx = (current + 1) % n;

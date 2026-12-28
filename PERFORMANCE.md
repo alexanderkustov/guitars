@@ -114,7 +114,9 @@ It fits the selected part to the CSS `#preview` rectangle and moves the camera
 and orbit target together so the part stays centred during rotation. A new
 shot starts from the current pose, even mid-transition. Reduced motion skips
 the interpolation. With `?stats`, `window.guitarStats()` reports the selected
-`view` and whether the camera is `transitioning`.
+`view`, whether the camera is `transitioning` and whether a guitar switch is
+animating (`switching`). Cached neighbors can move directly between the wall
+and the foreground. Uncached instruments keep the static preview while loading.
 
 ## Virtual luthier
 
@@ -192,7 +194,7 @@ both sets of transparent WebPs on a WebGL2-capable machine.
 | Command | Output | When the viewer requests it |
 | --- | --- | --- |
 | `npm run render:fallbacks` | `public/fallbacks/<id>.webp`, 800 × 1920 | Only when the selected guitar needs a static preview |
-| `npm run render:thumbnails` | `public/thumbnails/<id>.webp`, 160 × 384 | As a low-resolution loading poster while a 3D model loads, and when Collection builds the matching cards |
+| `npm run render:thumbnails` | `public/thumbnails/<id>.webp`, 160 × 384 | For loading posters, Collection cards and individual swatch previews on hover or keyboard focus |
 
 Both commands load the procedural builders one at a time with Obsidian
 lighting and an orthographic camera fitted to each instrument's bounds.

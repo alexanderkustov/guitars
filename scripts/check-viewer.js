@@ -142,6 +142,57 @@ async function checkHotspots(page, shot, home) {
   assert.ok(await page.locator('#hotspots').isHidden())
 }
 
+async function checkWallNavigation(page) {
+  // At 1200 × 800 the Iceman is flanked by the yellow RG and the white PGM.
+  const stage = page.locator('#canvas-container')
+  const current = () => new URL(page.url()).searchParams.get('guitar')
+  for (const [x, y] of [[285, 315], [500, 12], [700, 280], [920, 430]]) {
+    await page.mouse.click(x, y) // outer column, upper tier, center, below the case
+    assert.equal(current(), 'ict700')
+  }
+  await page.keyboard.press('i')
+  await page.mouse.click(920, 270)
+  assert.equal(current(), 'ict700', 'hidden wall has no click targets')
+  await page.keyboard.press('i')
+
+  await page.mouse.move(500, 270)
+  assert.equal(await stage.getAttribute('data-neighbor'), 'prev')
+  await page.mouse.down()
+  await page.mouse.move(525, 290, { steps: 3 })
+  await page.mouse.up()
+  assert.equal(current(), 'ict700', 'dragging over a case still rotates the active guitar')
+  await page.click('#reset-view')
+  await page.waitForFunction(() => !window.guitarStats().transitioning)
+  await page.mouse.move(920, 270)
+  assert.equal(await stage.getAttribute('data-neighbor'), 'next')
+  assert.equal(await stage.evaluate(el => getComputedStyle(el).cursor), 'pointer')
+  await page.mouse.click(920, 270)
+  await page.waitForURL(/guitar=pgm301/)
+  assert.equal(await page.evaluate(() => window.guitarStats().switching), false, 'reduced motion skips the transfer')
+  assert.equal(await page.textContent('#model'), 'PGM301')
+  await page.mouse.click(500, 350)
+  await page.waitForURL(/guitar=ict700/)
+
+  // Reverse a wall selection mid-flight, then complete a normal round trip.
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.mouse.click(920, 270)
+  await page.waitForFunction(() => window.guitarStats().switching)
+  await page.keyboard.press('ArrowLeft')
+  await page.waitForFunction(() => !window.guitarStats().switching)
+  assert.equal(current(), 'ict700')
+  // Observe the start in the same task, even when browser automation is slow.
+  assert.ok(await page.locator('#next').evaluate(button => {
+    button.click()
+    return window.guitarStats().switching
+  }))
+  await page.waitForFunction(() => !window.guitarStats().switching)
+  assert.equal(current(), 'pgm301')
+  await page.mouse.click(500, 350)
+  await page.waitForURL(/guitar=ict700/)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.waitForFunction(() => !window.guitarStats().switching)
+}
+
 async function checkLighting(page, shot) {
   await page.click('#cycle-studio')
   assert.equal(await page.textContent('#studio-label'), 'Eclipse')
@@ -222,6 +273,7 @@ async function checkViewer(page, url) {
   await page.keyboard.press('Escape')
   const heading = page.getByRole('heading', { level: 1, name: ict700.name, exact: true })
   assert.ok(await heading.locator('#model').isVisible())
+  assert.deepEqual(await page.locator('#facts li').allTextContents(), ['6-string', '25.5″ scale', 'C standard', 'HH'])
 
   // Compare the same region of the guitar before and after each interaction.
   const shot = async () => {
@@ -246,6 +298,7 @@ async function checkViewer(page, url) {
   assert.ok((await shot()).equals(front), 'reset restores the initial view')
   await checkCameraViews(page, shot, front)
   await checkHotspots(page, shot, front)
+  await checkWallNavigation(page)
 
   await page.click('#neighbors')
   assert.equal(await page.getAttribute('#neighbors', 'aria-pressed'), 'true')
@@ -358,6 +411,7 @@ async function checkTouch(browser, url) {
   await page.getByRole('button', { name: 'Piezo saddles', exact: true }).tap()
   await page.tap('#prev')
   await page.waitForURL(/guitar=cordoba-stage/)
+  assert.deepEqual(await page.locator('#facts li').allTextContents(), ['Nylon hybrid', '650 mm scale', '22 frets', 'Piezo + body sensors'])
   assert.equal(await page.evaluate(() => window.guitarStats().view), 'pickups')
   await page.tap('#next')
   await page.waitForURL(/guitar=godin-acs/)
@@ -367,6 +421,14 @@ async function checkTouch(browser, url) {
   await page.getByRole('button', { name: 'Pickups', exact: true }).waitFor()
   await page.keyboard.press('Escape')
   assert.ok(await page.locator('#camera-views').isHidden())
+  await page.tap('#reset-view')
+  await touch('touchStart', [{ x: 24, y: 240 }])
+  await touch('touchCancel', [])
+  assert.equal(new URL(page.url()).searchParams.get('guitar'), 'jp7')
+  await page.touchscreen.tap(24, 240)
+  await page.waitForURL(/guitar=godin-acs/)
+  await page.touchscreen.tap(354, 165)
+  await page.waitForURL(/guitar=jp7/)
   await page.close()
 }
 

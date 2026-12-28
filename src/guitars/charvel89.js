@@ -10,7 +10,6 @@ import {
   heightCanvasToNormalTexture,
   getLacquerMicroMaps,
   getKnurledMetalNormalMap,
-  getPebbledPlasticMaps,
   getWoodPBR,
   createBlackPlasticMaterial,
   createMetalMaterial,
@@ -27,9 +26,7 @@ import {
 //   honest edge dings/wood-peek along lower bout & horn, aged gloss patina)
 // - TRUE 3D SCALLOPED dark Rosewood 24-fret fretboard (real concave U-scoops
 //   between every fret wire!) with natural played patina & aged honey maple neck
-// - Gloss Black pointy 6-in-line Charvel headstock with authentic white
-//   "Charvel" Toothpaste script logo, 6 Chrome Gotoh/Jackson tuners, black
-//   locking nut, and matching orange cloth FretWrap behind the nut!
+// - Swept black headstock, ivory script, six chrome tuners and black locking nut.
 // - Slanted white DiMarzio Invader-style single-coil (6 chunky hex poles) +
 //   aged-white DiMarzio PAF Pro bridge humbucker (12 dark hex poles) inside a
 //   black mounting ring
@@ -315,7 +312,6 @@ export function buildCharvel1989() {
   const rosewoodPBR = getWoodPBR('rosewood')
   const agedMaplePBR = getWoodPBR('vintageMaple')
   const lacquerMicro = getLacquerMicroMaps()
-  const pebbled = getPebbledPlasticMaps()
 
   const chromeMat = createMetalMaterial('chrome')
   // Bright studio-calibrated chrome for front-facing Floyd Rose plate/saddles & tuners
@@ -383,15 +379,6 @@ export function buildCharvel1989() {
     roughness: 0.62,
     clearcoat: 0.14,
     clearcoatRoughness: 0.40
-  })
-
-  // Matching Vibrant Tangerine-Orange Cloth FretWrap behind the locking nut (matches photo!)
-  const fretWrapMat = new T.MeshStandardMaterial({
-    color: 0xff6e00,
-    normalMap: pebbled.normalMap,
-    normalScale: new T.Vector2(0.60, 0.60),
-    roughness: 0.84,
-    metalness: 0.0
   })
 
   const woundStringMat = new T.MeshStandardMaterial({ color: 0xc8ced7, metalness: 0.92, roughness: 0.30 })
@@ -558,10 +545,19 @@ export function buildCharvel1989() {
     const clamp = new T.Mesh(new RoundedBoxGeometry(0.009, 0.009, 0.0024, 2, 0.0006), cosmoMetal)
     clamp.position.set(cx, NUT_Y + 0.003, FB_BASE_Z + 0.0062)
     fbGroup.add(clamp)
+    const bolt = new T.Mesh(new T.CylinderGeometry(0.0028, 0.0028, 0.002, 24), blackMetal)
+    bolt.rotateX(Math.PI / 2)
+    bolt.position.copy(clamp.position)
+    bolt.position.z += 0.0021
+    fbGroup.add(bolt)
+    const socket = new T.Mesh(new T.CircleGeometry(0.00145, 6), darkCavity)
+    socket.position.copy(bolt.position)
+    socket.position.z += 0.00105
+    fbGroup.add(socket)
   }
 
   // --------------------------------------------------------------------------
-  // C. GLOSS BLACK POINTY 1989 CHARVEL HEADSTOCK + WHITE TOOTHPASTE LOGO + ORANGE FRETWRAP!
+  // C. BLACK CHARVEL HEADSTOCK AND CHROME TUNERS
   // --------------------------------------------------------------------------
   const HEAD_ANGLE = T.MathUtils.degToRad(13)
   const headGroup = new T.Group()
@@ -586,38 +582,43 @@ export function buildCharvel1989() {
   headBackGeo.translate(0, 0, -HEAD_THICK + 0.0006)
   headGroup.add(new T.Mesh(headBackGeo, agedMapleMat))
 
-  // Iconic White 1989 Charvel "Toothpaste" Logo Decal!
   const logoPlane = new T.Mesh(
-    new T.PlaneGeometry(0.100, 0.180),
+    new T.PlaneGeometry(0.080, 0.170),
     new T.MeshPhysicalMaterial({ map: logoTex, transparent: true, alphaTest: 0.05, roughness: 0.18, clearcoat: 0.9, depthWrite: false })
   )
-  logoPlane.position.set(0.020, 0.090, 0.00018)
+  logoPlane.position.set(0.0385, 0.087, 0.00018)
   headGroup.add(logoPlane)
 
+  // The bevel exposes the light ply around the black truss rod cover.
   const cover = new T.Shape([
-    new T.Vector2(-0.016, 0.004), new T.Vector2(-0.004, 0.047),
-    new T.Vector2(0.004, 0.047), new T.Vector2(0.016, 0.004)
+    new T.Vector2(-0.017, 0.005), new T.Vector2(-0.0045, 0.049),
+    new T.Vector2(0.0045, 0.049), new T.Vector2(0.017, 0.005)
   ])
   const coverMesh = new T.Mesh(new T.ExtrudeGeometry(cover, {
-    depth: 0.001, bevelThickness: 0.00025, bevelSize: 0.00025, bevelSegments: 2
-  }), blackPlastic)
+    depth: 0.0008, bevelThickness: 0.0003, bevelSize: 0.00065, bevelSegments: 2
+  }), [blackPlastic, agedWhitePickupMat])
   headGroup.add(coverMesh)
-  const screw = new T.Mesh(new T.CylinderGeometry(0.0015, 0.0015, 0.001, 12), brightChromeMat)
-  screw.rotateX(Math.PI / 2)
-  screw.position.set(0, 0.042, 0.0014)
-  headGroup.add(screw)
+  for (const [x, y] of [[0, 0.045], [-0.0115, 0.009], [0.0115, 0.009]]) {
+    const screw = new T.Mesh(tinyScrewGeo, brightChromeMat)
+    screw.position.set(x, y, 0.0015)
+    headGroup.add(screw)
+  }
 
-  // Matching Orange Cloth FretWrap wrapped snugly right behind the locking nut (exact personal detail in photo!)
-  const fretWrap = new T.Mesh(
-    new RoundedBoxGeometry(NUT_W + 0.009, 0.019, 0.022, 3, 0.006),
-    fretWrapMat
-  )
-  fretWrap.position.set(0, 0.016, -0.0025)
-  headGroup.add(fretWrap)
-
-  // 6-in-Line Chrome Jackson/Gotoh Tuners along bass edge (matches photo!)
+  // Flared key paddles with a narrow heel where they meet the shaft.
+  const paddle = new T.Shape()
+  paddle.moveTo(-6, -3)
+  paddle.quadraticCurveTo(-2, -4, 0, -7.5)
+  paddle.quadraticCurveTo(2, -8, 6, -6)
+  paddle.quadraticCurveTo(7.5, 0, 6, 6)
+  paddle.quadraticCurveTo(2, 8, 0, 7.5)
+  paddle.quadraticCurveTo(-2, 4, -6, 3)
+  paddle.closePath()
+  const buttonGeometry = new T.ExtrudeGeometry(paddle, {
+    depth: 4, bevelThickness: 1.3, bevelSize: 1.1, bevelSegments: 4, curveSegments: 6
+  }).translate(0, 0, -2).scale(0.001, 0.001, 0.001)
   const tunerPostPositions = inlineTuners(headGroup, {
-    start: [-25, 44], step: [13, 18.6], metal: brightChromeMat,
+    start: [-27.6, 45], step: [15.6, 21.4], metal: brightChromeMat,
+    buttonGeometry, buttonOffset: 0.028,
     wound: woundStringMat, plain: plainStringMat, thickness: HEAD_THICK
   })
 

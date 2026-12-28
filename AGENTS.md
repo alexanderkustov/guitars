@@ -97,7 +97,7 @@ changing shared code.
    and `group.position.y = -0.055` (the Iceman omits the Y offset).
 3. For a new model, add an entry in `src/collection.js` with a unique, stable
    lowercase `id` for links such as `?guitar=pgm301`, `name`, `manufacturer`,
-   `category`, `strings`, `shape`, `swatch`, `tags`, `summary`, and a lazy
+   `category`, `strings`, `shape`, `finish`, `swatch`, `tags`, `summary`, and a lazy
    `load: () => import('./guitars/...').then(...)` loader. Follow the
    specification conventions below and update the display order test.
 4. Leave scene placement and batching to `ensureSlot` and `select` in

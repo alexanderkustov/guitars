@@ -24,6 +24,7 @@ const ODD_STAGGER = 0.30
 const TIER_GAP = 0.055
 const WALL_BACK_Z = -3.14
 const CASE_FRONT_Z = WALL_BACK_Z + CASE_D // -2.79
+export const SWITCH_DURATION = 0.64
 
 const VISIBLE_COLS = 15 // -7 .. +7 spans 11.4m wide
 const HALF_COLS = (VISIBLE_COLS - 1) / 2
@@ -670,6 +671,7 @@ export function createGalleryWall(instruments, { onUpdate } = {}) {
   const GUITAR_H = 1.08
   const GUITAR_W = GUITAR_H * (CELL_W / CELL_H)
   const GUITAR_Y = -0.02
+  const GUITAR_Z = -0.145
 
   const shadowGeo = track(new T.PlaneGeometry(GUITAR_W * 1.24, GUITAR_H * 1.10))
   shadowGeo.translate(0, GUITAR_Y + 0.015, -ID + 0.005)
@@ -746,7 +748,7 @@ export function createGalleryWall(instruments, { onUpdate } = {}) {
   // 8. HANGING COLLECTION GUITARS INSIDE VITRINES (1 InstancedMesh, 30 cases)
   // --------------------------------------------------------------------------
   const guitarGeo = track(new T.PlaneGeometry(GUITAR_W, GUITAR_H))
-  guitarGeo.translate(0, GUITAR_Y, -0.145)
+  guitarGeo.translate(0, GUITAR_Y, GUITAR_Z)
   const guitarCellAttr = new Float32Array(TOTAL_CASES * 2)
   const guitarPresentAttr = new Float32Array(TOTAL_CASES)
   guitarGeo.setAttribute('aCell', new T.InstancedBufferAttribute(guitarCellAttr, 2))
@@ -837,6 +839,7 @@ export function createGalleryWall(instruments, { onUpdate } = {}) {
   // 10. ULTRA-CLEAR MUSEUM GLASS PANES WITH VIEW-DEPENDENT DAYLIGHT REFLECTIONS
   // --------------------------------------------------------------------------
   const doorGlassGeo = track(createDoorGlassGeometry())
+  doorGlassGeo.computeBoundingBox()
   const doorGlassMat = track(new T.ShaderMaterial({
     uniforms: {
       uGlassReflect: sharedUniforms.uGlassReflect,
@@ -913,7 +916,7 @@ export function createGalleryWall(instruments, { onUpdate } = {}) {
   // DYNAMIC CAROUSEL STATE (Panning + Per-Column Open Door / Guitar Presence)
   // --------------------------------------------------------------------------
   let scrollPos = 0
-  let targetScroll = 0
+  let pan = null
   let activeCol = 0
   let neighborsOpen = false
   let initialized = false
@@ -923,6 +926,7 @@ export function createGalleryWall(instruments, { onUpdate } = {}) {
   const openAmounts = new Map()
 
   const tmpMat = new T.Matrix4()
+  const localRay = new T.Ray()
   const tmpPos = new T.Vector3()
   const tmpQuat = new T.Quaternion()
   const tmpScale = new T.Vector3(1, 1, 1)
@@ -933,6 +937,35 @@ export function createGalleryWall(instruments, { onUpdate } = {}) {
   function goalOpenFor(col) {
     if (col === activeCol) return 1
     if (neighborsOpen && Math.abs(col - activeCol) === 1) return 1
+    return 0
+  }
+
+  function columnBase(col) {
+    return EVEN_BASE_Y + (mod(col, 2) ? ODD_STAGGER : 0)
+  }
+
+  function hangingPose(col, offset) {
+    return {
+      x: offset * COL_PITCH,
+      y: columnBase(col) + CASE_H / 2 + GUITAR_Y,
+      z: CASE_FRONT_Z + (mod(col, 2) ? 0.032 : 0) + GUITAR_Z,
+      // Match the framing margin used by scripts/capture.js and the atlas padding.
+      height: GUITAR_H * (1 - 2 * CELL_PAD / CELL_H) / 1.04
+    }
+  }
+
+  // Only the two neighboring lower cases double as navigation controls.
+  // Use their rendered glass panes so the hit areas follow the stagger and camera.
+  function hitNeighbor(ray) {
+    if (!visible || neighborsOpen || pan) return 0
+    for (let step = -1; step <= 1; step += 2) {
+      const instance = (HALF_COLS + step) * TIERS
+      if (guitarPresentAttr[instance] < 0.99) continue
+      doorGlassMesh.getMatrixAt(instance, tmpMat)
+      tmpMat.premultiply(doorGlassMesh.matrixWorld).invert()
+      localRay.copy(ray).applyMatrix4(tmpMat)
+      if (localRay.intersectsBox(doorGlassGeo.boundingBox)) return step
+    }
     return 0
   }
 
@@ -957,7 +990,7 @@ export function createGalleryWall(instruments, { onUpdate } = {}) {
       const frontZ = CASE_FRONT_Z + reliefZ
 
       // Monolithic glossy obsidian plinth underneath this column
-      const plinthTopY = EVEN_BASE_Y + (isOdd ? ODD_STAGGER : 0)
+      const plinthTopY = columnBase(col)
       const plinthH = Math.max(0.08, plinthTopY - FLOOR_Y)
       tmpPos.set(x, FLOOR_Y + plinthH * 0.5, frontZ - CASE_D * 0.5)
       tmpQuat.identity()
@@ -974,6 +1007,8 @@ export function createGalleryWall(instruments, { onUpdate } = {}) {
         const guitarIdx = tier === 0 ? primaryGuitarIdx : mod(primaryGuitarIdx + 7, count)
         const openVal = tier === 0 ? (openAmounts.get(col) ?? 0) : 0
         const doorEase = openVal * openVal * (3 - 2 * openVal)
+        // The moving 3D models take the place of the two flat wall images.
+        const inFlight = tier === 0 && pan?.transfer && (col === activeCol || col === pan.previous)
         const present = 1.0 - Math.min(1.0, openVal * 1.35)
 
         tmpPos.set(x, yCenter, frontZ)
@@ -1005,7 +1040,8 @@ export function createGalleryWall(instruments, { onUpdate } = {}) {
         const ci2 = caseIdx * 2
         shadowCellAttr[ci2] = guitarCellAttr[ci2] = atlasCol
         shadowCellAttr[ci2 + 1] = guitarCellAttr[ci2 + 1] = atlasRow
-        shadowPresentAttr[caseIdx] = guitarPresentAttr[caseIdx] = present
+        shadowPresentAttr[caseIdx] = present
+        guitarPresentAttr[caseIdx] = inFlight ? 0 : present
 
         // 14 physical pinpoint LED pearls along left & right inner rails
         const railOffset = IW * 0.5 - 0.020
@@ -1062,44 +1098,37 @@ export function createGalleryWall(instruments, { onUpdate } = {}) {
     }
   }
 
-  function select(index, step = 0, immediate = false) {
+  function select(index, step = 0, immediate = false, glide = false) {
+    const previous = activeCol
+    let delta = mod(index - mod(previous, count), count)
+    if (delta && (step < 0 || (!step && delta > count / 2))) delta -= count
+    activeCol = initialized ? previous + delta : index
     if (!initialized || immediate) {
-      if (!initialized) {
-        activeCol = index
-        targetScroll = index
-        scrollPos = index
-        initialized = true
-      } else {
-        const currentIdx = mod(activeCol, count)
-        let delta = mod(index - currentIdx, count)
-        if (step < 0 && delta > 0) delta -= count
-        else if (step === 0 && delta > count / 2) delta -= count
-        activeCol += delta
-        targetScroll = activeCol
-        scrollPos = targetScroll
-      }
+      initialized = true
+      pan = null
+      scrollPos = activeCol
       snapOpenState()
       syncInstances()
       return
     }
 
-    const currentIdx = mod(activeCol, count)
-    let delta = mod(index - currentIdx, count)
-    if (step > 0) {
-      if (delta === 0) delta = 0
-    } else if (step < 0) {
-      if (delta > 0) delta -= count
-    } else if (delta > count / 2) {
-      delta -= count
-    }
-    activeCol += delta
-    targetScroll = activeCol
+    const transfer = glide && visible && !neighborsOpen && Math.abs(delta) === 1
+    pan = { from: scrollPos, previous, elapsed: 0, transfer }
     ensureOpenKeys()
+    if (transfer) {
+      pan.opening = openAmounts.get(activeCol)
+      pan.closing = openAmounts.get(previous) ?? 0
+      return {
+        incoming: hangingPose(activeCol, activeCol - scrollPos),
+        outgoing: hangingPose(previous, -delta)
+      }
+    }
   }
 
   function setNeighborsOpen(show, immediate = false) {
     if (neighborsOpen === show) return
     neighborsOpen = show
+    if (pan) pan.transfer = false
     if (immediate) {
       snapOpenState()
       syncInstances()
@@ -1112,25 +1141,28 @@ export function createGalleryWall(instruments, { onUpdate } = {}) {
     let moving = false
     let changed = false
 
-    const scrollDelta = targetScroll - scrollPos
-    if (Math.abs(scrollDelta) > 1.5e-3) {
+    const transfer = pan?.transfer && !immediate
+    if (pan) {
       changed = true
-      if (immediate) {
-        scrollPos = targetScroll
-      } else {
-        const panAlpha = 1 - Math.exp(-11.5 * dt)
-        scrollPos += scrollDelta * panAlpha
-        moving = true
+      pan.elapsed += dt
+      const progress = immediate ? 1 : Math.min(1, pan.elapsed / SWITCH_DURATION)
+      scrollPos = T.MathUtils.lerp(pan.from, activeCol, T.MathUtils.smoothstep(progress, 0, 1))
+      if (transfer) {
+        // Swing clear before lifting out, then close behind the returning model.
+        const opening = T.MathUtils.smoothstep(progress, 0, 0.25)
+        const closing = T.MathUtils.smoothstep(progress, 0.75, 1)
+        openAmounts.set(activeCol, T.MathUtils.lerp(pan.opening, 1, opening))
+        openAmounts.set(pan.previous, pan.closing * (1 - closing))
       }
-    } else if (scrollDelta !== 0) {
-      scrollPos = targetScroll
-      changed = true
+      if (progress === 1) pan = null
+      else moving = true
     }
 
     const doorAlpha = immediate ? 1 : 1 - Math.exp(-12.0 * dt)
     ensureOpenKeys()
 
     for (const [col, val] of openAmounts.entries()) {
+      if (pan?.transfer && (col === activeCol || col === pan.previous)) continue
       const goal = goalOpenFor(col)
       const diff = goal - val
       if (Math.abs(diff) > 1.5e-3) {
@@ -1139,7 +1171,7 @@ export function createGalleryWall(instruments, { onUpdate } = {}) {
           if (goal === 0) openAmounts.delete(col)
           else openAmounts.set(col, goal)
         } else {
-          const proximity = goal === 1 ? T.MathUtils.clamp(1.25 - Math.abs(targetScroll - scrollPos) * 0.45, 0.25, 1.0) : 1.0
+          const proximity = goal === 1 ? T.MathUtils.clamp(1.25 - Math.abs(activeCol - scrollPos) * 0.45, 0.25, 1.0) : 1.0
           openAmounts.set(col, val + diff * doorAlpha * proximity)
           moving = true
         }
@@ -1186,6 +1218,7 @@ export function createGalleryWall(instruments, { onUpdate } = {}) {
 
   return {
     group,
+    hitNeighbor,
     select,
     setNeighborsOpen,
     update,

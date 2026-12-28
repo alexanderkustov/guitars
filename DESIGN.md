@@ -55,7 +55,7 @@ All UI colors live in [src/viewer/styles.css](src/viewer/styles.css) with `color
 | Camera Views Popover | `#191917f5` | `blur(20px)`; `1px solid var(--edge)` | Native `#camera-views` popover menu |
 | Virtual Luthier Bench | `#191918f7` | `blur(20px)`; `1px solid var(--edge)` | Floating `#luthier` interactive workbench |
 | 3D Vertical Toolbar | `#191917cc` | `blur(16px)`; `1px solid var(--edge)` | Right-edge `#tools` floating capsule |
-| Outline Pill Surface | `#1c1c1a77` | `1px solid #f8f4e84a` | `.outline` buttons (`Browse all`, `Specifications`) |
+| Outline Pill Surface | `#1c1c1a77` | `1px solid #f8f4e84a` | `Specifications` button |
 | Collection Backdrop | `#050504b8` | `blur(16px)` | Full-viewport `#catalog-overlay` modal scrim |
 | Catalog Guitar Card | `#222221` (`#2a2a28` hover) | `1px solid #ffffff1f` (`#ffffff66` hover, `var(--gold)` active) | `.catalog-card` tiles in Collection grid |
 | Card Thumbnail Stage | `#615f58` → `#393936` → `#292928` | Radial ellipse at `48% 46%` | `.card-thumb` studio lit well behind 52°-rotated WebP renders |
@@ -119,7 +119,7 @@ Both primary fonts are bundled locally via Fontsource (zero runtime dependency o
 | Collection Title | `#catalog-title` | Manrope | `25px` (`21px` ≤680px) | `750` | `1.4` | `-0.045em` | Sentence case ("Collection") |
 | Card Model Title | `.card-name` | Bebas Neue | `24px` (`21px` ≤680px, `19px` ≤370px) | `400` | `1.04` | `0` | `text-wrap: balance` |
 | Brand Wordmark | `.wordmark` | Manrope | `19px` (`17px` ≤980px, `15px` ≤680px) | `750` | `1.4` | `-0.045em` | Paired with `pick.svg` mark |
-| Stage Facts | `#facts` | Manrope | `clamp(13px, 1.12vw, 17px)` (`12px` portrait) | `600` | `1.4` | `0` | `--muted`, separated by gold `·` (`0.7em` horizontal padding) |
+| Stage Facts | `#facts` | Manrope | `clamp(13px, 1.12vw, 17px)` (`12px` portrait) | `600` | `1.4` | `0` | `--muted`, gold dots between items, `1.3em` column gap |
 | Stage Eyebrow | `.eyebrow` | Manrope | `14px` (`11px` drawer/hotspot/portrait, `10px` camera/luthier) | `750` | `1.4` | `0.25em` (`0.17em`–`0.22em` compact) | `uppercase`, `--gold`, leading `2px` bar (`32px` / `20px` / `18px` wide) |
 | Body / Spec Value | `body`, `dd` | Manrope | `14px` | `500` | `1.4` (`1.6` in `dd`) | `0` | `-webkit-font-smoothing: antialiased` |
 | Interactive Controls | `.outline`, inputs, selects, buttons | Manrope | `13px` (`14px` camera menu, `12px` bench/mobile) | `600–650` | `1.4` | `0` | Search input scales to `16px` ≤960px to avoid mobile zoom |
@@ -143,10 +143,10 @@ Both primary fonts are bundled locally via Fontsource (zero runtime dependency o
 - **Mark (`src/viewer/pick.svg`):** Solid `--gold` (`#ffdb53`) geometric guitar pick (`viewBox="0 0 36 40"`) with three diagonal even-odd cutouts. Width `32px` in masthead (`24px` ≤680px), `28px` in Collection header (`22px` ≤680px).
 - **Wordmark:** `Manrope` `750`, `-0.045em` tracking, `gap: 11px`, pushed left via `margin-right: auto`.
 
-### Pill Outline Buttons & Masthead Controls
+### Pill Buttons & Masthead Controls
 
-- **`.outline` (`#open-catalog`, `#open-setup`):** `min-height: 44px` (`46px` on `#open-setup`), `padding: 0 20px`, `border-radius: 99px`, `1px solid #f8f4e84a`, fill `#1c1c1a77`, `gap: 10px` (`22px` on `#open-setup`), `16×16px` icon (`--gold` on `#open-setup`).
-  - *Hover (`hover: hover`):* background `#ffffff1a`, border `#ffffff88`.
+- **Browse all** uses a solid gold pill with dark `#141413` text and grid icon, weight `800`, minimum height `44px` and hover fill `#ffe683`. The label stays visible at every width. The button sits above the startup splash and below the collection dialog.
+- **Specifications** uses a translucent `#1c1c1a77` pill with a `1px solid #f8f4e84a` border, `46px` minimum height and a gold plus icon.
 - **Masthead Text Controls (`#cycle-studio`, `#hotspots-toggle`):** Borderless transparent buttons (`min-height: 44px`, `padding: 0 5px`, `#dddcd5`). Lighting icon stays `--gold`; hovering turns label text `--gold`.
 - **Hotspots Switch (`.switch-track` / `.switch-thumb`):** `30×17px` pill track (`#ffffff1a`, `1px solid #f8f4e84a`) with `11×11px` `--ivory` circle thumb. When `aria-checked="true"`, track fills `#ffdb532b`, border turns `--gold`, thumb turns `--gold` and translates `13px`.
 
@@ -154,6 +154,7 @@ Both primary fonts are bundled locally via Fontsource (zero runtime dependency o
 
 - The visible `h1#instrument` groups the gold maker label and the model. Its accessible name is the full catalogue name. A polite, atomic live region announces the new heading on selection.
 - A finish or edition following ` · ` sits on a second line at 80% of the model size. Portrait and lineup views keep it inline at the model size.
+- The caption lists string count or nylon type, scale, fret count or documented tuning, and pickup configuration. The heading description includes these values, the summary and the bridge. The region describes how to open Specifications and Browse all.
 - Positioned at `left: 7.5%`, `top: calc(50% - var(--dock) * 0.32)`, `transform: translateY(-50%)`, `width: 34%`.
 - `pointer-events: none` on the wrapper (re-enabled on `#open-setup`), subtle `text-shadow: 0 2px 16px #0003`.
 - Fades to `opacity: 0` when `.inspecting` a hotspot; hidden entirely when `.bench-open`.
@@ -168,9 +169,10 @@ Both primary fonts are bundled locally via Fontsource (zero runtime dependency o
 
 ### Bottom Navigation Dock & Finish-Swatch Rail (`.bottom-dock`)
 
+- Clicking or tapping either adjacent lower display case on the gallery wall selects the previous or next guitar. Hovering a case highlights its matching dock arrow. The upper row and farther cases are decorative. In lineup mode the two foreground guitars take over these controls.
 - Full-gutter footer (`height: var(--dock)`, `border-top: 1px solid var(--edge)`), three-zone flex bar (`Prev`, center `Position + Swatch Rail`, `Next`).
 - **Prev / Next Buttons (`.nav-btn`):** `max-width: 320px`, `gap: 16px`, paired with a `44×44px` circular `.arrow` (`1px solid #ffffff47`; hover turns `#ffffff1a` bg, `#ffffff88` border, `--gold` stroke) and truncated `.nav-dir` + `.nav-name` preview.
-- **Finish-Swatch Rail (`#swatch-rail`):** Each guitar renders a `14×14px` circular `.swatch-pill` filled with its procedural finish gradient (`box-shadow: inset 0 0 0 1px #ffffff38`) centered in a `clamp(24px, 2.15vw, 34px) × 30px` button. Category breaks add `.group-gap` (`margin-left: 10px`). Hover scales the dot `1.2×`; active (`aria-current`) adds `outline: 1.5px solid var(--gold); outline-offset: 3px`. Floating `#swatch-tip` (`#222220`, `1px solid var(--edge)`, `radius: 10px`) appears `32px` above.
+- **Finish-Swatch Rail (`#swatch-rail`):** Each guitar renders a `14×14px` circular `.swatch-pill` filled with its procedural finish gradient (`box-shadow: inset 0 0 0 1px #ffffff38`) centered in a `clamp(24px, 2.15vw, 34px) × 30px` button. Category breaks add `.group-gap` (`margin-left: 10px`). Hover scales the dot `1.2×`; active (`aria-current`) adds `outline: 1.5px solid var(--gold); outline-offset: 3px`. On hover or keyboard focus, `#swatch-tip` appears `32px` above the button with the maker, model, finish and a thumbnail in a `64×86px` frame. Escape dismisses the preview.
 
 ### Interactive 3D Component Hotspots (`#hotspots` & `#hotspot-card`)
 
@@ -225,7 +227,7 @@ Both the Three.js camera projection (`camera.setViewOffset` + `fitView` in [src/
 | Desktop Single *(default)* | `left: 38%`, `width: 42%`, `top: 5%`, `bottom: calc(var(--dock) + 18px)` | Balances left 34% caption against right-of-center guitar and right toolbar |
 | Desktop Lineup (`.lineup`) | `left: 18%`, `width: 64%`, `top: 16%` | Widens horizontal stage for hero + flanking neighbor guitars |
 | Virtual Luthier (`.bench-open`) | `left: max(40%, 360px)`, `right: calc(var(--gutter) + 66px)`, `top: 85px` | Clears the left workbench panel and right toolbar simultaneously |
-| Portrait (`max-aspect-ratio: 1/1`) | `left: 10%`, `width: 80%`, `top: max(60px, 8%)`, `bottom: calc(var(--dock) + clamp(102px, 15vh, 180px))` | Centers instrument above stacked bottom caption (`bottom` lifts further in `.inspecting` and `.bench-open`) |
+| Portrait (`max-aspect-ratio: 1/1`) | `left: 10%`, `width: 80%`, `top: max(60px, 8%)`, `bottom: calc(var(--dock) + clamp(116px, 16.5vh, 180px))` | Centers instrument above stacked bottom caption (`bottom` lifts further in `.inspecting` and `.bench-open`) |
 
 ### Spacing & Structural Tokens
 
@@ -255,9 +257,9 @@ Both the Three.js camera projection (`camera.setViewOffset` + `fitView` in [src/
 | :--- | :--- |
 | `4px` | `<kbd>` keyboard hint pills |
 | `8px`–`9px` | Floating tooltips, camera preset rows, luthier switch buttons |
-| `10px` | Search field, sort menu, swatch tooltip |
+| `10px` | Search field, sort menu |
 | `12px` | Recessed `.bench-modes` switcher track |
-| `14px` | `.catalog-card` guitar tiles |
+| `14px` | `.catalog-card` guitar tiles, swatch tooltip |
 | `18px` | Floating detail cards (`#hotspot-card`, `#camera-views`) |
 | `20px` | Major overlay panels (`.catalog-panel`, `#luthier`) |
 | `24px`–`28px` | `#bench-focus` pill, `#tools` floating vertical capsule |
@@ -266,7 +268,7 @@ Both the Three.js camera projection (`camera.setViewOffset` + `fitView` in [src/
 ### Motion & Reduced-Motion Discipline
 
 - **UI Micro-Transitions:** Fast `0.15s–0.24s` ease transitions for hover tint, active state, hotspot fade (`0.18s`), caption fade (`0.22s`), modal reveal (`0.2s` opacity + `8px` vertical settle), and thumbnail zoom (`scale: 1.04` over `0.24s`).
-- **3D Stage Motion:** Demand-driven render loop (zero idle GPU draw calls), `0.8s` camera preset interpolation, damped `OrbitControls` (`dampingFactor: 0.06`), subtle neighbor entry ease.
+- **3D stage motion** uses a demand-driven render loop, `0.8s` camera moves and damped `OrbitControls` (`dampingFactor: 0.06`). Switching to a loaded neighbor takes `0.64s`. In the full guitar view, the wall slides as the outgoing guitar returns to its case and the incoming guitar comes forward.
 - **Reduced Motion (`@media (prefers-reduced-motion: reduce)`):** Globally sets `transition: none !important`, removes hover scale transforms on cards/swatches/hotspots, disables `OrbitControls` damping, and snaps camera and guitar navigation transitions immediately.
 
 ---
@@ -303,9 +305,9 @@ Both the Three.js camera projection (`camera.setViewOffset` + `fitView` in [src/
 | `max-width: 980px` | Bottom dock hides `.nav-preview` guitar names (keeping circular arrows + swatch rail); wordmark shrinks to `17px`; caption shifts to `left: 6%`; `#tools` padding tightens to `3px`. |
 | `max-width: 960px`, `max-height: 540px` | Collection modal becomes edge-to-edge full-bleed (`padding: 0`, `border: 0`, `border-radius: 0`), grid steps to `3` columns, filter row collapses behind `#toggle-filters`, keyboard footer & `/` badge hide, `#catalog-search` rises to `16px`. |
 | `max-aspect-ratio: 1/1` *(Portrait / Square)* | `--dock: clamp(72px, 10vh, 95px)`, `--gutter: 5vw`. Stage switches to stacked composition with a top masthead scrim (`10%`): `#preview` centers (`width: 80%`), `.caption` docks at bottom above `.bottom-dock` with right-aligned `82×44px` `"Specs"` pill, `#neighbors` & `#hint` hide, `#hotspot-card` docks at bottom (`max-height: 36dvh`), `#luthier` becomes a bottom sheet (`min(49dvh, 424px)`) hiding `.bottom-dock`. |
-| `max-width: 680px` | Wordmark `15px` (`24px` pick); `#open-catalog` collapses to `44×44px` icon-only circle; `#swatch-rail` hides (leaving counter + arrows); Collection grid steps to `2` columns (`gap: 10px`) with 2-column expanded filter grid; `#setup` padding tightens to `24px`; `#tools` buttons shrink to `40px`. |
-| `max-width: 460px` | `#hotspots-toggle` hides visible text label with `.sr-only` clipping while retaining accessible toggle track. |
-| `max-width: 370px` / `360px` | Compact catalog chrome (`--inset: 12px`, `19px` card titles, sort icon hidden); `#cycle-studio` collapses to `44px` icon-only button. |
+| `max-width: 680px` | Wordmark `15px` (`24px` pick); `#open-catalog` uses a compact `12px` label; `#swatch-rail` hides (leaving counter + arrows); Collection grid steps to `2` columns (`gap: 10px`) with 2-column expanded filter grid; `#setup` padding tightens to `24px`; `#tools` buttons shrink to `40px`. |
+| `max-width: 550px` | Hotspots and lighting keep their accessible names and show only the switch and lighting icon. |
+| `max-width: 370px` / `360px` | Compact catalog chrome (`--inset: 12px`, `19px` card titles, sort icon hidden). The wordmark and stage facts shrink to `13px` and `11px` respectively at `360px`. |
 | `max-height: 540px` & `orientation: landscape` | Short-landscape mobile mode: `--dock: 62px`, `--gutter: 3vw`, `36×36px` toolbar buttons, hides `#hint`, `.nav-preview`, `#neighbors`, `#swatch-rail`; Collection header compresses to a single toolbar strip; `#luthier` shifts to `width: 44%` without `#bench-title`. |
 | `max-height: 480px` & `min-width: 510px` | `#camera-views` popover switches to a 2-column × 4-row grid (`width: min(416px, 80vw)`). |
 | `pointer: coarse` | `.hotspot-pin` hit targets expand from `36×36px` to `44×44px`; compact card/luthier header controls (`#hotspot-prev`, `#hotspot-next`, `#hotspot-close`, `#luthier-close`, `#luthier-reset`) expand to `40px` minimum touch dimensions. |

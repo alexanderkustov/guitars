@@ -31,21 +31,21 @@ export function ibanezHead(strings, reverse = false) {
 export function charvelHead() {
   const s = new T.Shape()
   s.moveTo(-21, 0)
-  s.bezierCurveTo(-21, 20, -29, 32, -40, 43)
-  s.quadraticCurveTo(-41, 44.5, -39, 46)
-  s.lineTo(38, 155)
-  s.bezierCurveTo(42, 161, 44, 163, 50, 165)
-  s.lineTo(69, 172)
-  s.lineTo(69, 161)
-  s.bezierCurveTo(60, 129, 39, 69, 27, 41)
-  s.quadraticCurveTo(21, 24, 21, 0)
+  s.bezierCurveTo(-21, 19, -32, 32, -43, 42)
+  s.quadraticCurveTo(-44.5, 43.5, -42.5, 46.5)
+  s.lineTo(50, 175)
+  s.quadraticCurveTo(52.5, 178.5, 56, 180)
+  s.lineTo(92, 192.5)
+  s.quadraticCurveTo(95.5, 193.5, 93.5, 190)
+  s.bezierCurveTo(62, 135, 21, 42, 21, 0)
   return profile(s)
 }
 
 // Position a row from the first post and the pitch vector. Derive both the
 // key axis and the string tangent from that same row, including reverse heads.
 export function inlineTuners(head, { count = 6, start, step, metal, wound, plain,
-  reverse = false, vintage = false, locking = false, thickness = 0.015 }) {
+  reverse = false, vintage = false, locking = false, thickness = 0.015,
+  buttonGeometry, buttonOffset = vintage ? 0.025 : 0.023 }) {
   const side = reverse ? 1 : -1
   const angle = -Math.atan2(step[0], step[1])
   head.updateMatrix()
@@ -99,8 +99,8 @@ export function inlineTuners(head, { count = 6, start, step, metal, wound, plain
     shaft.rotation.z = Math.PI / 2
     shaft.position.x = 0.014
     rear.add(shaft)
-    const button = new T.Mesh(new RoundedBoxGeometry(0.012, 0.017, 0.0068, 4, vintage ? 0.0025 : 0.0033), metal)
-    button.position.x = vintage ? 0.025 : 0.023
+    const button = new T.Mesh(buttonGeometry ?? new RoundedBoxGeometry(0.012, 0.017, 0.0068, 4, vintage ? 0.0025 : 0.0033), metal)
+    button.position.x = buttonOffset
     button.rotation.x = [0.35, -0.4, 0.86, -0.18, 0.48, -0.62, 0.15][i]
     rear.add(button)
     if (vintage) {
@@ -215,27 +215,33 @@ export function fenderDecal() {
 
 // Joined brush lettering with the narrow dark inner stroke of the late-'80s mark.
 export function charvelDecal() {
-  return decal(100, 180, ctx => {
-    ctx.translate(54, 31)
-    ctx.rotate(0.32)
-    ctx.scale(0.211, 0.192)
+  return decal(80, 170, ctx => {
+    // Map the traced lettering to the angled face, with the nut at (375, 1100).
+    ctx.transform(0, 0.208, -0.215, 0, 1100 * 0.215, -375 * 0.208)
     const script = new Path2D(`
-      M90 47 C105 -9 65 1 40 23 C9 51 1 110 37 119 C65 126 84 103 88 87
-      M133 24 L99 115 Q121 67 142 70 C164 70 117 126 156 112
-      M204 75 C171 47 142 133 182 114 Q197 106 204 75 L195 103 Q196 129 218 103
-      M218 103 Q228 84 223 66 Q236 75 249 75 C252 84 224 136 265 111
-      M282 74 C265 122 292 136 308 95 L309 75 Q322 83 334 74
-      M351 79 C329 56 309 94 342 92 C306 96 322 140 360 104
-      M386 33 L360 102 Q363 126 382 114 Q403 99 429 107`)
-    ctx.strokeStyle = '#fff6de'
-    ctx.lineWidth = 15
+      M423 776 C385 789 416 865 468 879 C495 887 520 862 494 829
+      C486 819 497 806 506 820 C531 861 506 899 461 892
+      C405 883 370 800 407 780 C424 769 445 779 455 790
+      C448 811 435 774 423 776 Z
+      M449 732 L531 811 Q535 805 522 790 C493 752 511 735 527 757
+      C549 788 557 759 564 738
+      M523 686 C494 702 539 756 556 732 C572 712 531 678 524 686
+      M534 671 C587 734 595 687 560 666
+      M560 666 L536 648 C560 647 552 601 575 624 C599 650 613 645 598 611
+      M598 611 C545 580 559 564 573 582 C607 628 655 603 617 572
+      Q601 559 578 555 Q590 549 595 534
+      M614 518 C587 547 580 497 606 498 C567 519 632 592 648 528
+      Q654 503 619 465
+      M570 416 L635 480 C660 504 675 488 668 462
+      C660 429 678 405 686 398 Q691 411 674 423`)
+    ctx.strokeStyle = ctx.fillStyle = '#fff2c4'
+    ctx.lineWidth = 14
     ctx.stroke(script)
-    ctx.strokeStyle = '#282524'
-    ctx.lineWidth = 1.9
+    ctx.font = 'bold 24px Arial'
+    ctx.fillText('®', 635, 461)
+    ctx.strokeStyle = '#211d17'
+    ctx.lineWidth = 2.4
     ctx.translate(2, -1)
     ctx.stroke(script)
-    ctx.fillStyle = '#fff6de'
-    ctx.font = 'bold 15px Arial'
-    ctx.fillText('®', 384, 94)
   })
 }

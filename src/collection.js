@@ -467,7 +467,7 @@ export const instruments = [
       ['Origin & Era', `Made in ${country} (Chushin Gakki) · ${year}`],
       ['Body & Aging', 'Vintage Tangelo Orange · Natural 35+ yr play-wear relic'],
       ['Neck & Board', `Honey-aged ${neck} · 3D Scalloped ${fretboard} · ${fretCount} frets`],
-      ['Headstock', 'Gloss Black pointy · White "Toothpaste" Charvel logo · Chrome'],
+      ['Headstock', 'Gloss black pointed headstock · Ivory Charvel script · 6 inline chrome tuners'],
       ['Bridge & Nut', `Chrome/Black ${bridge.model} locking tremolo · Black locking nut`],
       ['Pickups', `Slanted White ${pickupName(pickups.neck)} (N) · White ${pickups.bridge.model} (B) in black ring`],
       ['Controls & Back', 'White skirted Volume · 3-way toggle · Stamped chrome Charvel plate']

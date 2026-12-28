@@ -26,7 +26,7 @@ const landmarks = {
   'yjm-white': strat,
   'yjm-red': strat,
   'charvel-1989': {
-    body: [-306, 163, 316], head: [492, 671, 9, 122],
+    body: [-306, 163, 316], head: [492, 685, 20, 152],
     pickups: [-44, -106], bridge: [-174, 100, 80]
   },
   'les-paul-bfg': {

@@ -14,11 +14,11 @@ Actionable backlog from the senior designer's review of **Guitar Collection — 
 - [ ] [DES-03 — First impression, collection context & provenance](#des-03--first-impression-collection-context--provenance)
 - [x] [DES-04 — Visible H1 product title & main-stage typographic hierarchy](#des-04--visible-h1-product-title--main-stage-typographic-hierarchy)
 - [ ] [DES-05 — Discoverable hotspots, interaction hints & keyboard shortcuts](#des-05--discoverable-hotspots-interaction-hints--keyboard-shortcuts)
-- [ ] [DES-06 — Header control hierarchy & catalog discovery](#des-06--header-control-hierarchy--catalog-discovery)
+- [x] [DES-06 — Header control hierarchy & catalog discovery](#des-06--header-control-hierarchy--catalog-discovery)
 
 ### P2 — Medium (navigation, specs, accessibility & SEO)
-- [ ] [DES-07 — Swatch rail finish labels & thumbnail clarity](#des-07--swatch-rail-finish-labels--thumbnail-clarity)
-- [ ] [DES-08 — Surface key specs on stage & strengthen screen-reader equivalence](#des-08--surface-key-specs-on-stage--strengthen-screen-reader-equivalence)
+- [x] [DES-07 — Swatch rail finish labels & thumbnail clarity](#des-07--swatch-rail-finish-labels--thumbnail-clarity)
+- [x] [DES-08 — Surface key specs on stage & strengthen screen-reader equivalence](#des-08--surface-key-specs-on-stage--strengthen-screen-reader-equivalence)
 - [ ] [DES-09 — Resolve `noindex` policy & public/private framing](#des-09--resolve-noindex-policy--publicprivate-framing)
 
 ### P3 — Mobile & verification
@@ -103,8 +103,8 @@ Actionable backlog from the senior designer's review of **Guitar Collection — 
 
 **Problem:** On initial load, `"Browse all"` is visually demoted to an outlined button while neighboring controls (Hotspots, lighting cycle) remain hidden/inert, producing an unclear visual hierarchy for the primary discovery path.
 
-- [ ] Elevate `"Browse all"` visually so collection discovery reads clearly as a primary action in the header.
-- [ ] Avoid rendering inert/invisible gaps in the header on initial load — give header controls a consistent, intentional layout whether 3D is loading, active, or in fallback mode.
+- [x] Elevate `"Browse all"` visually so collection discovery reads clearly as a primary action in the header.
+- [x] Avoid rendering inert/invisible gaps in the header on initial load — give header controls a consistent, intentional layout whether 3D is loading, active, or in fallback mode.
 
 **Done when:** The top header presents an unambiguous visual hierarchy on first paint with `"Browse all"` immediately recognizable as the main catalog entry point.
 
@@ -117,8 +117,8 @@ Actionable backlog from the senior designer's review of **Guitar Collection — 
 
 **Problem:** The bottom dock's 16 color gradients are abstract and do not predict specific guitar finishes (e.g., a purple gradient does not communicate *"Mystic Dream"*), because finish names are exposed only via `aria-label`.
 
-- [ ] Display the instrument/finish name visually on hover and keyboard focus for every swatch in the rail (tooltip or inline readout).
-- [ ] Evaluate pairing swatches with miniature guitar thumbnails (or subtle finish previews) so instruments are recognizable at a glance.
+- [x] Display the instrument/finish name visually on hover and keyboard focus for every swatch in the rail (tooltip or inline readout).
+- [x] Evaluate pairing swatches with miniature guitar thumbnails (or subtle finish previews) so instruments are recognizable at a glance.
 
 **Done when:** Hovering or focusing any swatch reveals its exact finish/guitar name, and users can distinguish all 16 instruments without guessing from abstract gradients alone.
 
@@ -129,9 +129,9 @@ Actionable backlog from the senior designer's review of **Guitar Collection — 
 
 **Problem:** Well-structured specs live behind a `"Specifications"` button that isn't visible initially. Screen-reader users hear the `aria-live` `<h1>` title, but receive no instrument description, key specs, or component summary by default because hotspots are hidden.
 
-- [ ] Surface 3–4 key specs (e.g., body wood, pickups, scale length, bridge/fret count) directly in the main stage caption in a compact, glanceable format.
-- [ ] Keep the `"Specifications"` button visibly accessible on the main stage for opening the full specification dialog.
-- [ ] Provide an equivalent default screen-reader experience: expose a concise instrument summary, key specs, and clear navigation path to the catalog and component info even when 3D/hotspots are inactive.
+- [x] Surface 3–4 key specs (e.g., body wood, pickups, scale length, bridge/fret count) directly in the main stage caption in a compact, glanceable format.
+- [x] Keep the `"Specifications"` button visibly accessible on the main stage for opening the full specification dialog.
+- [x] Provide an equivalent default screen-reader experience: expose a concise instrument summary, key specs, and clear navigation path to the catalog and component info even when 3D/hotspots are inactive.
 
 **Done when:** Key specs are immediately readable on the main stage for both sighted and screen-reader users, with full specifications one click away.
 

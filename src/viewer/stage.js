@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { setupStudio, STUDIO_PRESETS } from './studio.js';
+import { SWITCH_DURATION } from './galleryWall.js';
 import { instruments as collection, loadInstrument } from '../collection.js';
 import { createQuality, pixelRatio } from './quality.js';
 import { createModelCache } from './modelCache.js';
@@ -62,7 +63,7 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
   let cameraBlend = null;
   let rig = null;
   const FULL_BODY_VIEWS = new Set(['home', 'front', 'rear', 'threeQuarter']);
-  const easeOutCubic = t => 1 - (1 - t) ** 3;
+  const switchEase = t => THREE.MathUtils.smoothstep(t, 0, 1);
 
   controls.addEventListener('start', () => {
     if (transition) transition.manualZoom = true;
@@ -80,7 +81,7 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
       tier: quality.tier.name, dpr: renderer.getPixelRatio(),
       ...renderer.info.memory, ...cache.stats(),
       calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
-      view, transitioning: Boolean(transition),
+      view, transitioning: Boolean(transition), switching: Boolean(entering || exiting || cameraBlend),
       hotspots: hotspotsEnabled,
       lighting: studio.getPreset(), optics: studio.getOpticsEnabled()
     });
@@ -253,6 +254,7 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
   let previousStudio = studio.getPreset();
   const studioLabelEl = document.getElementById('studio-label');
   function setStudio(key) {
+    clearNeighborHover();
     if (key === 'inspection') previousStudio = studio.getPreset();
     studio.applyPreset(key);
     studioLabelEl.textContent = STUDIO_PRESETS[key].label;
@@ -279,6 +281,7 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
           slot.userData.views = cameraTargets(entry.id, model.matrix, pivot.position, bounds.max.y - bounds.min.y);
           slot.userData.hotspots = hotspotAnchors(entry.id, model.matrix, pivot.position);
           slot.userData.collectionIndex = index;
+          slot.userData.bounds = bounds.translate(pivot.position);
           entry.slot = slot;
           cache.touch(entry);
           return entry;
@@ -322,6 +325,7 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
   }
 
   function frameStage(animateView = false, blendCamera = false) {
+    clearNeighborHover();
     const rect = frame.getBoundingClientRect();
     const { innerWidth: w, innerHeight: h } = window;
     const slot = collection[current].slot;
@@ -353,7 +357,7 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
           fromZoom: camera.zoom,
           toZoom: zoom,
           elapsed: 0,
-          duration: 0.38,
+          duration: SWITCH_DURATION,
           manualZoom: false
         };
         if (entering && entering.slot === slot) entering.toRotZ = to.roll;
@@ -408,7 +412,7 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
     return new Map([[current, 0], [prevIdx, -1], [nextIdx, 1]]);
   }
 
-  function placeSlot(idx, role, step, resumeTransform = null) {
+  function placeSlot(idx, role, step, resumeTransform = null, bay = null) {
     const entry = collection[idx];
     if (!entry.slot) return;
     cache.touch(entry);
@@ -422,65 +426,35 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
       camera.position.sub(controls.target).setLength(homeDistance).add(controls.target);
       targetSpinX = pose.pitch;
       targetSpinY = pose.yaw;
-      if (step && !motion.matches && !showNeighbors && FULL_BODY_VIEWS.has(view)) {
-        const dir = Math.sign(step);
-        const startX = resumeTransform ? resumeTransform.x : dir * 0.26;
-        const startY = resumeTransform ? resumeTransform.y : centerY - 0.02;
-        const startZ = resumeTransform ? resumeTransform.z : -0.26;
-        const startRotX = resumeTransform ? resumeTransform.rotX : pose.pitch;
-        const startRotY = resumeTransform ? resumeTransform.rotY : pose.yaw - dir * 0.28;
-        const startRotZ = resumeTransform ? resumeTransform.rotZ : pose.roll * 0.5;
-        const startScale = resumeTransform ? resumeTransform.scale : 0.88;
-        slot.position.set(startX, startY, startZ);
-        slot.rotation.set(startRotX, startRotY, startRotZ);
-        slot.scale.setScalar(startScale);
-        entering = {
-          slot,
-          fromX: startX, fromY: startY, fromZ: startZ,
-          fromRotX: startRotX, fromRotY: startRotY, fromRotZ: startRotZ,
-          fromScale: startScale,
-          toX: target.x, toY: target.y, toZ: target.z,
-          toRotX: pose.pitch, toRotY: pose.yaw, toRotZ: pose.roll,
-          toScale: 1,
-          elapsed: 0,
-          duration: 0.38,
-          manualRotation: false
-        };
-      } else {
-        slot.position.set(target.x, target.y, target.z);
-        slot.rotation.set(pose.pitch, pose.yaw, pose.roll);
-        slot.scale.setScalar(1);
-      }
-    } else if (!step || motion.matches || (role && !showNeighbors)) {
-      slot.position.set(target.x, target.y, target.z);
-      slot.rotation.set(target.rotX, target.rotY, slot.rotation.z);
-      slot.scale.setScalar(target.scale);
-    } else if (!role && !showNeighbors) {
-      // Smoothly glide in from the direction of travel using a fixed-duration
-      // ease-out curve so Frame 0 never jerks and the animation settles cleanly.
+    }
+    if (!role && step && !motion.matches && !showNeighbors && FULL_BODY_VIEWS.has(view)) {
+      const pose = slot.userData.views[view];
       const dir = Math.sign(step);
-      const startX = resumeTransform ? resumeTransform.x : dir * 0.26;
-      const startY = resumeTransform ? resumeTransform.y : centerY - 0.02;
-      const startZ = resumeTransform ? resumeTransform.z : -0.26;
-      const startRotX = resumeTransform ? resumeTransform.rotX : 0;
-      const startRotY = resumeTransform ? resumeTransform.rotY : -dir * 0.28;
-      const startRotZ = resumeTransform ? resumeTransform.rotZ : 0;
-      const startScale = resumeTransform ? resumeTransform.scale : 0.88;
-      slot.position.set(startX, startY, startZ);
-      slot.rotation.set(startRotX, startRotY, startRotZ);
-      slot.scale.setScalar(startScale);
+      const start = resumeTransform ?? (bay ? {
+        ...bay, rotX: 0, rotY: 0, rotZ: 0, scale: bay.height / pose.height
+      } : {
+        x: dir * 0.26, y: centerY - 0.02, z: -0.26,
+        rotX: pose.pitch, rotY: pose.yaw - dir * 0.28, rotZ: pose.roll * 0.5, scale: 0.88
+      });
+      slot.position.set(start.x, start.y, start.z);
+      slot.rotation.set(start.rotX, start.rotY, start.rotZ);
+      slot.scale.setScalar(start.scale);
       entering = {
         slot,
-        fromX: startX, fromY: startY, fromZ: startZ,
-        fromRotX: startRotX, fromRotY: startRotY, fromRotZ: startRotZ,
-        fromScale: startScale,
+        fromX: start.x, fromY: start.y, fromZ: start.z,
+        fromRotX: start.rotX, fromRotY: start.rotY, fromRotZ: start.rotZ,
+        fromScale: start.scale,
         toX: target.x, toY: target.y, toZ: target.z,
-        toRotX: 0, toRotY: 0, toRotZ: slot.rotation.z,
+        toRotX: pose.pitch, toRotY: pose.yaw, toRotZ: pose.roll,
         toScale: 1,
         elapsed: 0,
-        duration: 0.38,
+        duration: SWITCH_DURATION,
         manualRotation: false
       };
+    } else if (!step || motion.matches || !showNeighbors) {
+      slot.position.set(target.x, target.y, target.z);
+      slot.rotation.set(role ? target.rotX : targetSpinX, role ? target.rotY : targetSpinY, slot.rotation.z);
+      slot.scale.setScalar(target.scale);
     } else if (!wasInScene) {
       const start = slotTransform(role + Math.sign(step));
       slot.position.set(start.x * 1.45, start.y - 0.04, start.z - 0.45);
@@ -516,14 +490,16 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
       finishExiting();
     }
 
-    // Choreograph the outgoing guitar gliding into the edge scrim when switching
-    // between cached guitars in single-guitar view.
+    // Adjacent full-body switches exchange the models with the corresponding wall cases.
     const canGlide = Boolean(
       hasSelected && step && !motion.matches && !showNeighbors &&
       incomingCached && index !== prevIndex && FULL_BODY_VIEWS.has(view) &&
       prevEntry?.slot && prevEntry.slot.visible && prevEntry.slot.parent === scene
     );
+    const immediateSwitch = !hasSelected || !step || motion.matches || !incomingCached;
+    const transfer = studio.selectBackdrop(index, step, immediateSwitch, canGlide);
     if (canGlide) {
+      const bay = transfer?.outgoing;
       const s = prevEntry.slot;
       const dir = Math.sign(step);
       exiting = {
@@ -532,19 +508,17 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
         fromX: s.position.x, fromY: s.position.y, fromZ: s.position.z,
         fromRotX: s.rotation.x, fromRotY: s.rotation.y, fromRotZ: s.rotation.z,
         fromScale: s.scale.x,
-        toX: -dir * 0.48, toY: centerY - 0.035, toZ: -0.58,
-        toRotX: 0, toRotY: dir * 0.42, toRotZ: 0,
-        toScale: 0.72,
+        toX: bay?.x ?? -dir * 0.48, toY: bay?.y ?? centerY - 0.035, toZ: bay?.z ?? -0.58,
+        toRotX: 0, toRotY: bay ? Math.round(s.rotation.y / (2 * Math.PI)) * 2 * Math.PI : dir * 0.42, toRotZ: 0,
+        toScale: bay ? bay.height / s.userData.views.home.height : 0.72,
         elapsed: 0,
-        duration: 0.28
+        duration: SWITCH_DURATION
       };
     }
 
     current = index;
-    const immediateSwitch = !hasSelected || !step || motion.matches || !incomingCached;
     hasSelected = true;
     studio.setInstrument(collection[index].id, immediateSwitch);
-    studio.selectBackdrop(index, step, immediateSwitch);
     targetSpinX = 0;
     targetSpinY = 0;
     pending = true;
@@ -565,7 +539,7 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
       const entry = collection[idx];
       if (entry.slot) {
         if (entry.slot !== exiting?.slot) {
-          placeSlot(idx, role, step, !role ? resumeTransform : null);
+          placeSlot(idx, role, step, resumeTransform, transfer?.incoming);
         }
       } else if (!role) {
         ensureSlot(idx).then(guard(loaded => {
@@ -607,25 +581,44 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
   const activePointers = new Set();
   let dragState = null;
 
-  function hitNeighborIndex(clientX, clientY) {
-    if (!showNeighbors) return null;
+  const localRay = new THREE.Ray();
+  const inverseSlot = new THREE.Matrix4();
+  function hitNeighborStep(clientX, clientY) {
+    if (pending || paused || rig || transition || entering || exiting) return 0;
     const rect = renderer.domElement.getBoundingClientRect();
     pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
     pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(pointerNdc, camera);
+    if (!showNeighbors) {
+      const step = studio.hitBackdropNeighbor(raycaster.ray);
+      const slot = collection[current].slot;
+      if (!step || !slot) return 0;
+      // A rotated or enlarged foreground guitar can cover part of a case.
+      localRay.copy(raycaster.ray).applyMatrix4(inverseSlot.copy(slot.matrixWorld).invert());
+      if (localRay.intersectsBox(slot.userData.bounds) && raycaster.intersectObject(slot, true).length) return 0;
+      return step;
+    }
     const n = collection.length;
     const neighborIndices = [(current - 1 + n) % n, (current + 1) % n];
     const targets = neighborIndices
       .map(idx => collection[idx].slot)
       .filter(slot => slot && slot.parent === scene);
     const hits = raycaster.intersectObjects(targets, true);
-    if (!hits.length) return null;
+    if (!hits.length) return 0;
     let obj = hits[0].object;
     while (obj && obj.userData.collectionIndex === undefined) obj = obj.parent;
-    return obj ? obj.userData.collectionIndex : null;
+    if (!obj) return 0;
+    return obj.userData.collectionIndex === neighborIndices[0] ? -1 : 1;
   }
 
+  function clearNeighborHover() {
+    delete container.dataset.neighbor;
+  }
+
+  canvas.addEventListener('pointerleave', clearNeighborHover);
+  canvas.addEventListener('wheel', clearNeighborHover, { passive: true });
   renderer.domElement.addEventListener('pointerdown', e => {
+    clearNeighborHover();
     activePointers.add(e.pointerId);
     if (activePointers.size > 1) {
       dragState = null;
@@ -675,21 +668,19 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
       return;
     }
     if (e.buttons) return;
-    const idx = hitNeighborIndex(e.clientX, e.clientY);
-    container.style.cursor = idx !== null ? 'pointer' : '';
+    const step = hitNeighborStep(e.clientX, e.clientY);
+    if (step) container.dataset.neighbor = step < 0 ? 'prev' : 'next';
+    else clearNeighborHover();
   });
 
   function endDrag(e) {
     activePointers.delete(e.pointerId);
     if (!dragState || dragState.id !== e.pointerId) return;
-    const wasClick = !dragState.moved;
+    const wasClick = e.type === 'pointerup' && e.button === 0 && !dragState.moved;
     dragState = null;
     if (!wasClick) return;
-    const idx = hitNeighborIndex(e.clientX, e.clientY);
-    if (idx === null) return;
-    const n = collection.length;
-    if (idx === (current - 1 + n) % n) navigate(-1);
-    else if (idx === (current + 1) % n) navigate(1);
+    const step = hitNeighborStep(e.clientX, e.clientY);
+    if (step) navigate(step);
   }
 
   renderer.domElement.addEventListener('pointerup', endDrag);
@@ -769,7 +760,7 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
     if (cameraBlend && !transition) {
       cameraBlend.elapsed += dt;
       const p = motion.matches ? 1 : Math.min(1, cameraBlend.elapsed / cameraBlend.duration);
-      const e = easeOutCubic(p);
+      const e = switchEase(p);
       focus.lerpVectors(cameraBlend.fromFocus, cameraBlend.toFocus, e);
       if (!cameraBlend.manualZoom) {
         camera.zoom = THREE.MathUtils.lerp(cameraBlend.fromZoom, cameraBlend.toZoom, e);
@@ -783,7 +774,7 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
       const s = entering.slot;
       entering.elapsed += dt;
       const p = motion.matches ? 1 : Math.min(1, entering.elapsed / entering.duration);
-      const e = easeOutCubic(p);
+      const e = switchEase(p);
       s.position.set(
         THREE.MathUtils.lerp(entering.fromX, entering.toX, e),
         THREE.MathUtils.lerp(entering.fromY, entering.toY, e),
@@ -806,7 +797,7 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
       const s = exiting.slot;
       exiting.elapsed += dt;
       const p = motion.matches ? 1 : Math.min(1, exiting.elapsed / exiting.duration);
-      const e = easeOutCubic(p);
+      const e = switchEase(p);
       s.position.set(
         THREE.MathUtils.lerp(exiting.fromX, exiting.toX, e),
         THREE.MathUtils.lerp(exiting.fromY, exiting.toY, e),
@@ -966,11 +957,13 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
     }),
     reset: guard(() => changeView('home')),
     setPaused(value) {
+      clearNeighborHover();
       paused = value;
       if (paused) cancelIdleWork();
       else requestRender();
     },
     stop() {
+      clearNeighborHover();
       stopped = true;
       cancelIdleWork();
       cancelAnimationFrame(rafId);

@@ -87,7 +87,7 @@ const configs = {
   'yjm-red': stratBase,
   'charvel-1989': {
     anchors: {
-      tuners: [-2, 585, -15],
+      tuners: [11, 592, -12],
       neck: [0, 245, 8],
       body: [-106, -150, 2],
       pickups: [0, -75, 14],

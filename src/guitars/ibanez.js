@@ -3,6 +3,7 @@ import { holyDiverPrint, webCoil, middlePickupLabel, jackDepth, jackSamples, add
 import { stringAction } from '../lib/stringAction.js'
 import { bobbinGeometry, pickupCapsule } from '../lib/pickups.js'
 import { ibanezDecal, ibanezHead, inlineTuners } from '../lib/headstocks.js'
+import { addTiltPlate, addRG550Covers } from './rg550.js'
 import { rgBody, aanjHeelLift } from '../lib/rgBody.js'
 import { carvedBody } from '../lib/carvedBody.js'
 import { buildNeckShaft, buildFretboard, addStringSegments } from '../lib/neckBuilder.js'
@@ -84,7 +85,7 @@ function seatOnArch(part) {
 // ============================================================================
 
 // Multi-piece laminated satin maple neck (3-pc maple, 5-pc maple/walnut, or 5-pc maple/wenge)
-function createLaminatedNeckTexture(laminate = '3pc-maple') {
+function createLaminatedNeckTexture(laminate = '3pc-maple', fineStripes = false) {
   const w = 512, h = 1024
   const canvas = document.createElement('canvas')
   canvas.width = w; canvas.height = h
@@ -98,8 +99,9 @@ function createLaminatedNeckTexture(laminate = '3pc-maple') {
     // Two iconic thin dark laminate stripes running down the back of 5-piece Ibanez necks!
     const stripeColor = laminate === '5pc-wenge' ? '#2c1e16' : '#5e3821'
     const stripeGrain = laminate === '5pc-wenge' ? '#170f0a' : '#3e2112'
-    const stripeW = w * 0.068
-    for (const cx of [w * 0.34, w * 0.66]) {
+    const stripeW = w * (fineStripes ? 0.009 : 0.068)
+    const spacing = fineStripes ? 0.13 : 0.16
+    for (const cx of [w * (0.5 - spacing), w * (0.5 + spacing)]) {
       ctx.fillStyle = stripeColor
       ctx.fillRect(cx - stripeW * 0.5, 0, stripeW, h)
       for (let i = 0; i < 40; i++) {
@@ -236,32 +238,6 @@ function createS1XXVBackplateTexture() {
   return tex
 }
 
-// Classic 1987 RG550 Stamped Metal Tilt-Joint Neck Plate Texture
-function createRG550NeckPlateTexture() {
-  const w = 512, h = 512
-  const canvas = document.createElement('canvas')
-  canvas.width = w; canvas.height = h
-  const ctx = canvas.getContext('2d')
-
-  ctx.fillStyle = '#1b1d23'
-  ctx.fillRect(0, 0, w, h)
-
-  ctx.strokeStyle = 'rgba(220,226,236,0.22)'
-  ctx.lineWidth = 8
-  ctx.strokeRect(20, 20, w - 40, h - 40)
-
-  ctx.fillStyle = 'rgba(218, 224, 234, 0.72)'
-  ctx.textAlign = 'center'
-  ctx.font = 'italic 900 72px Georgia, serif'
-  ctx.fillText('Ibanez', w / 2, 185)
-  ctx.font = '600 22px Arial, sans-serif'
-  ctx.fillText('MADE IN JAPAN', w / 2, 320)
-
-  const tex = new T.CanvasTexture(canvas)
-  tex.colorSpace = T.SRGBColorSpace
-  return tex
-}
-
 // ============================================================================
 // 3. MASTER IBANEZ GUITAR BUILDER
 // ============================================================================
@@ -319,7 +295,7 @@ export function buildIbanezModel(config) {
   const woundStringMat = new T.MeshStandardMaterial({ color: 0xc8ced7, metalness: 0.92, roughness: 0.30 })
   const plainStringMat = new T.MeshStandardMaterial({ color: 0xedf2f8, metalness: 0.98, roughness: 0.14 })
 
-  const neckTex = createLaminatedNeckTexture(neckLaminate)
+  const neckTex = createLaminatedNeckTexture(neckLaminate, modelId === 'rg550')
   const satinNeckMat = new T.MeshPhysicalMaterial({
     map: neckTex,
     roughness: 0.42,
@@ -416,13 +392,13 @@ export function buildIbanezModel(config) {
       [122,   26],
       [128,   58],
       [121,   86],
-      [115,   76],
-      [111,   54],
-      [ 98,   30],
-      [ 78,   12],
-      [ 54,    6],
-      [ 36,   20],
-      [ 28,   36]
+      [119,   76],
+      [116,   54],
+      [105,   30],
+      [ 83,   11],
+      [ 58,    3],
+      [ 40,    9],
+      [ 28,   26]
     ]
     const gCurve = new T.CatmullRomCurve3(gPts.map(([x, y]) => new T.Vector3(x * 0.001, y * 0.001, 0)), true, 'centripetal', 0.4)
     const gShape = new T.Shape(gCurve.getPoints(gPts.length * 6).map(p => new T.Vector2(p.x, p.y)))
@@ -448,7 +424,7 @@ export function buildIbanezModel(config) {
     const guardScrews = [
       [-0.044, 0.036], [-0.044, -0.042], [-0.058, -0.124],
       [0.056, -0.136], [0.126, -0.184], [0.132, -0.138],
-      [0.100, -0.042], [0.120, 0.052], [0.070, 0.020], [0.036, 0.028]
+      [0.095, -0.042], [0.121, 0.052], [0.070, 0.000], [0.036, 0.009]
     ]
     for (const [sx, sy] of guardScrews) {
       const sc = new T.Mesh(tinyScrewGeo, chromeMat)
@@ -941,38 +917,7 @@ export function buildIbanezModel(config) {
 
   // 1. Neck Joint on Back
   if (neckJoint === 'tilt-plate') {
-    // Classic 1987 RG550MXX Square Stamped Metal Tilt-Joint Plate!
-    const plateMat = new T.MeshPhysicalMaterial({
-      map: createRG550NeckPlateTexture(),
-      metalness: 0.85,
-      roughness: 0.24,
-      clearcoat: 0.3
-    })
-    const plateGeo = new T.ExtrudeGeometry(roundedRectShape(0.052, 0.064, 0.005), {
-      depth: 0.0024, bevelEnabled: true, bevelSize: 0.0006, bevelThickness: 0.0006, bevelSegments: 2
-    })
-    plateGeo.computeBoundingBox()
-    {
-      const { min, max } = plateGeo.boundingBox
-      const p = plateGeo.attributes.position, u = plateGeo.attributes.uv
-      for (let i = 0; i < p.count; i++) {
-        u.setXY(i, 1 - (p.getX(i) - min.x) / (max.x - min.x), (p.getY(i) - min.y) / (max.y - min.y))
-      }
-    }
-    const np = new T.Mesh(plateGeo, [plateMat, hwMetal])
-    np.position.set(0, 0.022, backZ - 0.0024)
-    group.add(np)
-    for (const [sx, sy] of [[-0.019, 0.046], [0.019, 0.046], [-0.019, -0.002], [0.019, -0.002]]) {
-      const sc = new T.Mesh(tinyScrewGeo, chromeMat)
-      sc.scale.set(1.9, 1.9, 1.6)
-      sc.position.set(sx, sy, backZ - 0.0032)
-      group.add(sc)
-    }
-    // Iconic tilt-adjustment micro-hex hole
-    const tiltHole = new T.Mesh(new T.CylinderGeometry(0.0022, 0.0022, 0.0018, 12), darkCavity)
-    tiltHole.rotation.x = Math.PI / 2
-    tiltHole.position.set(0, 0.005, backZ - 0.0028)
-    group.add(tiltHole)
+    addTiltPlate(group, backZ, hwMetal, darkCavity)
   } else {
     // Sculpted All-Access Neck Joint (AANJ) 4 recessed ferrules & bolts!
     const bolts = [[-0.016, 0.044], [0.016, 0.032], [-0.016, 0.002], [0.016, 0.002]]
@@ -1036,8 +981,8 @@ export function buildIbanezModel(config) {
       sc.position.set(sx, sy, backZ - 0.0026)
       group.add(sc)
     }
-  } else {
-    // Classic RG Recessed Black Tremolo Spring Cavity Backplate (RG550MXX & RG752M!)
+  } else if (modelId !== 'rg550') {
+    // RG752M spring cover
     const tremW = 0.092, tremH = 0.142
     const tremPlate = new T.Mesh(
       new T.ExtrudeGeometry(roundedRectShape(tremW, tremH, 0.008), { depth: 0.0022, bevelEnabled: true, bevelSize: 0.0005, bevelThickness: 0.0005, bevelSegments: 2 }),
@@ -1061,32 +1006,36 @@ export function buildIbanezModel(config) {
 
   const cover = partGroup(group, 'cover')
   // 3. Matte-Black Control Cavity Cover Plate on Back
-  const ctrlShape = new T.Shape()
-  ctrlShape.moveTo(0.048, -0.094)
-  ctrlShape.quadraticCurveTo(0.064, -0.078, 0.088, -0.090)
-  ctrlShape.lineTo(0.130, -0.172)
-  ctrlShape.quadraticCurveTo(0.142, -0.204, 0.120, -0.220)
-  ctrlShape.lineTo(0.074, -0.194)
-  ctrlShape.quadraticCurveTo(0.044, -0.168, 0.040, -0.126)
-  ctrlShape.closePath()
-  const ctrlPlate = new T.Mesh(
-    new T.ExtrudeGeometry(ctrlShape, { depth: 0.0022, bevelEnabled: true, bevelSize: 0.0005, bevelThickness: 0.0005, bevelSegments: 2 }),
-    blackPlastic
-  )
-  ctrlPlate.position.z = backZ - 0.0020
-  if (isSaber) {
-    const pos = ctrlPlate.geometry.attributes.position
-    for (let i = 0; i < pos.count; i++) {
-      pos.setZ(i, pos.getZ(i) + saberArch(pos.getX(i), pos.getY(i)))
+  if (modelId === 'rg550') {
+    addRG550Covers(group, cover, backZ, blackPlastic, hwMetal, chromeMat, darkCavity)
+  } else {
+    const ctrlShape = new T.Shape()
+    ctrlShape.moveTo(0.048, -0.094)
+    ctrlShape.quadraticCurveTo(0.064, -0.078, 0.088, -0.090)
+    ctrlShape.lineTo(0.130, -0.172)
+    ctrlShape.quadraticCurveTo(0.142, -0.204, 0.120, -0.220)
+    ctrlShape.lineTo(0.074, -0.194)
+    ctrlShape.quadraticCurveTo(0.044, -0.168, 0.040, -0.126)
+    ctrlShape.closePath()
+    const ctrlPlate = new T.Mesh(
+      new T.ExtrudeGeometry(ctrlShape, { depth: 0.0022, bevelEnabled: true, bevelSize: 0.0005, bevelThickness: 0.0005, bevelSegments: 2 }),
+      blackPlastic
+    )
+    ctrlPlate.position.z = backZ - 0.0020
+    if (isSaber) {
+      const pos = ctrlPlate.geometry.attributes.position
+      for (let i = 0; i < pos.count; i++) {
+        pos.setZ(i, pos.getZ(i) + saberArch(pos.getX(i), pos.getY(i)))
+      }
+      ctrlPlate.geometry.computeVertexNormals()
     }
-    ctrlPlate.geometry.computeVertexNormals()
-  }
-  cover.add(ctrlPlate)
+    cover.add(ctrlPlate)
 
-  for (const [cx, cy] of [[0.056, -0.098], [0.122, -0.196], [0.066, -0.178], [0.088, -0.116]]) {
-    const sc = new T.Mesh(tinyScrewGeo, hwMetal)
-    sc.position.set(cx, cy, backZ - 0.0026 + (isSaber ? saberArch(cx, cy) : 0))
-    cover.add(sc)
+    for (const [cx, cy] of [[0.056, -0.098], [0.122, -0.196], [0.066, -0.178], [0.088, -0.116]]) {
+      const sc = new T.Mesh(tinyScrewGeo, hwMetal)
+      sc.position.set(cx, cy, backZ - 0.0026 + (isSaber ? saberArch(cx, cy) : 0))
+      cover.add(sc)
+    }
   }
 
   // --------------------------------------------------------------------------

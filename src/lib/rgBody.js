@@ -74,16 +74,52 @@ export function aanjHeelLift(x, y) {
     T.MathUtils.smoothstep(x, -0.02, 0.04) * (1 - T.MathUtils.smoothstep(x, 0.04, 0.072))
 }
 
+// The early RG has a tall, squared neck pocket, with a tight radius on the
+// treble side blending into the lower cutaway. Keep both horn tips unchanged.
+const TILT_OUTLINE_MM = [
+  [-24, 105], [-14, 105.5], [15, 105.5], [24, 105], [26, 101],
+  [26.5, 80], [27, 50], [29, 34], [33, 24], [39, 16], [48, 11],
+  ...RG_OUTLINE_MM.slice(5, -2),
+  [-45, 59], [-36, 66], [-30, 78], [-27, 91], [-26, 101]
+]
+
+// Ease into a single inclined plane under all four bolts. The diagonal
+// start line leaves more knuckle clearance on the treble side.
+export const TILT_SLOPE = 0.183
+export const TILT_BIAS = 0.34
+export function tiltHeelLift(x, y) {
+  const plane = armPlane(y + TILT_BIAS * x - 0.006, 0.019, TILT_SLOPE)
+  return plane * (1 - T.MathUtils.smoothstep(Math.abs(x), 0.027, 0.066))
+}
+
+function tiltSamples() {
+  const points = []
+  for (let x = -60; x <= 60; x += 4) {
+    // Concentrate extra triangles along the roll into the inclined heel.
+    for (let y = 1; y <= 30; y += 3) points.push(new T.Vector2(x, y - TILT_BIAS * x).multiplyScalar(0.001))
+  }
+  for (const x of [-37, -26, 26, 37]) {
+    for (const y of [-175, -165, -61, -51]) points.push(new T.Vector2(x, y).multiplyScalar(0.001))
+  }
+  return points
+}
+
 export function rgBody(thickness, aanj, cap = 0) {
-  return carvedBody(RG_OUTLINE_MM, {
+  return carvedBody(aanj ? RG_OUTLINE_MM : TILT_OUTLINE_MM, {
     thickness, cap, radius: cap ? 0.0016 : 0.0026, backRadius: 0.003,
+    detailPoints: aanj ? [] : tiltSamples(),
     drop(x, y) {
       const d = -0.74 * x - 0.67 * y - 0.189
       return armPlane(d, 0.020, 0.185)
     },
     lift(x, y) {
       const d = -x - 0.042 - 3.9 * (y + 0.062) ** 2
-      return 0.016 * T.MathUtils.smoothstep(d, 0, 0.095) + (aanj ? aanjHeelLift(x, y) : 0)
+      const belly = 0.016 * T.MathUtils.smoothstep(d, 0, 0.095)
+      if (aanj) return belly + aanjHeelLift(x, y)
+      // Recess the spring bed well inside the lip of the two-slot cover.
+      const inset = Math.min(0.036 - Math.abs(x), 0.061 - Math.abs(y + 0.113))
+      const scoop = armPlane(d - 0.014, 0.012, 0.235)
+      return scoop + tiltHeelLift(x, y) + 0.007 * T.MathUtils.smoothstep(inset, 0, 0.009)
     }
   })
 }

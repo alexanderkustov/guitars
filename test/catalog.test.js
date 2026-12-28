@@ -10,6 +10,7 @@ const ids = (filters, search = '', order) =>
 test('each guitar can be found by combining its specs with its name', () => {
   for (const { entry, fields } of items) {
     assert.deepEqual(ids(fields, entry.name), [entry.id])
+    assert.ok(ids({}, entry.finish).includes(entry.id))
   }
   assert.deepEqual(ids({
     strings: '6', manufacturer: 'Ibanez', country: 'Japan', bridge: 'fixed', pickups: 'HSH'

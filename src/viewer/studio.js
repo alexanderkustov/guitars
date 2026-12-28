@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { createGalleryWall } from './galleryWall.js'
+import { createGalleryWall, SWITCH_DURATION } from './galleryWall.js'
 import { instruments as collection } from '../collection.js'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
@@ -541,7 +541,7 @@ export function setupStudio(renderer, scene, camera, { onBackdropUpdate } = {}) 
     rimLight.color.setHex(p.rimColor)
     rimLight.position.set(...p.rimPos)
     bounceLight.color.setHex(p.bounceColor)
-    lightTransition = { from, to: p, elapsed: 0, duration: 0.36 }
+    lightTransition = { from, to: p, elapsed: 0, duration: SWITCH_DURATION }
     shadowsDirty = true
     forceShadow = true
   }
@@ -551,7 +551,7 @@ export function setupStudio(renderer, scene, camera, { onBackdropUpdate } = {}) 
     const { from, to } = lightTransition
     lightTransition.elapsed += dt
     const t = immediate ? 1 : Math.min(1, lightTransition.elapsed / lightTransition.duration)
-    const e = 1 - (1 - t) ** 3
+    const e = T.MathUtils.smoothstep(t, 0, 1)
     scene.environmentIntensity = T.MathUtils.lerp(from.envIntensity, to.envIntensity, e)
     scene.environmentRotation.y = T.MathUtils.lerp(from.envYaw, to.envYaw, e)
     renderer.toneMappingExposure = T.MathUtils.lerp(from.exposure, to.exposure, e)
@@ -630,9 +630,8 @@ export function setupStudio(renderer, scene, camera, { onBackdropUpdate } = {}) 
       backdropVisible = visible
       updateBackdrop()
     },
-    selectBackdrop(index, step, immediate) {
-      galleryWall.select(index, step, immediate)
-    },
+    selectBackdrop: galleryWall.select,
+    hitBackdropNeighbor: galleryWall.hitNeighbor,
     setNeighborsBackdrop(show, immediate) {
       galleryWall.setNeighborsOpen(show, immediate)
     },

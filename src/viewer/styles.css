@@ -33,7 +33,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 #boot-splash {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  z-index: 20;
   display: grid;
   place-items: center;
   background: radial-gradient(ellipse at 50% 46%, #24231f 0%, #141413 42%, #10100f 78%);
@@ -125,6 +125,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 }
 #canvas-container { position: relative; isolation: isolate; }
 #canvas-container[data-view="interactive"] { cursor: grab; }
+#canvas-container[data-neighbor] { cursor: pointer; }
 #canvas-container[data-view="interactive"]:active { cursor: grabbing; }
 #canvas-container:not([data-view="interactive"]) { cursor: default !important; }
 #canvas-container:not([data-view="interactive"]) canvas { visibility: hidden; }
@@ -258,6 +259,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
   background: #1c1c1a77;
 }
 #open-catalog {
+  /* Keep the collection accessible above the boot splash and below its dialog. */
+  position: relative;
+  z-index: 21;
   flex: none;
   background: var(--gold);
   color: #141413;
@@ -685,6 +689,12 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outl
 }
 #next { justify-content: flex-end; text-align: right; }
 .arrow { border: 1px solid #ffffff47; flex: none; }
+#canvas-container[data-neighbor="prev"] ~ .bottom-dock #prev .arrow,
+#canvas-container[data-neighbor="next"] ~ .bottom-dock #next .arrow {
+  color: var(--gold);
+  background: #ffffff1a;
+  border-color: #ffffff88;
+}
 .nav-preview { min-width: 0; }
 .nav-dir { display: block; color: #aaa9a2; font-size: 10px; margin-bottom: 4px; }
 .nav-name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 650; }
@@ -1155,7 +1165,7 @@ kbd {
   #tools { padding: 3px; }
 }
 @media (max-aspect-ratio: 1/1) {
-  :root { --dock: clamp(72px, 10vh, 95px); --gutter: 5vw; }
+  :root { --dock: clamp(72px, 10vh, 95px); --gutter: 5vw; --caption-space: clamp(116px, 16.5vh, 180px); }
   #viewer { background: radial-gradient(ellipse at 50% 40%, #44423d, #1d1d1c 47%, #0e0e0d 85%); }
   #canvas-container::after {
     background: linear-gradient(to top, #10100f calc(var(--dock) + 10vh), transparent calc(var(--dock) + 15vh)),
@@ -1166,7 +1176,7 @@ kbd {
     top: max(60px, 8%);
     left: 10%;
     width: 80%;
-    bottom: calc(var(--dock) + clamp(102px, 15vh, 180px));
+    bottom: calc(var(--dock) + var(--caption-space));
   }
   #preview img, #viewer .stage-skeleton, .stage-poster { transform: rotate(6deg); }
   .caption {
@@ -1230,7 +1240,7 @@ kbd {
     top: auto;
     left: 50%;
     right: auto;
-    bottom: calc(var(--dock) + clamp(102px, 15vh, 180px) + 6px);
+    bottom: calc(var(--dock) + var(--caption-space) + 6px);
     transform: translateX(-50%);
     max-width: calc(100% - var(--gutter) * 2);
     flex-direction: row;
@@ -1271,9 +1281,10 @@ kbd {
 }
 @media (max-width: 400px) {
   .masthead { gap: 3px; }
-  .wordmark { width: min-content; gap: 5px; font-size: 13px; line-height: 1.1; }
+  .wordmark { gap: 5px; font-size: 14px; white-space: nowrap; }
 }
 @media (max-width: 360px) {
+  .wordmark { font-size: 13px; }
   #open-catalog { padding: 0 9px; }
   #facts { font-size: 11px; }
 }

@@ -18,6 +18,40 @@ async function checkHeading(page, entry) {
   const title = await heading.boundingBox()
   const facts = await page.locator('#facts').boundingBox()
   assert.ok(title.height > facts.height && title.y + title.height <= facts.y, 'visible heading above the facts')
+  const values = await page.locator('#facts li').allTextContents()
+  assert.equal(values.length, 4)
+  for (const description of [entry.summary, ...values]) {
+    assert.ok(await page.getByRole('heading', { level: 1, description }).isVisible(), description)
+  }
+  assert.ok(await page.getByRole('region', { description: /Specifications.*Browse all/ }).isVisible())
+  assert.ok(await page.getByRole('button', { name: 'Specifications', exact: true }).isVisible())
+  assert.ok(await page.getByRole('button', { name: 'Browse all', exact: true }).isVisible())
+}
+
+async function checkSwatches(page) {
+  const swatches = page.locator('.swatch-btn')
+  await swatches.first().hover()
+  const tip = page.locator('#swatch-tip')
+  assert.ok(await tip.isVisible())
+  assert.equal(await tip.locator('.tip-finish').textContent(), 'Mystic Dream')
+  await page.mouse.move(0, 0)
+  assert.ok(await tip.isHidden())
+  await page.focus('#prev')
+  for (const [index, entry] of instruments.entries()) {
+    await page.keyboard.press('Tab')
+    const button = swatches.nth(index)
+    assert.ok(await button.locator('#swatch-tip').isVisible())
+    assert.ok((await button.getAttribute('aria-label')).includes(entry.finish))
+    assert.equal(await tip.locator('.tip-finish').textContent(), entry.finish)
+    const src = await tip.locator('img').evaluate(async image => {
+      await image.decode()
+      return image.currentSrc
+    })
+    assert.equal(src, url + `thumbnails/${entry.id}.webp`)
+  }
+  await page.keyboard.press('Escape')
+  assert.ok(await tip.isHidden())
+  assert.equal(new URL(page.url()).searchParams.get('guitar'), 'jp7', 'previews do not select a guitar')
 }
 
 async function checkPreview(page, entry) {
@@ -58,6 +92,7 @@ async function noWebGL(page) {
   })
   await page.goto(url + '?guitar=kiesel-zeus')
   await checkPreview(page, byId('kiesel-zeus'))
+  assert.deepEqual(await page.locator('#facts li').allTextContents(), ['7-string', '26.5″–25.5″ scale', '24 frets', 'HH'])
   assert.ok(!images.some(src => src.includes('/thumbnails/')))
   const initialScripts = scripts.length
   const initialImages = images.length
@@ -91,6 +126,7 @@ async function noWebGL(page) {
     await page.click('#next')
   }
   await checkPreview(page, instruments[0])
+  await checkSwatches(page)
   assert.ok(!scripts.some(src => /\/(stage|three.module|ibanez)-/.test(src)))
   await page.locator('.swatch-btn').nth(4).click()
   await checkPreview(page, instruments[4])
@@ -103,6 +139,9 @@ async function noWebGL(page) {
   await page.keyboard.press('ArrowLeft')
   await checkPreview(page, byId('ict700'))
   await page.setViewportSize({ width: 390, height: 844 })
+  await page.click('#open-setup')
+  assert.match(await page.innerText('#setup-list'), /DiMarzio X2N/)
+  await page.keyboard.press('Escape')
   await page.keyboard.press('/')
   await page.waitForSelector('#catalog-search:focus')
   await page.fill('#catalog-search', 'pgm301')
@@ -135,6 +174,11 @@ async function loadingFeedback(page) {
   await page.goto(url + '?guitar=kiesel-zeus', { waitUntil: 'domcontentloaded' })
   await page.getByText('Loading Kiesel Zeus 2 Yellow…').waitFor()
   assert.ok(await page.locator('#boot-splash').isVisible())
+  const browse = page.locator('#open-catalog')
+  assert.ok(await browse.evaluate(button => {
+    const { x, y, width, height } = button.getBoundingClientRect()
+    return button.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+  }), 'Browse all is reachable even during the splash')
   await checkHeading(page, byId('kiesel-zeus'))
   assert.equal(await page.locator('#canvas-container').getAttribute('data-view'), 'loading')
   assert.equal(await page.locator('#canvas-container').getAttribute('aria-busy'), 'true')
@@ -201,6 +245,10 @@ async function failures(page) {
   unblock()
   await checkPreview(page, byId('pgm301'))
   await page.route('**/thumbnails/ict700.webp', route => route.abort())
+  await page.locator('.swatch-btn[aria-label*="Iceman"]').hover()
+  await page.locator('#swatch-tip img').waitFor({ state: 'detached' })
+  assert.equal(await page.innerText('#swatch-tip .tip-finish'), 'Gloss White')
+  assert.ok(await page.locator('#swatch-tip .tip-thumb').evaluate(el => el.style.background))
   await page.click('#open-catalog')
   const missingThumb = page.locator('.catalog-card:has-text("Iceman") .card-thumb')
   await missingThumb.locator('img').waitFor({ state: 'detached' })
