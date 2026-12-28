@@ -630,6 +630,8 @@ export async function loadInstrument(spec) {
     const { buildPlaceholder } = await import('./guitars/placeholders.js')
     return buildPlaceholder(spec)
   }
+  const { prewarmInstrumentTextures } = await import('./lib/textureForge.js')
+  await prewarmInstrumentTextures(spec.id)
   if (spec.load) return spec.load()
   if (spec.customBuilder) return spec.customBuilder(spec)
   throw new Error(`No builder registered for instrument "${spec.id}"`)

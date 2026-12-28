@@ -56,15 +56,15 @@ const PRESET_LOOK = {
     eclipseFade: 0
   },
   eclipse: {
-    interiorGlow: 0.36,
-    ledPower: 1.02,
-    glassReflect: 0.34,
-    guitarGain: 0.44,
-    housingColor: 0x0c0a09,
-    doorFrameColor: 0x100d0b,
-    wallTint: new T.Color(0x020203),
-    plinthTint: new T.Color(0x020204),
-    daylightTint: new T.Color(0x6e82b0),
+    interiorGlow: 0.008,
+    ledPower: 0.012,
+    glassReflect: 0.015,
+    guitarGain: 0.012,
+    housingColor: 0x010101,
+    doorFrameColor: 0x010101,
+    wallTint: new T.Color(0x000000),
+    plinthTint: new T.Color(0x000000),
+    daylightTint: new T.Color(0x141822),
     eclipseFade: 1
   },
   showroom: {
@@ -356,7 +356,7 @@ export function createGalleryWall(instruments, { onUpdate } = {}) {
         col *= 1.0 - 0.50 * seam;
         // Soft warm ambient glow leaking around the vitrine bay zone
         float centerBounce = exp(-dot(vec2(vWorld.x * 0.22, (vWorld.y - 0.55) * 0.60), vec2(vWorld.x * 0.22, (vWorld.y - 0.55) * 0.60)));
-        col += vec3(0.018, 0.009, 0.003) * centerBounce * (1.0 - 0.70 * uEclipseFade);
+        col += vec3(0.018, 0.009, 0.003) * centerBounce * (1.0 - 0.95 * uEclipseFade);
         // Smooth obsidian fade below floor level (especially clean in Eclipse)
         float floorFade = mix(smoothstep(-0.56, -0.34, vWorld.y), smoothstep(-0.42, -0.05, vWorld.y), uEclipseFade);
         col *= floorFade;
@@ -372,7 +372,7 @@ export function createGalleryWall(instruments, { onUpdate } = {}) {
 
   // Matte architectural ceiling soffit overhang framing the top of the gallery
   const soffitGeo = track(new T.BoxGeometry(18, 0.14, 1.15))
-  const soffitMat = track(new T.MeshStandardMaterial({
+  const soffitMat = track(new T.MeshPhysicalMaterial({
     color: 0x0c0d10,
     roughness: 0.76,
     metalness: 0.10
@@ -444,7 +444,7 @@ export function createGalleryWall(instruments, { onUpdate } = {}) {
   // 3. OUTER SMOKED-BRONZE ARCHITECTURAL VITRINE HOUSINGS (1 InstancedMesh)
   // --------------------------------------------------------------------------
   const housingGeo = track(createHousingGeometry())
-  const housingMat = track(new T.MeshStandardMaterial({
+  const housingMat = track(new T.MeshPhysicalMaterial({
     color: 0x241e19,
     roughness: 0.36,
     metalness: 0.62
@@ -603,7 +603,7 @@ export function createGalleryWall(instruments, { onUpdate } = {}) {
   // 5. INTERNAL BLACK HARDWARE (LED CHANNELS + 3D NECK HANGERS, 1 InstancedMesh)
   // --------------------------------------------------------------------------
   const hardwareGeo = track(createHardwareGeometry())
-  const hardwareMat = track(new T.MeshStandardMaterial({
+  const hardwareMat = track(new T.MeshPhysicalMaterial({
     color: 0x121110,
     roughness: 0.44,
     metalness: 0.52
@@ -826,7 +826,7 @@ export function createGalleryWall(instruments, { onUpdate } = {}) {
   // 9. HINGED GLASS DOOR FRAMES + HARDWARE (1 InstancedMesh, 30 doors)
   // --------------------------------------------------------------------------
   const doorFrameGeo = track(createDoorFrameGeometry())
-  const doorFrameMat = track(new T.MeshStandardMaterial({
+  const doorFrameMat = track(new T.MeshPhysicalMaterial({
     color: 0x26201b,
     roughness: 0.28,
     metalness: 0.74
@@ -1201,6 +1201,23 @@ export function createGalleryWall(instruments, { onUpdate } = {}) {
     housingMat.color.setHex(look.housingColor)
     doorFrameMat.color.setHex(look.doorFrameColor)
     soffitMat.color.copy(look.plinthTint)
+    const dimmed = look.eclipseFade > 0
+    const envScale = dimmed ? 0.01 : 1
+    const specScale = dimmed ? 0.03 : 1
+    housingMat.envMapIntensity = envScale
+    doorFrameMat.envMapIntensity = envScale
+    hardwareMat.envMapIntensity = envScale
+    soffitMat.envMapIntensity = envScale
+    housingMat.specularIntensity = specScale
+    doorFrameMat.specularIntensity = specScale
+    hardwareMat.specularIntensity = specScale
+    soffitMat.specularIntensity = specScale
+    housingMat.roughness = dimmed ? 0.96 : 0.36
+    housingMat.metalness = dimmed ? 0.0 : 0.62
+    doorFrameMat.roughness = dimmed ? 0.96 : 0.28
+    doorFrameMat.metalness = dimmed ? 0.0 : 0.74
+    hardwareMat.roughness = dimmed ? 0.96 : 0.44
+    hardwareMat.metalness = dimmed ? 0.0 : 0.52
   }
 
   function setVisible(val) {

@@ -4,7 +4,6 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { createScaleMetrics, buildNeckShaft, buildFretboard, addStringSegments } from '../lib/neckBuilder.js'
 import { addStrapPin, addCavityPlate, addBatteryBox, createScrewGeometry } from '../lib/hardware.js'
 import {
-  heightCanvasToNormalTexture,
   getLacquerMicroMaps,
   getWoodPBR,
   applyFlamedChatoyanceShader,
@@ -12,8 +11,10 @@ import {
   createMetalMaterial,
   createPlasticMaterial,
   createContactShadow,
+  wrapProceduralTexture,
   mulberry32
 } from '../lib/materials.js'
+import { consumeRecipeSources } from '../lib/textureForge.js'
 
 // ============================================================================
 // ULTRA-DETAILED CÓRDOBA STAGE (GARNET / WINE EDGE BURST) THINLINE NYLON
@@ -62,142 +63,21 @@ const {
 
 // Bookmatched Flamed Maple Top in Deep Garnet / Wine Edge Burst
 function createGarnetFlamedTopTextures() {
-  const w = 1024, h = 1024
-  const dCanvas = document.createElement('canvas')
-  dCanvas.width = w; dCanvas.height = h
-  const ctx = dCanvas.getContext('2d')
-
-  const hCanvas = document.createElement('canvas')
-  hCanvas.width = w; hCanvas.height = h
-  const hCtx = hCanvas.getContext('2d')
-
-  const rand = mulberry32(65022)
-
-  // Deep radial Wine / Garnet Edge Burst: luminous burgundy-garnet center -> rich dark espresso edge
-  const rad = ctx.createRadialGradient(w * 0.50, h * 0.56, w * 0.05, w * 0.50, h * 0.54, w * 0.54)
-  rad.addColorStop(0.00, '#a62632')
-  rad.addColorStop(0.32, '#861b26')
-  rad.addColorStop(0.62, '#500d17')
-  rad.addColorStop(0.84, '#21060b')
-  rad.addColorStop(1.00, '#0c0305')
-  ctx.fillStyle = rad
-  ctx.fillRect(0, 0, w, h)
-
-  hCtx.fillStyle = '#808080'
-  hCtx.fillRect(0, 0, w, h)
-
-  // Tight bookmatched flamed maple tiger ripples
-  for (let y = 0; y < h; y += 2) {
-    const waveL = Math.sin(y * 0.11) * 0.52 + Math.sin(y * 0.24 + 1.1) * 0.30 + Math.cos(y * 0.05) * 0.18
-    const waveR = Math.sin(y * 0.108 + 0.5) * 0.52 + Math.sin(y * 0.235 + 2.2) * 0.30 + Math.cos(y * 0.052 + 1.2) * 0.18
-    for (let side = 0; side < 2; side++) {
-      const val = side === 0 ? waveL : waveR
-      const x0 = side === 0 ? 0 : w / 2
-      const bw = w / 2
-      const bend = Math.sin(y * 0.02 + side * 1.4) * 8
-      ctx.strokeStyle = val > 0
-        ? `rgba(255, 182, 162, ${val * 0.14})`
-        : `rgba(12, 2, 4, ${-val * 0.28})`
-      ctx.lineWidth = 2.4
-      ctx.beginPath()
-      ctx.moveTo(x0, y)
-      ctx.quadraticCurveTo(x0 + bw * 0.5, y + bend, x0 + bw, y + (side === 0 ? -3 : 3))
-      ctx.stroke()
-
-      const hv = Math.round(128 + val * 26)
-      hCtx.strokeStyle = `rgb(${hv},${hv},${hv})`
-      hCtx.lineWidth = 2.2
-      hCtx.stroke()
-    }
+  const src = consumeRecipeSources('cordoba:wineBurst')
+  return {
+    map: wrapProceduralTexture(src.map, { srgb: true, anisotropy: 8 }),
+    normalMap: wrapProceduralTexture(src.normalMap, { anisotropy: 8 })
   }
-
-  // Fine longitudinal maple grain lines
-  for (let i = 0; i < 600; i++) {
-    const x = rand() * w
-    ctx.strokeStyle = rand() > 0.4 ? `rgba(14, 2, 4, ${0.04 + rand() * 0.08})` : `rgba(255, 200, 180, ${0.02 + rand() * 0.04})`
-    ctx.lineWidth = 0.7 + rand() * 1.3
-    ctx.beginPath()
-    ctx.moveTo(x, 0)
-    ctx.bezierCurveTo(x + (rand() - 0.5) * 12, h * 0.33, x + (rand() - 0.5) * 12, h * 0.66, x, h)
-    ctx.stroke()
-  }
-
-  // Subtle bookmatch center seam
-  ctx.fillStyle = 'rgba(15, 2, 4, 0.18)'
-  ctx.fillRect(w / 2 - 0.8, 0, 1.6, h)
-
-  const map = new T.CanvasTexture(dCanvas)
-  map.colorSpace = T.SRGBColorSpace
-  map.anisotropy = 8
-
-  const normalMap = heightCanvasToNormalTexture(hCanvas, 1.15, false)
-  return { map, normalMap }
 }
 
 // Rich Deep Reddish-Brown Chambered Mahogany Back & Neck
 function createMahoganyTextures() {
-  const w = 1024, h = 1024
-  const dCanvas = document.createElement('canvas')
-  dCanvas.width = w; dCanvas.height = h
-  const ctx = dCanvas.getContext('2d')
-
-  const hCanvas = document.createElement('canvas')
-  hCanvas.width = w; hCanvas.height = h
-  const hCtx = hCanvas.getContext('2d')
-
-  const rCanvas = document.createElement('canvas')
-  rCanvas.width = w; rCanvas.height = h
-  const rCtx = rCanvas.getContext('2d')
-
-  const rand = mulberry32(44812)
-
-  ctx.fillStyle = '#471e16'
-  ctx.fillRect(0, 0, w, h)
-  hCtx.fillStyle = '#888888'
-  hCtx.fillRect(0, 0, w, h)
-  rCtx.fillStyle = '#525252'
-  rCtx.fillRect(0, 0, w, h)
-
-  // Warm reddish-mahogany ribbon grain
-  for (let i = 0; i < 420; i++) {
-    const x = rand() * w
-    const width = 1.5 + rand() * 12
-    const pick = rand()
-    ctx.strokeStyle = pick < 0.5
-      ? `rgba(38, 13, 9, ${0.14 + rand() * 0.22})`
-      : pick < 0.82
-        ? `rgba(104, 46, 30, ${0.10 + rand() * 0.18})`
-        : `rgba(148, 74, 46, ${0.07 + rand() * 0.12})`
-    ctx.lineWidth = width
-    ctx.beginPath()
-    ctx.moveTo(x, 0)
-    ctx.bezierCurveTo(x + (rand() - 0.5) * 18, h * 0.33, x + (rand() - 0.5) * 18, h * 0.66, x, h)
-    ctx.stroke()
+  const src = consumeRecipeSources('cordoba:mahogany')
+  return {
+    map: wrapProceduralTexture(src.map, { srgb: true, repeat: true, anisotropy: 8 }),
+    normalMap: wrapProceduralTexture(src.normalMap, { repeat: true, anisotropy: 8 }),
+    roughnessMap: wrapProceduralTexture(src.roughnessMap, { repeat: true, anisotropy: 8 })
   }
-
-  // Open mahogany pores
-  for (let i = 0; i < 12000; i++) {
-    const px = rand() * w, py = rand() * h, len = 4 + rand() * 24, pw = 0.6 + rand() * 1.1
-    const a = 0.18 + rand() * 0.34
-    ctx.fillStyle = `rgba(22, 7, 5, ${a})`
-    ctx.fillRect(px, py, pw, len)
-    hCtx.fillStyle = `rgba(34, 34, 34, ${a})`
-    hCtx.fillRect(px, py, pw, len)
-    rCtx.fillStyle = `rgba(170, 170, 170, ${a})`
-    rCtx.fillRect(px, py, pw, len)
-  }
-
-  const map = new T.CanvasTexture(dCanvas)
-  map.colorSpace = T.SRGBColorSpace
-  map.wrapS = map.wrapT = T.RepeatWrapping
-  map.anisotropy = 8
-
-  const normalMap = heightCanvasToNormalTexture(hCanvas, 2.0, true)
-  const roughnessMap = new T.CanvasTexture(rCanvas)
-  roughnessMap.wrapS = roughnessMap.wrapT = T.RepeatWrapping
-  roughnessMap.anisotropy = 8
-
-  return { map, normalMap, roughnessMap }
 }
 
 // Córdoba Mother-of-Pearl Cathedral Arches Headstock Inlay Texture

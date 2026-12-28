@@ -5,14 +5,15 @@ import { carvedBody } from '../lib/carvedBody.js'
 import { createScaleMetrics, buildNeckShaft, buildFretboard, addStringSegments } from '../lib/neckBuilder.js'
 import { createCanvasTexture, createDecalMesh, addStrapPin, addCavityPlate, createScrewGeometry } from '../lib/hardware.js'
 import {
-  heightCanvasToNormalTexture,
   getWoodPBR,
   createBlackPlasticMaterial,
   createMetalMaterial,
   createPlasticMaterial,
   createContactShadow,
+  wrapProceduralTexture,
   mulberry32
 } from '../lib/materials.js'
+import { consumeRecipeSources } from '../lib/textureForge.js'
 
 // ============================================================================
 // GODIN MULTIAC ACS NYLON SA (NATURAL SEMI-GLOSS · 2008)
@@ -92,147 +93,20 @@ const GODIN_OUTLINE_MM = [
 
 // Natural Semi-Gloss Solid Cedar Top with bold organic cathedral arches on flanks
 function createCedarTopTextures() {
-  const w = 1024, h = 1024
-  const dCanvas = document.createElement('canvas')
-  dCanvas.width = w; dCanvas.height = h
-  const ctx = dCanvas.getContext('2d')
-
-  const hCanvas = document.createElement('canvas')
-  hCanvas.width = w; hCanvas.height = h
-  const hCtx = hCanvas.getContext('2d')
-
-  const rand = mulberry32(8073226)
-
-  // Warm blonde-honey natural cedar base with subtle vertical plank variation
-  const baseGrad = ctx.createLinearGradient(0, 0, w, 0)
-  baseGrad.addColorStop(0.00, '#cfa064')
-  baseGrad.addColorStop(0.24, '#dfba80')
-  baseGrad.addColorStop(0.50, '#e3be84')
-  baseGrad.addColorStop(0.76, '#ddb579')
-  baseGrad.addColorStop(1.00, '#cea063')
-  ctx.fillStyle = baseGrad
-  ctx.fillRect(0, 0, w, h)
-
-  hCtx.fillStyle = '#848484'
-  hCtx.fillRect(0, 0, w, h)
-
-  // Pixel-level cathedral wood grain (straight tight grain near center, sweeping arches on sides!)
-  const img = ctx.getImageData(0, 0, w, h)
-  const hImg = hCtx.getImageData(0, 0, w, h)
-  const d = img.data, hd = hImg.data
-
-  for (let y = 0; y < h; y++) {
-    const v = y / h
-    for (let x = 0; x < w; x++) {
-      const u = x / w
-      // Bookmatch / 2-piece plank cathedral wave matching reference photos
-      const distCenter = Math.abs(u - 0.49)
-      const sideSign = u < 0.49 ? -1 : 1
-      const archCenter = sideSign < 0 ? 0.19 : 0.80
-      const dx = (u - archCenter) * 6.4
-      const dy = (v - (sideSign < 0 ? 0.62 : 0.44)) * 2.2
-      const radial = Math.sqrt(dx * dx + dy * dy * 0.42)
-      const wobble = Math.sin(v * 9.5 + u * 5.0) * 0.08 + Math.cos(v * 21.0 - u * 7.0) * 0.03
-
-      // Blend from fine straight center grain to broad sweeping side cathedral rings
-      const straightPhase = u * 115 + Math.sin(v * 5.2 + u * 4) * 1.2
-      const cathedralPhase = (radial + wobble) * 16.5
-      const blend = T.MathUtils.smoothstep(distCenter, 0.08, 0.24)
-
-      const straightRing = Math.pow(0.5 + 0.5 * Math.sin(straightPhase), 3.0)
-      const catRing = Math.pow(0.5 + 0.5 * Math.sin(cathedralPhase), 4.5)
-      const grain = straightRing * (1 - blend * 0.55) * 0.52 + catRing * blend * 0.92
-
-      // Slight warm tint inside latewood bands
-      const idx = (y * w + x) * 4
-      const dark = grain * 0.19
-      d[idx] = Math.max(0, Math.min(255, Math.round(d[idx] * (1 - dark * 0.78))))
-      d[idx + 1] = Math.max(0, Math.min(255, Math.round(d[idx + 1] * (1 - dark * 1.08))))
-      d[idx + 2] = Math.max(0, Math.min(255, Math.round(d[idx + 2] * (1 - dark * 1.42))))
-
-      const hv = Math.round(132 - grain * 26)
-      hd[idx] = hd[idx + 1] = hd[idx + 2] = hv
-    }
+  const src = consumeRecipeSources('godin:cedarTop')
+  return {
+    map: wrapProceduralTexture(src.map, { srgb: true, anisotropy: 8 }),
+    normalMap: wrapProceduralTexture(src.normalMap, { anisotropy: 8 })
   }
-  ctx.putImageData(img, 0, 0)
-  hCtx.putImageData(hImg, 0, 0)
-
-  // Subtle fine vertical spruce/cedar medullary striations
-  for (let i = 0; i < 420; i++) {
-    const x = rand() * w
-    ctx.strokeStyle = rand() > 0.35
-      ? `rgba(145, 92, 38, ${0.04 + rand() * 0.08})`
-      : `rgba(255, 240, 210, ${0.04 + rand() * 0.06})`
-    ctx.lineWidth = 0.7 + rand() * 1.4
-    ctx.beginPath()
-    ctx.moveTo(x, 0)
-    ctx.bezierCurveTo(x + (rand() - 0.5) * 10, h * 0.35, x + (rand() - 0.5) * 10, h * 0.7, x, h)
-    ctx.stroke()
-  }
-
-  // Subtle bookmatch center seam
-  ctx.fillStyle = 'rgba(130, 82, 34, 0.14)'
-  ctx.fillRect(w * 0.49 - 0.8, 0, 1.6, h)
-
-  const map = new T.CanvasTexture(dCanvas)
-  map.colorSpace = T.SRGBColorSpace
-  map.anisotropy = 8
-  const normalMap = heightCanvasToNormalTexture(hCanvas, 0.9, false)
-  return { map, normalMap }
 }
 
 // Dark Cherry-Brown Mahogany-Stained Chambered Back, Sides & Neck
 function createGodinMahoganyTextures() {
-  const w = 1024, h = 1024
-  const dCanvas = document.createElement('canvas')
-  dCanvas.width = w; dCanvas.height = h
-  const ctx = dCanvas.getContext('2d')
-
-  const hCanvas = document.createElement('canvas')
-  hCanvas.width = w; hCanvas.height = h
-  const hCtx = hCanvas.getContext('2d')
-
-  const rand = mulberry32(200845)
-
-  // Warm reddish-chestnut dark brown matching Photo 7!
-  const grad = ctx.createRadialGradient(w * 0.5, h * 0.52, w * 0.06, w * 0.5, h * 0.52, w * 0.56)
-  grad.addColorStop(0.0, '#6a3322')
-  grad.addColorStop(0.55, '#532518')
-  grad.addColorStop(1.0, '#36160e')
-  ctx.fillStyle = grad
-  ctx.fillRect(0, 0, w, h)
-
-  hCtx.fillStyle = '#848484'
-  hCtx.fillRect(0, 0, w, h)
-
-  for (let i = 0; i < 360; i++) {
-    const x = rand() * w
-    const isLight = rand() > 0.55
-    ctx.strokeStyle = isLight
-      ? `rgba(148, 76, 46, ${0.06 + rand() * 0.11})`
-      : `rgba(28, 10, 6, ${0.10 + rand() * 0.16})`
-    ctx.lineWidth = 1.5 + rand() * 10
-    ctx.beginPath()
-    ctx.moveTo(x, 0)
-    ctx.bezierCurveTo(x + (rand() - 0.5) * 20, h * 0.33, x + (rand() - 0.5) * 20, h * 0.66, x, h)
-    ctx.stroke()
+  const src = consumeRecipeSources('godin:mahogany')
+  return {
+    map: wrapProceduralTexture(src.map, { srgb: true, repeat: true, anisotropy: 8 }),
+    normalMap: wrapProceduralTexture(src.normalMap, { repeat: true, anisotropy: 8 })
   }
-
-  for (let i = 0; i < 8000; i++) {
-    const px = rand() * w, py = rand() * h, len = 4 + rand() * 20
-    const a = 0.12 + rand() * 0.22
-    ctx.fillStyle = `rgba(22, 8, 5, ${a})`
-    ctx.fillRect(px, py, 0.8, len)
-    hCtx.fillStyle = `rgba(48, 48, 48, ${a})`
-    hCtx.fillRect(px, py, 0.8, len)
-  }
-
-  const map = new T.CanvasTexture(dCanvas)
-  map.colorSpace = T.SRGBColorSpace
-  map.wrapS = map.wrapT = T.RepeatWrapping
-  map.anisotropy = 8
-  const normalMap = heightCanvasToNormalTexture(hCanvas, 1.4, true)
-  return { map, normalMap }
 }
 
 // ============================================================================

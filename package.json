@@ -11,6 +11,7 @@
     "test:viewer": "node scripts/check-viewer.js",
     "render:fallbacks": "node scripts/render-instruments.js fallbacks",
     "render:thumbnails": "node scripts/render-instruments.js thumbnails",
+    "render:seo": "node scripts/render-seo-assets.js",
     "benchmark": "node scripts/benchmark.js",
     "test": "node --test",
     "prebuild": "node scripts/check-public-data.js index.html src public && npm test",

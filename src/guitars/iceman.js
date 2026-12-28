@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { armPlane } from '../lib/carvedBody.js';
 import { bobbinGeometry } from '../lib/pickups.js';
 import { partGroup } from '../lib/luthierParts.js';
-import { createBlackPlasticMaterial, getLacquerMicroMaps, mulberry32 } from '../lib/materials.js';
+import { createBlackPlasticMaterial, getLacquerMicroMaps, wrapProceduralTexture, mulberry32 } from '../lib/materials.js';
+import { consumeRecipeSources } from '../lib/textureForge.js';
 
 export function buildIceman() {
   const rand = mulberry32(700);
@@ -10,65 +11,11 @@ export function buildIceman() {
   // 3. PROCEDURAL TEXTURES (ROSEWOOD, MOTHER-OF-PEARL, HEADSTOCK DECALS)
   // =========================================================================
   function createRosewoodTextures() {
-    const w = 1024, h = 1024;
-    const diffCanvas = document.createElement('canvas');
-    diffCanvas.width = w; diffCanvas.height = h;
-    const dCtx = diffCanvas.getContext('2d');
-
-    const bumpCanvas = document.createElement('canvas');
-    bumpCanvas.width = w; bumpCanvas.height = h;
-    const bCtx = bumpCanvas.getContext('2d');
-
-    // Rich dark Indian rosewood base
-    dCtx.fillStyle = '#332016';
-    dCtx.fillRect(0, 0, w, h);
-    bCtx.fillStyle = '#808080';
-    bCtx.fillRect(0, 0, w, h);
-
-    // Vertical wood grain streaks
-    for (let i = 0; i < 420; i++) {
-      const x = rand() * w;
-      const width = 1 + rand() * 14;
-      const shade = rand();
-      if (shade < 0.45) {
-        dCtx.fillStyle = `rgba(22, 11, 7, ${0.18 + rand() * 0.32})`;
-      } else if (shade < 0.82) {
-        dCtx.fillStyle = `rgba(76, 46, 28, ${0.16 + rand() * 0.28})`;
-      } else {
-        dCtx.fillStyle = `rgba(104, 66, 40, ${0.12 + rand() * 0.18})`;
-      }
-      dCtx.beginPath();
-      dCtx.moveTo(x, 0);
-      const drift1 = (rand() - 0.5) * 24;
-      const drift2 = (rand() - 0.5) * 24;
-      dCtx.bezierCurveTo(x + drift1, h * 0.33, x + drift2, h * 0.66, x + (rand() - 0.5) * 16, h);
-      dCtx.lineWidth = width;
-      dCtx.strokeStyle = dCtx.fillStyle;
-      dCtx.stroke();
-    }
-
-    // Fine open rosewood pores
-    for (let i = 0; i < 9000; i++) {
-      const px = rand() * w;
-      const py = rand() * h;
-      const len = 4 + rand() * 24;
-      const pw = 0.6 + rand() * 1.1;
-      dCtx.fillStyle = `rgba(15, 8, 5, ${0.25 + rand() * 0.35})`;
-      dCtx.fillRect(px, py, pw, len);
-      bCtx.fillStyle = `rgba(20, 20, 20, ${0.35 + rand() * 0.4})`;
-      bCtx.fillRect(px, py, pw, len);
-    }
-
-    const map = new THREE.CanvasTexture(diffCanvas);
-    map.colorSpace = THREE.SRGBColorSpace;
-    map.wrapS = map.wrapT = THREE.RepeatWrapping;
-    map.anisotropy = 8;
-
-    const bumpMap = new THREE.CanvasTexture(bumpCanvas);
-    bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
-    bumpMap.anisotropy = 8;
-
-    return { map, bumpMap };
+    const src = consumeRecipeSources('iceman:rosewood');
+    return {
+      map: wrapProceduralTexture(src.map, { srgb: true, repeat: true, anisotropy: 8 }),
+      bumpMap: wrapProceduralTexture(src.bumpMap, { repeat: true, anisotropy: 8 })
+    };
   }
 
   function createPearloidTexture() {

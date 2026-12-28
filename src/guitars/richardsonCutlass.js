@@ -8,8 +8,6 @@ import { stringAction } from '../lib/stringAction.js'
 import { createScaleMetrics, buildNeckShaft, buildFretboard, addStringSegments } from '../lib/neckBuilder.js'
 import { createDecalMesh, addStrapPin, addDomeKnob, createScrewGeometry, sampleBodyRim } from '../lib/hardware.js'
 import {
-  heightCanvasToNormalTexture,
-  createNoise2D,
   getLacquerMicroMaps,
   getKnurledMetalNormalMap,
   getPebbledPlasticMaps,
@@ -18,8 +16,10 @@ import {
   createMetalMaterial,
   createPlasticMaterial,
   createContactShadow,
+  wrapProceduralTexture,
   mulberry32
 } from '../lib/materials.js'
+import { consumeRecipeSources } from '../lib/textureForge.js'
 
 // ============================================================================
 // ERNIE BALL MUSIC MAN JASON RICHARDSON SIGNATURE CUTLASS 6 — MAJORA PURPLE
@@ -119,429 +119,30 @@ function silhouette(points, depth, bevel = 0.5) {
   return geo
 }
 
-// Dense outer perimeter polygon (in metres) + exact point-to-segment distance
-// grid so perimeter bursts and the forearm natural wood line are laser-smooth.
-function buildEdgeDistanceSampler(outlineMm, rollM, bodyMin, bodyMax) {
-  const spline = new T.CatmullRomCurve3(outlineMm.map(([x, y]) => new T.Vector3(x * 0.001, y * 0.001, 0)), true)
-  const pts = spline.getSpacedPoints(240).slice(0, -1)
-  const n = pts.length
-  const poly = new Float32Array(n * 2)
-  for (let i = 0; i < n; i++) {
-    const prev = pts[(i + n - 1) % n]
-    const next = pts[(i + 1) % n]
-    let nx = next.y - prev.y
-    let ny = -(next.x - prev.x)
-    const len = Math.hypot(nx, ny) || 1
-    nx /= len; ny /= len
-    poly[i * 2] = pts[i].x - nx * rollM
-    poly[i * 2 + 1] = pts[i].y - ny * rollM
-  }
-  let maxX = -Infinity
-  for (let i = 0; i < n; i++) if (poly[i * 2] > maxX) maxX = poly[i * 2]
-  if (maxX < 0.155) {
-    for (let i = 0; i < n; i++) {
-      const prev = pts[(i + n - 1) % n]
-      const next = pts[(i + 1) % n]
-      let nx = next.y - prev.y
-      let ny = -(next.x - prev.x)
-      const len = Math.hypot(nx, ny) || 1
-      nx /= len; ny /= len
-      poly[i * 2] = pts[i].x + nx * rollM
-      poly[i * 2 + 1] = pts[i].y + ny * rollM
-    }
-  }
-
-  // Exact point-to-segment distance for smooth continuous contour lines
-  const distToPoly = (px, py) => {
-    let minD2 = Infinity
-    for (let i = 0; i < n; i++) {
-      const j = (i + 1) % n
-      const ax = poly[i * 2], ay = poly[i * 2 + 1]
-      const bx = poly[j * 2], by = poly[j * 2 + 1]
-      const vx = bx - ax, vy = by - ay
-      const l2 = vx * vx + vy * vy
-      let t = l2 > 0 ? ((px - ax) * vx + (py - ay) * vy) / l2 : 0
-      if (t < 0) t = 0
-      else if (t > 1) t = 1
-      const dx = px - (ax + t * vx)
-      const dy = py - (ay + t * vy)
-      const d2 = dx * dx + dy * dy
-      if (d2 < minD2) minD2 = d2
-    }
-    return Math.sqrt(minD2)
-  }
-
-  const gN = 256
-  const grid = new Float32Array(gN * gN)
-  const spanX = bodyMax.x - bodyMin.x
-  const spanY = bodyMax.y - bodyMin.y
-  for (let gy = 0; gy < gN; gy++) {
-    const wy = bodyMin.y + (1 - gy / (gN - 1)) * spanY
-    for (let gx = 0; gx < gN; gx++) {
-      const wx = bodyMin.x + (gx / (gN - 1)) * spanX
-      grid[gy * gN + gx] = distToPoly(wx, wy)
-    }
-  }
-
-  return (u, vImg) => {
-    const fx = Math.max(0, Math.min(gN - 1.001, u * (gN - 1)))
-    const fy = Math.max(0, Math.min(gN - 1.001, vImg * (gN - 1)))
-    const x0 = Math.floor(fx), y0 = Math.floor(fy)
-    const tx = fx - x0, ty = fy - y0
-    const i00 = y0 * gN + x0
-    const a = grid[i00] * (1 - tx) + grid[i00 + 1] * tx
-    const b = grid[i00 + gN] * (1 - tx) + grid[i00 + gN + 1] * tx
-    return a * (1 - ty) + b * ty
-  }
-}
-
 // ============================================================================
-// 1. PROCEDURAL PBR TEXTURES
-//    - Majora Purple Buckeye Burl Top (deep obsidian voids, smoky dusty-mauve
-//      burl clusters, purple-black perimeter burst & crisp forearm wood seam)
-//    - Translucent Majora Purple Alder Back (vivid berry-plum alder grain,
-//      bold cathedral contour rings across the belly scoop & dark burst edge)
-//    - Roasted Heavily-Flamed Maple (golden-caramel tiger flame for fretboard,
-//      headstock & warm oil-finished neck shaft)
+// 1. PROCEDURAL PBR TEXTURES (generated via Worker-backed proceduralTextures)
 // ============================================================================
 
-function createMajoraPurpleBurlTextures(bodyMin, bodyMax, sampleEdge) {
-  const w = 1024, h = 1024
-  const dCanvas = document.createElement('canvas')
-  dCanvas.width = w; dCanvas.height = h
-  const ctx = dCanvas.getContext('2d')
-
-  const hCanvas = document.createElement('canvas')
-  hCanvas.width = w; hCanvas.height = h
-  const hCtx = hCanvas.getContext('2d')
-
-  const fbmA = createNoise2D(51011, 10)
-  const fbmB = createNoise2D(88241, 16)
-  const fbmC = createNoise2D(33907, 28)
-  const fbmD = createNoise2D(19477, 8)
-  const rand = mulberry32(6162022)
-
-  const spanX = bodyMax.x - bodyMin.x
-  const spanY = bodyMax.y - bodyMin.y
-  const img = ctx.createImageData(w, h)
-  const hImg = hCtx.createImageData(w, h)
-  const dst = img.data, hDst = hImg.data
-
-  const islandMask = new Uint8Array(w * h)
-
-  for (let y = 0; y < h; y++) {
-    const vImg = y / h
-    const vUv = 1 - vImg
-    const wy = bodyMin.y + vUv * spanY
-    for (let x = 0; x < w; x++) {
-      const u = x / w
-      const wx = bodyMin.x + u * spanX
-
-      // Organic non-repeating domain-warped FBM for gnarled buckeye burl
-      // (no mirror crease down the centerline!)
-      const wx1 = fbmA(u * 1.45, vUv * 1.45, 4) - 0.5
-      const wy1 = fbmB(u * 1.45 + 0.37, vUv * 1.45 + 0.19, 4) - 0.5
-      const wu = u + wx1 * 0.28
-      const wv = vUv + wy1 * 0.28
-
-      const wx2 = fbmB(wu * 2.5, wv * 2.5, 4) - 0.5
-      const wy2 = fbmC(wu * 2.5 + 0.23, wv * 2.5 + 0.41, 4) - 0.5
-      const swirl = fbmA(wu * 3.0 + wx2 * 0.25, wv * 3.0 + wy2 * 0.25, 5)
-      const fine = fbmC(wu * 7.4 + wy2 * 0.15, wv * 7.4 - wx2 * 0.15, 3)
-
-      // Dramatic large organic obsidian-black buckeye voids (~35% of surface,
-      // including an authentic dark void pocket between neck & bridge pickups)
-      const voidField = fbmD(u * 1.25 + wx1 * 0.24, vUv * 1.45 + wy1 * 0.24, 4)
-      const voidDetail = fbmB(u * 2.9 + wx2 * 0.18, vUv * 2.9 + wy2 * 0.18, 3)
-      const centerVoidBias = 0.08 * Math.exp(-(((wx - 0.015) / 0.075) ** 2 + ((wy + 0.068) / 0.070) ** 2))
-      const voidRaw = voidField * 0.72 + voidDetail * 0.28 - centerVoidBias
-      const woodIsland = T.MathUtils.smoothstep(voidRaw, 0.40, 0.50)
-
-      // Swirling cellular burl figure inside lighter wood islands
-      const ridge = Math.sin(swirl * 19.5 + fine * 5.0) * 0.5 + 0.5
-      const crinkle = Math.pow(ridge * 0.60 + fine * 0.40, 1.05)
-      const fissure = T.MathUtils.smoothstep(Math.abs(swirl - 0.48), 0.0, 0.045)
-
-      // Rich high-contrast Majora Purple palette (matches reference front photo):
-      // - Deep obsidian-plum voids: rgb(14, 7, 16)
-      // - Rich aubergine midtones: rgb(68, 28, 72)
-      // - Luminous dusty rose-mauve / orchid-blush burl highlights: rgb(186, 126, 146)
-      const mauveMix = T.MathUtils.smoothstep(fbmB(u * 1.5 + 0.4, vUv * 1.6, 3), 0.30, 0.68)
-      const violetZone = T.MathUtils.smoothstep(wy, -0.04, 0.085) * 0.65
-
-      let r = T.MathUtils.lerp(48, 152, crinkle)
-      let g = T.MathUtils.lerp(20, 82, crinkle)
-      let b = T.MathUtils.lerp(62, 138, crinkle)
-
-      // Warm dusty rose-mauve burl wood clusters (vivid contrast against black voids!)
-      const mr = T.MathUtils.lerp(72, 194, crinkle)
-      const mg = T.MathUtils.lerp(36, 128, crinkle)
-      const mb = T.MathUtils.lerp(52, 144, crinkle)
-      r = T.MathUtils.lerp(r, mr, mauveMix * 0.76)
-      g = T.MathUtils.lerp(g, mg, mauveMix * 0.76)
-      b = T.MathUtils.lerp(b, mb, mauveMix * 0.76)
-
-      // Luminous royal amethyst-violet glow around upper & lower cutaways/horns
-      r = T.MathUtils.lerp(r, r * 0.86 + 18, violetZone)
-      g = T.MathUtils.lerp(g, g * 0.68, violetZone)
-      b = T.MathUtils.lerp(b, Math.min(255, b * 1.28 + 26), violetZone)
-
-      // Carve crisp obsidian-black voids & dark spalt fissures
-      const darkFloor = 0.11 + 0.89 * (woodIsland * (0.26 + 0.74 * fissure))
-      r = T.MathUtils.lerp(13, r, darkFloor)
-      g = T.MathUtils.lerp(7, g, darkFloor)
-      b = T.MathUtils.lerp(15, b, darkFloor)
-
-      // Smooth silhouette-following royal-violet -> obsidian-black perimeter burst
-      const edgeDist = sampleEdge(u, vImg)
-      const outerViolet = 1 - T.MathUtils.smoothstep(edgeDist, 0.011, 0.034)
-      const outerBlack = 1 - T.MathUtils.smoothstep(edgeDist, 0.002, 0.017)
-      r = T.MathUtils.lerp(r, r * 0.64 + 14, outerViolet * 0.56)
-      g = T.MathUtils.lerp(g, g * 0.40, outerViolet * 0.66)
-      b = T.MathUtils.lerp(b, Math.min(255, b * 1.08 + 18), outerViolet * 0.56)
-
-      r = T.MathUtils.lerp(r, 18, outerBlack * 0.88)
-      g = T.MathUtils.lerp(g, 8, outerBlack * 0.90)
-      b = T.MathUtils.lerp(b, 26, outerBlack * 0.86)
-
-      // Razor-smooth natural warm caramel wood seam tracing the forearm contour bevel
-      const dropVal = forearmDrop(wx, wy)
-      if (dropVal > 0.0014 && wx < -0.045 && wy < -0.085) {
-        const armStrength = T.MathUtils.smoothstep(dropVal, 0.0018, 0.0056)
-        const stripe = 1 - T.MathUtils.smoothstep(Math.abs(edgeDist - 0.0046), 0.00055, 0.00165)
-        const reveal = armStrength * stripe
-        if (reveal > 0.001) {
-          const grainMod = 0.93 + fine * 0.14
-          r = T.MathUtils.lerp(r, 212 * grainMod, reveal)
-          g = T.MathUtils.lerp(g, 150 * grainMod, reveal)
-          b = T.MathUtils.lerp(b, 94 * grainMod, reveal)
-        }
-      }
-
-      const idx = (y * w + x) * 4
-      dst[idx] = Math.max(0, Math.min(255, Math.round(r)))
-      dst[idx + 1] = Math.max(0, Math.min(255, Math.round(g)))
-      dst[idx + 2] = Math.max(0, Math.min(255, Math.round(b)))
-      dst[idx + 3] = 255
-
-      islandMask[y * w + x] = woodIsland > 0.45 && edgeDist > 0.015 ? 1 : 0
-
-      const hv = Math.round(128 + (crinkle - 0.5) * 20 * woodIsland * fissure)
-      hDst[idx] = hDst[idx + 1] = hDst[idx + 2] = hv
-      hDst[idx + 3] = 255
+function getRichardsonBodyTextures() {
+  const src = consumeRecipeSources('richardson:body')
+  return {
+    burlTex: {
+      map: wrapProceduralTexture(src.burlMap, { srgb: true, anisotropy: 8 }),
+      normalMap: wrapProceduralTexture(src.burlNormal, { anisotropy: 8 })
+    },
+    backTex: {
+      map: wrapProceduralTexture(src.backMap, { srgb: true, anisotropy: 8 }),
+      normalMap: wrapProceduralTexture(src.backNormal, { anisotropy: 8 })
     }
   }
-  ctx.putImageData(img, 0, 0)
-  hCtx.putImageData(hImg, 0, 0)
-
-  // Paint gnarled Buckeye Burl pin-eye clusters inside lighter wood islands
-  for (let cl = 0; cl < 52; cl++) {
-    const cu = 0.08 + rand() * 0.84
-    const cv = 0.08 + rand() * 0.84
-    const px0 = Math.floor(cu * w), py0 = Math.floor(cv * h)
-    if (!islandMask[py0 * w + px0]) continue
-    const clusterR = 0.032 + rand() * 0.068
-    const eyes = 6 + Math.floor(rand() * 9)
-    const warmCluster = rand() < 0.65
-    for (let e = 0; e < eyes; e++) {
-      const a = rand() * Math.PI * 2
-      const dist = Math.sqrt(rand()) * clusterR
-      const cx = (cu + Math.cos(a) * dist) * w
-      const cy = (cv + Math.sin(a) * dist) * h
-      const ix = Math.max(0, Math.min(w - 1, Math.floor(cx)))
-      const iy = Math.max(0, Math.min(h - 1, Math.floor(cy)))
-      if (!islandMask[iy * w + ix]) continue
-      const er = 2.6 + rand() * 7.2
-
-      const grad = ctx.createRadialGradient(cx, cy, 0.4, cx, cy, er)
-      grad.addColorStop(0.00, 'rgba(11, 5, 14, 0.90)')
-      grad.addColorStop(0.35, warmCluster ? 'rgba(196, 134, 152, 0.52)' : 'rgba(168, 114, 174, 0.46)')
-      grad.addColorStop(0.72, 'rgba(34, 14, 38, 0.28)')
-      grad.addColorStop(1.00, 'rgba(34, 14, 38, 0.0)')
-      ctx.fillStyle = grad
-      ctx.beginPath()
-      ctx.ellipse(cx, cy, er, er * (0.62 + rand() * 0.52), rand() * Math.PI, 0, Math.PI * 2)
-      ctx.fill()
-
-      hCtx.fillStyle = 'rgba(84, 84, 84, 0.22)'
-      hCtx.beginPath()
-      hCtx.arc(cx, cy, er * 0.40, 0, Math.PI * 2)
-      hCtx.fill()
-    }
-  }
-
-  const map = new T.CanvasTexture(dCanvas)
-  map.colorSpace = T.SRGBColorSpace
-  map.anisotropy = 8
-  const normalMap = heightCanvasToNormalTexture(hCanvas, 0.45, false)
-  return { map, normalMap }
 }
 
-// Translucent Majora Purple Alder Back & Sides (matches Image 2 & FINEST MATERIALS!)
-function createMajoraPurpleBackTextures(bodyMin, bodyMax, sampleEdge) {
-  const w = 1024, h = 1024
-  const dCanvas = document.createElement('canvas')
-  dCanvas.width = w; dCanvas.height = h
-  const ctx = dCanvas.getContext('2d')
-
-  const hCanvas = document.createElement('canvas')
-  hCanvas.width = w; hCanvas.height = h
-  const hCtx = hCanvas.getContext('2d')
-
-  const fbmGrain = createNoise2D(71429, 10)
-  const fbmFine = createNoise2D(91253, 28)
-  const rand = mulberry32(8092024)
-
-  const spanX = bodyMax.x - bodyMin.x
-  const spanY = bodyMax.y - bodyMin.y
-  const img = ctx.createImageData(w, h)
-  const hImg = hCtx.createImageData(w, h)
-  const dst = img.data, hDst = hImg.data
-
-  for (let y = 0; y < h; y++) {
-    const vImg = y / h
-    const vUv = 1 - vImg
-    const wy = bodyMin.y + vUv * spanY
-    for (let x = 0; x < w; x++) {
-      const u = x / w
-      const wx = bodyMin.x + u * spanX
-
-      // Organic broad alder wood grain ribbons on flat back + bold oval cathedral
-      // growth-ring arches slicing across the sweeping JP7-style belly contour!
-      const liftVal = rearContourLift(wx, wy)
-      const warp = (fbmGrain(u * 1.2, vUv * 0.55, 3) - 0.5) * 0.055
-      const broadRibbon = Math.sin((u * 9.5 + warp * 4.5) * Math.PI) * 0.5 + 0.5
-      const midFiber = fbmGrain(u * 3.0 + warp, vUv * 0.25, 3)
-      const fineFiber = fbmFine(u * 8.5 + warp * 1.5, vUv * 0.35, 2)
-
-      // Prominent sweeping oval alder growth-ring arches across the belly scoop
-      // (3–4 broad concentric bands directly matching the contoured wood in Image 2!)
-      const bellyCoord = Math.hypot((wx + 0.205) / 0.145, (wy + 0.068) / 0.175)
-      const ringWave = Math.sin(bellyCoord * 15.0 + liftVal * 150.0 + warp * 5.0) * 0.5 + 0.5
-      const ringArch = Math.pow(ringWave, 1.35)
-
-      const contourMask = T.MathUtils.smoothstep(liftVal, 0.0004, 0.0055)
-      const flatGrain = 0.72 + broadRibbon * 0.12 + midFiber * 0.18 + fineFiber * 0.08
-      const contourGrain = 0.50 + ringArch * 0.50 + fineFiber * 0.08
-      const grainShade = T.MathUtils.lerp(flatGrain, contourGrain, contourMask * 0.90)
-
-      // Vivid translucent berry-magenta / royal plum alder back (Image 2 RGBs)
-      let r = 152 * grainShade
-      let g = 20 * grainShade
-      let b = 96 * grainShade
-
-      // Warm dusty-rose alder heartwood shift across the contoured belly bevel
-      const bevelTone = contourMask * (0.48 + 0.44 * ringArch)
-      r = T.MathUtils.lerp(r, 162 * grainShade, bevelTone)
-      g = T.MathUtils.lerp(g, 66 * grainShade, bevelTone)
-      b = T.MathUtils.lerp(b, 86 * grainShade, bevelTone)
-
-      // Subtle two-piece center seam variation
-      const plankShift = u > 0.505 ? 0.95 : 1.03
-      r *= plankShift; g *= plankShift; b *= plankShift
-
-      // Deep glossy obsidian plum-black perimeter burst hugging horns, waist & rim
-      const edgeDist = sampleEdge(u, vImg)
-      const outerBurst = 1 - T.MathUtils.smoothstep(edgeDist, 0.015, 0.044)
-      const deepRim = 1 - T.MathUtils.smoothstep(edgeDist, 0.004, 0.022)
-
-      r = T.MathUtils.lerp(r, r * 0.44, outerBurst * 0.76)
-      g = T.MathUtils.lerp(g, g * 0.22, outerBurst * 0.82)
-      b = T.MathUtils.lerp(b, b * 0.54, outerBurst * 0.70)
-
-      r = T.MathUtils.lerp(r, 14, deepRim * 0.92)
-      g = T.MathUtils.lerp(g, 3, deepRim * 0.94)
-      b = T.MathUtils.lerp(b, 19, deepRim * 0.90)
-
-      const idx = (y * w + x) * 4
-      dst[idx] = Math.max(0, Math.min(255, Math.round(r)))
-      dst[idx + 1] = Math.max(0, Math.min(255, Math.round(g)))
-      dst[idx + 2] = Math.max(0, Math.min(255, Math.round(b)))
-      dst[idx + 3] = 255
-
-      const hv = Math.round(128 + (grainShade - 0.86) * 14)
-      hDst[idx] = hDst[idx + 1] = hDst[idx + 2] = hv
-      hDst[idx + 3] = 255
-    }
+function getRoastedFlamedMapleTextures(recipeKey) {
+  const src = consumeRecipeSources(recipeKey)
+  return {
+    map: wrapProceduralTexture(src.map, { srgb: true, repeat: true, anisotropy: 8 }),
+    normalMap: wrapProceduralTexture(src.normalMap, { repeat: true, anisotropy: 8 })
   }
-  ctx.putImageData(img, 0, 0)
-  hCtx.putImageData(hImg, 0, 0)
-
-  // Subtle vertical alder pores
-  for (let i = 0; i < 3600; i++) {
-    const px = rand() * w
-    const py = rand() * h
-    const len = 8 + rand() * 28
-    ctx.fillStyle = `rgba(26, 3, 20, ${0.05 + rand() * 0.10})`
-    ctx.fillRect(px, py, 0.85, len)
-  }
-
-  const map = new T.CanvasTexture(dCanvas)
-  map.colorSpace = T.SRGBColorSpace
-  map.anisotropy = 8
-  const normalMap = heightCanvasToNormalTexture(hCanvas, 0.25, false)
-  return { map, normalMap }
-}
-
-// Roasted Heavily-Flamed Maple (warm toasted caramel-honey tiger flame)
-function createRoastedFlamedMapleTextures({ base = '#b57442', lightRgb = [242, 184, 122], darkRgb = [82, 40, 18], seed = 42117 } = {}) {
-  const w = 512, h = 1024
-  const dCanvas = document.createElement('canvas')
-  dCanvas.width = w; dCanvas.height = h
-  const ctx = dCanvas.getContext('2d')
-
-  const hCanvas = document.createElement('canvas')
-  hCanvas.width = w; hCanvas.height = h
-  const hCtx = hCanvas.getContext('2d')
-
-  const rand = mulberry32(seed)
-
-  ctx.fillStyle = base
-  ctx.fillRect(0, 0, w, h)
-  hCtx.fillStyle = '#808080'
-  hCtx.fillRect(0, 0, w, h)
-
-  // Tight, high-contrast roasted tiger-flame curls perpendicular to neck axis
-  for (let y = 0; y < h; y += 2) {
-    const wave =
-      Math.sin(y * 0.165) * 0.56 +
-      Math.sin(y * 0.34 + 1.1) * 0.28 +
-      Math.cos(y * 0.075 + 0.4) * 0.16
-    const bend = Math.sin(y * 0.028) * 10
-    ctx.strokeStyle = wave > 0
-      ? `rgba(${lightRgb[0]}, ${lightRgb[1]}, ${lightRgb[2]}, ${wave * 0.48})`
-      : `rgba(${darkRgb[0]}, ${darkRgb[1]}, ${darkRgb[2]}, ${-wave * 0.52})`
-    ctx.lineWidth = 2.6
-    ctx.beginPath()
-    ctx.moveTo(0, y)
-    ctx.quadraticCurveTo(w * 0.5, y + bend, w, y + 4)
-    ctx.stroke()
-
-    const hv = Math.round(128 + wave * 24)
-    hCtx.strokeStyle = `rgb(${hv},${hv},${hv})`
-    hCtx.lineWidth = 2.4
-    hCtx.stroke()
-  }
-
-  // Fine longitudinal maple grain streaks
-  for (let i = 0; i < 340; i++) {
-    const x = rand() * w
-    ctx.strokeStyle = rand() > 0.45
-      ? `rgba(${darkRgb[0]}, ${darkRgb[1]}, ${darkRgb[2]}, ${0.07 + rand() * 0.13})`
-      : `rgba(${lightRgb[0]}, ${lightRgb[1]}, ${lightRgb[2]}, ${0.06 + rand() * 0.11})`
-    ctx.lineWidth = 0.65 + rand() * 1.5
-    ctx.beginPath()
-    ctx.moveTo(x, 0)
-    ctx.bezierCurveTo(x + (rand() - 0.5) * 10, h * 0.35, x + (rand() - 0.5) * 10, h * 0.7, x, h)
-    ctx.stroke()
-  }
-
-  const map = new T.CanvasTexture(dCanvas)
-  map.colorSpace = T.SRGBColorSpace
-  map.wrapS = map.wrapT = T.RepeatWrapping
-  map.anisotropy = 8
-  const normalMap = heightCanvasToNormalTexture(hCanvas, 0.75, true)
-  return { map, normalMap }
 }
 
 // ============================================================================
@@ -582,22 +183,9 @@ export function buildRichardsonCutlass() {
     bodyGeo.groups[1].count = perRing * 2
   }
 
-  const { min: bodyMin, max: bodyMax } = bodyGeo.boundingBox
-  const sampleEdge = buildEdgeDistanceSampler(CUTLASS_OUTLINE_MM, BODY_ROLL, bodyMin, bodyMax)
-  const burlTex = createMajoraPurpleBurlTextures(bodyMin, bodyMax, sampleEdge)
-  const backTex = createMajoraPurpleBackTextures(bodyMin, bodyMax, sampleEdge)
-  const roastedBoardTex = createRoastedFlamedMapleTextures({
-    base: '#b37141',
-    lightRgb: [240, 178, 114],
-    darkRgb: [78, 38, 18],
-    seed: 42117
-  })
-  const roastedNeckTex = createRoastedFlamedMapleTextures({
-    base: '#c98956',
-    lightRgb: [248, 198, 140],
-    darkRgb: [108, 56, 26],
-    seed: 42199
-  })
+  const { burlTex, backTex } = getRichardsonBodyTextures()
+  const roastedBoardTex = getRoastedFlamedMapleTextures('richardson:roastedBoard')
+  const roastedNeckTex = getRoastedFlamedMapleTextures('richardson:roastedNeck')
 
   // Glass-smooth high-gloss Majora Purple Buckeye Burl top
   const burlTopMat = new T.MeshPhysicalMaterial({

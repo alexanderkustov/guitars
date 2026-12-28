@@ -7,15 +7,16 @@ import { bobbinGeometry } from '../lib/pickups.js'
 import { createScaleMetrics, buildNeckShaft, buildFretboard, addStringSegments } from '../lib/neckBuilder.js'
 import { createCanvasTexture, createDecalMesh, addStrapPin, addCavityPlate, createScrewGeometry, sampleBodyRim } from '../lib/hardware.js'
 import {
-  heightCanvasToNormalTexture,
   getWoodPBR,
   applyFlamedChatoyanceShader,
   createBlackPlasticMaterial,
   createMetalMaterial,
   createPlasticMaterial,
   createContactShadow,
+  wrapProceduralTexture,
   mulberry32
 } from '../lib/materials.js'
+import { consumeRecipeSources } from '../lib/textureForge.js'
 
 // ============================================================================
 // GIBSON LES PAUL BFG — TRANSPARENT CHERRY (2007–2008)
@@ -107,161 +108,19 @@ function topSlopeQuat(x, y) {
 // ============================================================================
 
 function createBfgCherryTopTextures() {
-  const w = 1024, h = 1024
-  const dCanvas = document.createElement('canvas')
-  dCanvas.width = w; dCanvas.height = h
-  const ctx = dCanvas.getContext('2d')
-
-  const hCanvas = document.createElement('canvas')
-  hCanvas.width = w; hCanvas.height = h
-  const hCtx = hCanvas.getContext('2d')
-
-  const rand = mulberry32(200708)
-
-  // Raw satin Transparent Cherry stain over figured maple (lighter faded rose-salmon edges!)
-  const rad = ctx.createRadialGradient(w * 0.50, h * 0.54, w * 0.08, w * 0.50, h * 0.54, w * 0.52)
-  rad.addColorStop(0.00, '#c9383c')
-  rad.addColorStop(0.55, '#be3338')
-  rad.addColorStop(0.78, '#c65054')
-  rad.addColorStop(0.92, '#c87774')
-  rad.addColorStop(1.00, '#d29e8c')
-  ctx.fillStyle = rad
-  ctx.fillRect(0, 0, w, h)
-
-  hCtx.fillStyle = '#808080'
-  hCtx.fillRect(0, 0, w, h)
-
-  // Bold organic bookmatched tiger-flame maple stripes (matching Photos 2, 8, 10, 14!)
-  for (let y = 0; y < h; y += 2) {
-    const tY = y / h
-    // Deep, high-contrast wavy maple flame ridges!
-    const waveL =
-      Math.sin(y * 0.135) * 0.50 +
-      Math.sin(y * 0.275 + 1.4) * 0.30 +
-      Math.cos(y * 0.068 + 0.3) * 0.20
-    const waveR =
-      Math.sin(y * 0.132 + 0.7) * 0.50 +
-      Math.sin(y * 0.268 + 2.6) * 0.30 +
-      Math.cos(y * 0.071 + 1.9) * 0.20
-
-    for (let side = 0; side < 2; side++) {
-      const val = side === 0 ? waveL : waveR
-      const x0 = side === 0 ? 0 : w / 2
-      const bw = w / 2
-      const bend = Math.sin(y * 0.025 + side * 1.9) * 14
-      const slant = side === 0 ? -10 : 10
-
-      if (val > 0) {
-        // Pale creamy-peach maple highlights glowing through thin cherry stain
-        const a = Math.pow(val, 1.15) * (0.34 + 0.08 * Math.sin(tY * Math.PI))
-        ctx.strokeStyle = `rgba(255, 224, 198, ${a})`
-      } else {
-        // Rich cherry-crimson valleys
-        ctx.strokeStyle = `rgba(116, 16, 22, ${-val * 0.38})`
-      }
-      ctx.lineWidth = 2.8
-      ctx.beginPath()
-      ctx.moveTo(x0, y)
-      ctx.quadraticCurveTo(x0 + bw * 0.5, y + bend, x0 + bw, y + slant)
-      ctx.stroke()
-
-      const hv = Math.round(128 + val * 36)
-      hCtx.strokeStyle = `rgb(${hv},${hv},${hv})`
-      hCtx.lineWidth = 2.6
-      hCtx.stroke()
-    }
+  const src = consumeRecipeSources('bfg:cherryTop')
+  return {
+    map: wrapProceduralTexture(src.map, { srgb: true, anisotropy: 8 }),
+    normalMap: wrapProceduralTexture(src.normalMap, { anisotropy: 8 })
   }
-
-  // Signature BFG rough-milled CNC concentric scalloped ridges (subtle tactile grooves!)
-  for (let r = 80; r < 560; r += 11) {
-    ctx.strokeStyle = 'rgba(255, 232, 214, 0.075)'
-    ctx.lineWidth = 2.0
-    ctx.beginPath()
-    ctx.ellipse(w * 0.50, h * 0.62, r * 0.92, r * 1.05, 0, 0, Math.PI * 2)
-    ctx.stroke()
-
-    hCtx.strokeStyle = 'rgba(182, 182, 182, 0.34)'
-    hCtx.lineWidth = 2.2
-    hCtx.beginPath()
-    hCtx.ellipse(w * 0.50, h * 0.62, r * 0.92, r * 1.05, 0, 0, Math.PI * 2)
-    hCtx.stroke()
-  }
-
-  // Fine vertical raw maple wood fibers + subtle worn chalky forearm patina on lower bass rim
-  for (let i = 0; i < 650; i++) {
-    const x = rand() * w
-    ctx.strokeStyle = rand() > 0.45
-      ? `rgba(128, 28, 28, ${0.05 + rand() * 0.08})`
-      : `rgba(255, 232, 206, ${0.04 + rand() * 0.07})`
-    ctx.lineWidth = 0.7 + rand() * 1.4
-    ctx.beginPath()
-    ctx.moveTo(x, 0)
-    ctx.bezierCurveTo(x + (rand() - 0.5) * 14, h * 0.33, x + (rand() - 0.5) * 14, h * 0.66, x, h)
-    ctx.stroke()
-  }
-
-  // Authentic play-worn frosted pale fade along bass forearm area (Photos 2 & 10)
-  const wear = ctx.createRadialGradient(w * 0.14, h * 0.68, 10, w * 0.18, h * 0.68, w * 0.24)
-  wear.addColorStop(0.0, 'rgba(226, 204, 186, 0.32)')
-  wear.addColorStop(0.55, 'rgba(220, 186, 174, 0.12)')
-  wear.addColorStop(1.0, 'rgba(220, 186, 174, 0.0)')
-  ctx.fillStyle = wear
-  ctx.fillRect(0, 0, w, h)
-
-  // Crisp bookmatch centerline seam (clearly visible in Photo 2!)
-  ctx.fillStyle = 'rgba(105, 26, 24, 0.28)'
-  ctx.fillRect(w * 0.5 - 0.9, 0, 1.8, h)
-
-  const map = new T.CanvasTexture(dCanvas)
-  map.colorSpace = T.SRGBColorSpace
-  map.anisotropy = 8
-  const normalMap = heightCanvasToNormalTexture(hCanvas, 1.55, false)
-  return { map, normalMap }
 }
 
 function createBfgMahoganyTextures() {
-  const w = 1024, h = 1024
-  const dCanvas = document.createElement('canvas')
-  dCanvas.width = w; dCanvas.height = h
-  const ctx = dCanvas.getContext('2d')
-
-  const hCanvas = document.createElement('canvas')
-  hCanvas.width = w; hCanvas.height = h
-  const hCtx = hCanvas.getContext('2d')
-
-  const rand = mulberry32(990708)
-
-  ctx.fillStyle = '#3c251c'
-  ctx.fillRect(0, 0, w, h)
-  hCtx.fillStyle = '#848484'
-  hCtx.fillRect(0, 0, w, h)
-
-  for (let i = 0; i < 380; i++) {
-    const x = rand() * w
-    ctx.strokeStyle = rand() > 0.45
-      ? `rgba(22, 12, 8, ${0.14 + rand() * 0.22})`
-      : `rgba(88, 52, 36, ${0.10 + rand() * 0.16})`
-    ctx.lineWidth = 1.5 + rand() * 11
-    ctx.beginPath()
-    ctx.moveTo(x, 0)
-    ctx.bezierCurveTo(x + (rand() - 0.5) * 18, h * 0.33, x + (rand() - 0.5) * 18, h * 0.66, x, h)
-    ctx.stroke()
+  const src = consumeRecipeSources('bfg:mahogany')
+  return {
+    map: wrapProceduralTexture(src.map, { srgb: true, repeat: true, anisotropy: 8 }),
+    normalMap: wrapProceduralTexture(src.normalMap, { repeat: true, anisotropy: 8 })
   }
-  for (let i = 0; i < 12000; i++) {
-    const px = rand() * w, py = rand() * h, len = 4 + rand() * 22
-    const a = 0.16 + rand() * 0.30
-    ctx.fillStyle = `rgba(18, 9, 6, ${a})`
-    ctx.fillRect(px, py, 0.85, len)
-    hCtx.fillStyle = `rgba(38, 38, 38, ${a})`
-    hCtx.fillRect(px, py, 0.85, len)
-  }
-
-  const map = new T.CanvasTexture(dCanvas)
-  map.colorSpace = T.SRGBColorSpace
-  map.wrapS = map.wrapT = T.RepeatWrapping
-  map.anisotropy = 8
-  const normalMap = heightCanvasToNormalTexture(hCanvas, 1.9, true)
-  return { map, normalMap }
 }
 
 // Mirror one half of the open book. Coordinates are in mm along the

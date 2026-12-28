@@ -13,8 +13,10 @@ import {
   createBlackPlasticMaterial,
   createMetalMaterial,
   createContactShadow,
+  wrapProceduralTexture,
   mulberry32
 } from '../lib/materials.js'
+import { consumeRecipeSources } from '../lib/textureForge.js'
 
 // ============================================================================
 // ULTRA-DETAILED IBANEZ LHM1 (LUKE HOSKIN SIGNATURE) 3D MODEL
@@ -62,187 +64,21 @@ const {
 
 // Bookmatched Flamed Maple + Rich Transparent Green Gradation (matches Photo 1!)
 function createFlamedMapleTopTextures() {
-  const w = 1024, h = 1024
-  const diffCanvas = document.createElement('canvas')
-  diffCanvas.width = w; diffCanvas.height = h
-  const ctx = diffCanvas.getContext('2d')
-
-  const bumpCanvas = document.createElement('canvas')
-  bumpCanvas.width = w; bumpCanvas.height = h
-  const bCtx = bumpCanvas.getContext('2d')
-
-  const rand = mulberry32(104729)
-
-  // Rich Transparent Green Gradation matching Photo 1:
-  // Canvas y=0 (v=1, horns/neck end): luminous natural pale cream-maple with warm lime glow
-  // Canvas y=0.35..0.55 (between neck & bridge pickups): vivid apple-lime -> pure emerald
-  // Canvas y=0.60..1.00 (bridge -> bottom butt): deep, lush, saturated emerald-forest green
-  const grad = ctx.createLinearGradient(0, 0, 0, h)
-  grad.addColorStop(0.00, '#dde0a4')
-  grad.addColorStop(0.18, '#ccd97d')
-  grad.addColorStop(0.32, '#99cd4b')
-  grad.addColorStop(0.46, '#2ea438')
-  grad.addColorStop(0.57, '#027a30')
-  grad.addColorStop(0.74, '#015221')
-  grad.addColorStop(1.00, '#012c12')
-  ctx.fillStyle = grad
-  ctx.fillRect(0, 0, w, h)
-
-  bCtx.fillStyle = '#808080'
-  bCtx.fillRect(0, 0, w, h)
-
-  // Tight, organic bookmatched flamed maple tiger-ripples (fine authentic chatoyance!)
-  for (let y = 0; y < h; y += 2) {
-    const tY = y / h
-    // Keep highlights subtle in deep emerald lower bout so it stays rich & never milky
-    const lightGain = T.MathUtils.lerp(0.14, 0.055, T.MathUtils.smoothstep(tY, 0.35, 0.72))
-    const darkGain = T.MathUtils.lerp(0.16, 0.24, T.MathUtils.smoothstep(tY, 0.25, 0.75))
-
-    const waveL =
-      Math.sin(y * 0.115) * 0.50 +
-      Math.sin(y * 0.245 + 1.1) * 0.30 +
-      Math.cos(y * 0.055 + 0.5) * 0.20
-    const waveR =
-      Math.sin(y * 0.112 + 0.55) * 0.50 +
-      Math.sin(y * 0.238 + 2.3) * 0.30 +
-      Math.cos(y * 0.058 + 1.4) * 0.20
-
-    for (let side = 0; side < 2; side++) {
-      const val = side === 0 ? waveL : waveR
-      const x0 = side === 0 ? 0 : w / 2
-      const bw = w / 2
-      const bend = Math.sin(y * 0.022 + side * 1.4) * 9
-      ctx.strokeStyle = val > 0
-        ? `rgba(255, 255, 215, ${val * lightGain})`
-        : `rgba(2, 20, 8, ${-val * darkGain})`
-      ctx.lineWidth = 2.4
-      ctx.beginPath()
-      ctx.moveTo(x0, y)
-      ctx.quadraticCurveTo(x0 + bw * 0.5, y + bend, x0 + bw, y + (side === 0 ? -3 : 3))
-      ctx.stroke()
-
-      const bShade = Math.round(128 + val * 28)
-      bCtx.strokeStyle = `rgb(${bShade},${bShade},${bShade})`
-      bCtx.lineWidth = 2.2
-      bCtx.beginPath()
-      bCtx.moveTo(x0, y)
-      bCtx.quadraticCurveTo(x0 + bw * 0.5, y + bend, x0 + bw, y + (side === 0 ? -3 : 3))
-      bCtx.stroke()
-    }
+  const src = consumeRecipeSources('lhm1:flamedTop')
+  return {
+    map: wrapProceduralTexture(src.map, { srgb: true, anisotropy: 8 }),
+    normalMap: wrapProceduralTexture(src.normalMap, { anisotropy: 8 })
   }
-
-  // Fine vertical maple wood grain fibers running lengthwise
-  for (let i = 0; i < 720; i++) {
-    const x = rand() * w
-    const alpha = 0.03 + rand() * 0.065
-    ctx.strokeStyle = rand() > 0.4
-      ? `rgba(4, 24, 10, ${alpha})`
-      : `rgba(240, 248, 200, ${alpha * 0.45})`
-    ctx.lineWidth = 0.6 + rand() * 1.3
-    ctx.beginPath()
-    ctx.moveTo(x, 0)
-    const drift = (rand() - 0.5) * 12
-    ctx.bezierCurveTo(x + drift * 0.4, h * 0.33, x - drift * 0.4, h * 0.66, x + drift * 0.2, h)
-    ctx.stroke()
-  }
-
-  // Faint bookmatch centerline seam
-  ctx.fillStyle = 'rgba(6, 26, 12, 0.12)'
-  ctx.fillRect(w / 2 - 0.8, 0, 1.6, h)
-
-  const map = new T.CanvasTexture(diffCanvas)
-  map.colorSpace = T.SRGBColorSpace
-  map.anisotropy = 8
-
-  const normalMap = heightCanvasToNormalTexture(bumpCanvas, 1.35, false)
-
-  return { map, normalMap }
 }
 
 // Natural Satin Open-Pore Nyatoh Back & Sides (matching Photo 2!)
 function createNyatohBackTextures() {
-  const w = 1024, h = 1024
-  const diffCanvas = document.createElement('canvas')
-  diffCanvas.width = w; diffCanvas.height = h
-  const ctx = diffCanvas.getContext('2d')
-
-  const bumpCanvas = document.createElement('canvas')
-  bumpCanvas.width = w; bumpCanvas.height = h
-  const bCtx = bumpCanvas.getContext('2d')
-
-  const rand = mulberry32(88317)
-
-  // Warm honey-tan natural Nyatoh base (multi-piece matched planks)
-  const baseGrad = ctx.createLinearGradient(0, 0, w, 0)
-  baseGrad.addColorStop(0.00, '#b38961')
-  baseGrad.addColorStop(0.30, '#c49b72')
-  baseGrad.addColorStop(0.50, '#be956d')
-  baseGrad.addColorStop(0.72, '#c79f78')
-  baseGrad.addColorStop(1.00, '#b0865e')
-  ctx.fillStyle = baseGrad
-  ctx.fillRect(0, 0, w, h)
-
-  bCtx.fillStyle = '#888888'
-  bCtx.fillRect(0, 0, w, h)
-
-  // Natural wood grain streaks running lengthwise along body
-  for (let i = 0; i < 460; i++) {
-    const x = rand() * w
-    const width = 1.2 + rand() * 12
-    const pick = rand()
-    if (pick < 0.45) {
-      ctx.strokeStyle = `rgba(112, 74, 42, ${0.08 + rand() * 0.15})`
-    } else if (pick < 0.8) {
-      ctx.strokeStyle = `rgba(162, 118, 78, ${0.07 + rand() * 0.13})`
-    } else {
-      ctx.strokeStyle = `rgba(226, 196, 162, ${0.07 + rand() * 0.11})`
-    }
-    ctx.lineWidth = width
-    ctx.beginPath()
-    ctx.moveTo(x, 0)
-    const d1 = (rand() - 0.5) * 16
-    const d2 = (rand() - 0.5) * 16
-    ctx.bezierCurveTo(x + d1, h * 0.33, x + d2, h * 0.66, x + (rand() - 0.5) * 9, h)
-    ctx.stroke()
+  const src = consumeRecipeSources('lhm1:nyatohBack')
+  return {
+    map: wrapProceduralTexture(src.map, { srgb: true, repeat: true, anisotropy: 8 }),
+    normalMap: wrapProceduralTexture(src.normalMap, { repeat: true, anisotropy: 8 }),
+    roughnessMap: wrapProceduralTexture(src.roughnessMap, { repeat: true, anisotropy: 8 })
   }
-
-  // Characteristic open-pore dark mahogany/nyatoh flecks
-  for (let i = 0; i < 15000; i++) {
-    const px = rand() * w
-    const py = rand() * h
-    const len = 5 + rand() * 26
-    const pw = 0.6 + rand() * 1.1
-    const a = 0.16 + rand() * 0.32
-    ctx.fillStyle = `rgba(78, 48, 26, ${a})`
-    ctx.fillRect(px, py, pw, len)
-    bCtx.fillStyle = `rgba(36, 36, 36, ${a * 0.9})`
-    bCtx.fillRect(px, py, pw, len)
-  }
-
-  const map = new T.CanvasTexture(diffCanvas)
-  map.colorSpace = T.SRGBColorSpace
-  map.wrapS = map.wrapT = T.RepeatWrapping
-  map.anisotropy = 8
-
-  const normalMap = heightCanvasToNormalTexture(bumpCanvas, 2.35, true)
-  // Invert pore height into paired roughness: open pores are matte, smooth grain is silky satin
-  const rCanvas = document.createElement('canvas')
-  rCanvas.width = w; rCanvas.height = h
-  const rCtx = rCanvas.getContext('2d')
-  const bData = bCtx.getImageData(0, 0, w, h).data
-  const rImg = rCtx.createImageData(w, h)
-  for (let i = 0; i < bData.length; i += 4) {
-    const pore = 1 - bData[i] / 255
-    const rv = Math.round(92 + pore * 118)
-    rImg.data[i] = rImg.data[i + 1] = rImg.data[i + 2] = rv
-    rImg.data[i + 3] = 255
-  }
-  rCtx.putImageData(rImg, 0, 0)
-  const roughnessMap = new T.CanvasTexture(rCanvas)
-  roughnessMap.wrapS = roughnessMap.wrapT = T.RepeatWrapping
-  roughnessMap.anisotropy = 8
-
-  return { map, normalMap, roughnessMap }
 }
 
 // 3-piece Natural Satin Maple Wizard Neck

@@ -8,6 +8,7 @@ import { createModelCache } from './modelCache.js';
 import { optimizeModel } from './optimizeModel.js';
 import { createLuthierRig } from './luthierRig.js';
 import { cameraTargets, fitView, hotspotAnchors, interpolateView } from './cameraPresets.js';
+import { disposeTextureWorker } from '../lib/textureForge.js';
 
 export function createStage(canvas, context, { navigate, hideHint, onReady, onFailure, onModelFailure, onHotspotsUpdate }) {
   const container = canvas.parentElement;
@@ -972,6 +973,7 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
       scene.clear();
       studio.dispose();
       cache.trim(0);
+      disposeTextureWorker();
       controls.dispose();
       renderer.dispose();
       delete window.guitarStats;

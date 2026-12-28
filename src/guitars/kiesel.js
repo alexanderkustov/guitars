@@ -1,3 +1,4 @@
+import kieselLogoUrl from './kieselLogo.png'
 import { partGroup, addSelector } from '../lib/luthierParts.js'
 import { stringAction } from '../lib/stringAction.js'
 import { carvedBody } from '../lib/carvedBody.js'
@@ -109,16 +110,16 @@ const ZEUS_OUTLINE_MM = [
   [-136, -120],
   [-143.5,-152],
   [-142, -176],
-  [-133, -198],
-  [-116, -218],
-  [-92,  -232],
+  [-133, -200],
+  [-116, -220],
+  [-92,  -236],
   // Smooth continuous bottom contour cradling the Hipshot headless tuners
-  [-58,  -243],
-  [-20,  -247.5],
-  [ 18,  -244.0],
-  [ 56,  -237.5],
-  [ 88,  -230],
-  [114,  -220],
+  [-58,  -248],
+  [-20,  -252.5],
+  [ 18,  -249.5],
+  [ 56,  -242.5],
+  [ 88,  -233],
+  [114,  -221],
   // Generous offset lower-right treble bout
   [134,  -200],
   [145,  -176],
@@ -180,7 +181,7 @@ const BASS_RIDGE_TABLE = [
   [-0.190, -0.071],
   [-0.215, -0.052],
   [-0.238, -0.032],
-  [-0.252, -0.018]
+  [-0.256, -0.016]
 ]
 
 // Exact outer bass perimeter X vs Y (meters) so slant slope stays uniform & dramatic!
@@ -199,8 +200,15 @@ const BASS_OUTER_TABLE = [
   [-0.190, -0.137],
   [-0.215, -0.119],
   [-0.238, -0.084],
-  [-0.252, -0.036]
+  [-0.256, -0.036]
 ]
+
+// Lower-right crescent tuner scoop ridge: a single smooth concave arc hugging the angled
+// Hipshot rear block and crossing the lower rim cleanly on both ends (no vertical x-mask seam).
+function scoopLipY(x) {
+  const dx = x - 0.016
+  return BRIDGE_Y_MID - 0.045 + bridgeSlope * dx - 6.2 * dx * dx
+}
 
 // Blend overlapping cuts smoothly and leave the uncarved face at zero.
 function combineCuts(a, b) {
@@ -215,10 +223,11 @@ function zeusTopSlantDrop(x, y) {
   const rx = evalCurve(BASS_RIDGE_TABLE, y)
   const ox = evalCurve(BASS_OUTER_TABLE, y)
   if (x < rx) {
-    const span = Math.max(0.020, rx - ox)
+    const span = Math.max(0.022, rx - ox)
     const u = T.MathUtils.clamp((rx - x) / span, 0, 1.15)
-    // Razor-crisp Kiesel sculpted crease shoulder (first 9% rounds tightly, then clean bold planar slant!)
-    const crease = u < 0.09 ? (u * u) / 0.18 : (u - 0.045)
+    // Smooth, crisp Kiesel sculpted crease shoulder (wide enough to avoid triangle stair-stepping!)
+    const shoulder = 0.16
+    const crease = u < shoulder ? (u * u) / (2 * shoulder) : (u - shoulder * 0.5)
     // Dramatic 17.5mm forearm slant across the wide lower bass bout, sleek 12.2mm slant along shoulder/waist!
     const lowerWeight = 1 - T.MathUtils.smoothstep(y, -0.16, -0.04)
     const maxDepth = T.MathUtils.lerp(0.0122, 0.0175, lowerWeight)
@@ -226,20 +235,21 @@ function zeusTopSlantDrop(x, y) {
   }
 
   // Also bevel the top curve of the upper bass shoulder (y > 0.072) cleanly into the bass slant
-  if (y > 0.070 && x < -0.036) {
-    const uTop = T.MathUtils.clamp((y - 0.070) / 0.024, 0, 1)
-    const xMask = 1 - T.MathUtils.smoothstep(x, -0.060, -0.036)
-    const topDrop = (uTop < 0.12 ? (uTop * uTop) / 0.24 : (uTop - 0.06)) * 0.0115 * xMask
+  if (y > 0.068 && x < -0.036) {
+    const uTop = T.MathUtils.clamp((y - 0.068) / 0.026, 0, 1)
+    const xMask = 1 - T.MathUtils.smoothstep(x, -0.062, -0.036)
+    const topDrop = (uTop < 0.18 ? (uTop * uTop) / 0.36 : (uTop - 0.09)) * 0.0115 * xMask
     drop = combineCuts(drop, topDrop)
   }
 
-  // Follow the tilted rear block across all seven tuners and blend the
-  // thumb relief into the bass bevel without a hard vertical boundary.
-  const side = T.MathUtils.smoothstep(x, -0.091, -0.036) *
-    (1 - T.MathUtils.smoothstep(x, 0.059, 0.116))
-  const lip = BRIDGE_Y_MID - 0.052 + bridgeSlope * x - 3.8 * x * x
-  const scoop = 0.016 * side * T.MathUtils.smoothstep(lip - y, 0, 0.032)
-  drop = combineCuts(drop, scoop)
+  // 2. SCULPTED CRESCENT TUNER SCOOP behind the angled Hipshot hardtail block
+  const distPastLip = scoopLipY(x) - y
+  if (distPastLip > 0) {
+    const uScoop = T.MathUtils.clamp(distPastLip / 0.030, 0, 1.15)
+    const profile = uScoop < 0.22 ? (uScoop * uScoop) / 0.44 : (uScoop - 0.11)
+    const scoop = Math.min(0.0145, profile * 0.0145)
+    drop = combineCuts(drop, scoop)
+  }
 
   // 3. Subtle sleek bevel on the sharp treble horn inner cutaway valley
   if (x > 0.045 && y > -0.015) {
@@ -282,50 +292,17 @@ function createZeusYellowTexture() {
   return tex
 }
 
-// Vertical Black Framed "KIESEL" Logo beside the Bass Side of the Neck Pocket (exact photo placement!)
+// Pre-decode the cropped Wikimedia Commons Kiesel logo once on module load so
+// buildKieselZeus() stays synchronous and the decal is ready on the first frame.
+const kieselLogoImg = new Image()
+kieselLogoImg.src = kieselLogoUrl
+await kieselLogoImg.decode()
+
 function createKieselBodyLogoTexture() {
-  const w = 256, h = 1024
-  const canvas = document.createElement('canvas')
-  canvas.width = w; canvas.height = h
-  const ctx = canvas.getContext('2d')
-  ctx.clearRect(0, 0, w, h)
-
-  ctx.save()
-  ctx.translate(w * 0.5, h * 0.5)
-  ctx.rotate(-Math.PI / 2) // Reads K-I-E-S-E-L bottom-to-top vertically right beside the neck!
-
-  ctx.strokeStyle = '#10100e'
-  ctx.fillStyle = '#10100e'
-  ctx.lineWidth = 14
-
-  // Iconic Kiesel crisp rectangular geometric top/bottom framing brackets!
-  ctx.beginPath()
-  // Top horizontal bar with angled left notch
-  ctx.moveTo(-360, -76); ctx.lineTo(355, -76)
-  // Bottom horizontal bar
-  ctx.moveTo(-340, 76); ctx.lineTo(375, 76)
-  // Right end cap vertical ticks
-  ctx.moveTo(355, -76); ctx.lineTo(375, -54)
-  ctx.moveTo(-360, -76); ctx.lineTo(-340, 76)
-  ctx.stroke()
-
-  // Sleek modern wide-tracked geometric "KIESEL" wordmark
-  ctx.font = '700 116px "Eurostile", "Futura", "Helvetica Neue", Arial, sans-serif'
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  ctx.save()
-  ctx.scale(1.12, 0.92)
-  const letters = ['K', 'I', 'E', 'S', 'E', 'L']
-  const xs = [-248, -154, -56, 48, 152, 250]
-  for (let i = 0; i < letters.length; i++) {
-    ctx.fillText(letters[i], xs[i], 3)
-  }
-  ctx.restore()
-
-  ctx.restore()
-  const tex = new T.CanvasTexture(canvas)
+  const tex = new T.Texture(kieselLogoImg)
   tex.colorSpace = T.SRGBColorSpace
   tex.anisotropy = 8
+  tex.needsUpdate = true
   return tex
 }
 
@@ -505,8 +482,20 @@ export function buildKieselZeus() {
   // --------------------------------------------------------------------------
   // A. WATERTIGHT SUBDIVIDED SCULPTED KIESEL ZEUS BODY WITH TRUE 3D TOP SLANT!
   // --------------------------------------------------------------------------
+  // Sample extra vertices along the bass bevel ridge and hardtail crescent scoop
+  // so triangles align cleanly with both sculpted creases (no polygon stair-stepping).
+  const detailPoints = []
+  for (let y = 0.082; y >= -0.236; y -= 0.008) {
+    const rx = evalCurve(BASS_RIDGE_TABLE, y)
+    detailPoints.push(new T.Vector2(rx, y), new T.Vector2(rx - 0.006, y))
+  }
+  for (let x = -0.056; x <= 0.100; x += 0.006) {
+    const ly = scoopLipY(x)
+    detailPoints.push(new T.Vector2(x, ly), new T.Vector2(x, ly - 0.007))
+  }
+
   const bodyGeo = carvedBody(ZEUS_OUTLINE_MM, {
-    thickness: BODY_THICK, radius: 0.0025, drop: zeusTopSlantDrop, lift: zeusBackBellyLift
+    thickness: BODY_THICK, radius: 0.0025, drop: zeusTopSlantDrop, lift: zeusBackBellyLift, detailPoints
   })
   const bodyMesh = new T.Mesh(bodyGeo, yellowBodyMat)
   bodyMesh.castShadow = true
@@ -514,8 +503,10 @@ export function buildKieselZeus() {
   group.add(bodyMesh)
 
   // Vertical Framed Black "KIESEL" Logo right beside the Bass Side of the Neck Pocket (exact photo detail!)
+  const logoH = 0.056
+  const logoW = logoH * (kieselLogoImg.naturalWidth / kieselLogoImg.naturalHeight)
   const kieselLogoPlane = new T.Mesh(
-    new T.PlaneGeometry(0.0155, 0.056),
+    new T.PlaneGeometry(logoW, logoH),
     new T.MeshPhysicalMaterial({
       map: logoTex,
       transparent: true,
@@ -526,7 +517,7 @@ export function buildKieselZeus() {
       depthWrite: false
     })
   )
-  kieselLogoPlane.position.set(-0.0445, 0.036, 0.0004)
+  kieselLogoPlane.position.set(-0.0435, 0.036, 0.0004)
   group.add(kieselLogoPlane)
 
   // --------------------------------------------------------------------------
@@ -791,76 +782,135 @@ export function buildKieselZeus() {
   addSlantedFishman7('bridgePickup', -0.103, 0.002)
 
   // --------------------------------------------------------------------------
-  // D. SLANTED BLACK ANODIZED 7-STRING HIPSHOT / KIESEL HEADLESS MULTISCALE BRIDGE!
+  // D. PARALLELOGRAM SOLID-BLACK 7-STRING HIPSHOT MULTISCALE HEADLESS BRIDGE!
+  //    Front/rear edges follow the multiscale fan angle while every saddle,
+  //    spring, side wall, tuner barrel, and string stays dead straight!
   // --------------------------------------------------------------------------
   const bridgeGroup = new T.Group()
   bridgeGroup.userData.luthierPart = 'bridge'
   bridgeGroup.position.set(0, BRIDGE_Y_MID, 0)
   group.add(bridgeGroup)
 
-  // Slanted baseplate + rear tuning block aligned along the exact multiscale angle
-  const bridgeTiltG = new T.Group()
-  bridgeTiltG.rotation.z = bridgeFanAngle
-  bridgeGroup.add(bridgeTiltG)
+  function shearedRoundedRectShape(w, h, r, slope, yOffset = 0) {
+    const hw = w * 0.5, hh = h * 0.5
+    const s = new T.Shape()
+    const pt = (x, y) => [x, y + yOffset + x * slope]
+    s.moveTo(...pt(-hw + r, -hh))
+    s.lineTo(...pt(hw - r, -hh))
+    s.quadraticCurveTo(...pt(hw, -hh), ...pt(hw, -hh + r))
+    s.lineTo(...pt(hw, hh - r))
+    s.quadraticCurveTo(...pt(hw, hh), ...pt(hw - r, hh))
+    s.lineTo(...pt(-hw + r, hh))
+    s.quadraticCurveTo(...pt(-hw, hh), ...pt(-hw, hh - r))
+    s.lineTo(...pt(-hw, -hh + r))
+    s.quadraticCurveTo(...pt(-hw, -hh), ...pt(-hw + r, -hh))
+    return s
+  }
 
-  const bW = bridgeSpanX + 0.024
-  const bAO = createContactShadow(bW + 0.018, 0.092, 0.52)
-  bAO.position.set(0, -0.028, 0.0003)
-  bridgeTiltG.add(bAO)
+  const bW = bridgeSpanX + 0.022
+  const bAO = createContactShadow(bW + 0.016, 0.078, 0.50)
+  bAO.position.set(0, -0.024, 0.0003)
+  bAO.rotation.z = bridgeFanAngle
+  bridgeGroup.add(bAO)
 
-  // Machined black anodized baseplate (front saddle tray)
+  // Solid smooth matte-satin anodized black finish (no noisy metal texture, matching photo)
+  const hipshotBlackMat = new T.MeshPhysicalMaterial({
+    color: 0x16171a,
+    roughness: 0.42,
+    metalness: 0.28,
+    clearcoat: 0.08,
+    clearcoatRoughness: 0.45
+  })
+  const hipshotDarkMat = new T.MeshPhysicalMaterial({
+    color: 0x101114,
+    roughness: 0.48,
+    metalness: 0.22
+  })
+
+  // Parallelogram anodized black baseplate (slanted front/rear, vertical left/right edges)
   const basePlate = new T.Mesh(
-    new T.ExtrudeGeometry(roundedRectShape(bW, 0.056, 0.0032), {
-      depth: 0.0038, bevelEnabled: true, bevelSize: 0.0007, bevelThickness: 0.0007, bevelSegments: 2
+    new T.ExtrudeGeometry(shearedRoundedRectShape(bW, 0.046, 0.0026, bridgeSlope, -0.012), {
+      depth: 0.0034, bevelEnabled: true, bevelSize: 0.0005, bevelThickness: 0.0005, bevelSegments: 2
     }),
-    blackMetal
+    hipshotDarkMat
   )
-  basePlate.position.set(0, -0.014, 0.0006)
+  basePlate.position.z = 0.0005
   basePlate.castShadow = true
-  bridgeTiltG.add(basePlate)
+  bridgeGroup.add(basePlate)
 
-  // Signature Hipshot solid stepped angled black rear housing block (prominent matte bar in photo!)
-  const rearBlock = new T.Mesh(new RoundedBoxGeometry(bW + 0.002, 0.025, 0.0125, 2, 0.0018), blackMetal)
-  rearBlock.position.set(0, -0.044, 0.0072)
+  // Raised vertical left & right side walls framing the saddle bay
+  for (const side of [-1, 1]) {
+    const wx = side * (bW * 0.5 - 0.0024)
+    const wall = new T.Mesh(new RoundedBoxGeometry(0.0042, 0.044, 0.0072, 2, 0.0009), hipshotBlackMat)
+    wall.position.set(wx, -0.012 + wx * bridgeSlope, 0.0046)
+    wall.castShadow = true
+    bridgeGroup.add(wall)
+  }
+
+  // Solid smooth black parallelogram rear tuning block (slanted with the fan, vertical ends)
+  const rearBlock = new T.Mesh(
+    new T.ExtrudeGeometry(shearedRoundedRectShape(bW + 0.002, 0.0195, 0.0024, bridgeSlope, -0.0415), {
+      depth: 0.0096, bevelEnabled: true, bevelSize: 0.0014, bevelThickness: 0.0014, bevelSegments: 3
+    }),
+    hipshotBlackMat
+  )
+  rearBlock.position.z = 0.0022
   rearBlock.castShadow = true
-  bridgeTiltG.add(rearBlock)
+  bridgeGroup.add(rearBlock)
 
-  // 7 Individual Machined Black Hipshot Saddles + Exposed Stainless Intonation Springs + 7 Knurled Tuners!
+  // 7 Vertical Machined Solid-Black Hipshot Saddles + Coiled Springs + Vertical Tuning Barrels!
+  const springCoilMat = chromeMat.clone()
+  springCoilMat.color.setHex(0x9ca3ad)
+  springCoilMat.roughness = 0.34
   for (let i = 0; i < 7; i++) {
-    const sx = setup.strings[i].xBridge / Math.cos(bridgeFanAngle)
+    const sx = setup.strings[i].xBridge
+    const sy = setup.strings[i].yBridge - BRIDGE_Y_MID
 
-    // Individual grooved saddle block
-    const saddle = new T.Mesh(new RoundedBoxGeometry(0.0086, 0.018, 0.0082, 2, 0.0012), blackMetal)
-    saddle.position.set(sx, 0.002, setup.strings[i].saddleTop - 0.0041)
+    // Individual vertical grooved saddle block (aligned straight with the string)
+    const saddle = new T.Mesh(new RoundedBoxGeometry(0.0080, 0.0145, 0.0078, 2, 0.0011), hipshotBlackMat)
+    saddle.position.set(sx, sy + 0.0015, setup.strings[i].saddleTop - 0.0039)
     saddle.castShadow = true
-    bridgeTiltG.add(saddle)
+    bridgeGroup.add(saddle)
 
     // Twin height-adjustment hex grub screws on top of each saddle
-    for (const dx of [-0.0026, 0.0026]) {
-      const hs = new T.Mesh(new T.CylinderGeometry(0.0009, 0.0009, 0.0020, 6), chromeMat)
-      hs.rotation.x = Math.PI / 2; hs.position.set(sx + dx, 0.005, setup.strings[i].saddleTop + 0.0003)
-      bridgeTiltG.add(hs)
+    for (const dx of [-0.0023, 0.0023]) {
+      const hs = new T.Mesh(new T.CylinderGeometry(0.00085, 0.00085, 0.0018, 6), chromeMat)
+      hs.rotation.x = Math.PI / 2; hs.position.set(sx + dx, sy + 0.0042, setup.strings[i].saddleTop + 0.0003)
+      bridgeGroup.add(hs)
     }
 
-    // Exposed coiled gunmetal/stainless intonation spring behind each saddle (subtle dark metallic glint!)
-    const spring = new T.Mesh(new T.CylinderGeometry(0.00145, 0.00145, 0.018, 10), cosmoMetal)
-    spring.position.set(sx, -0.018, 0.0068)
-    bridgeTiltG.add(spring)
+    // Exposed coiled steel intonation spring running straight behind each saddle
+    const springCore = new T.Mesh(new T.CylinderGeometry(0.0010, 0.0010, 0.019, 8), cosmoMetal)
+    springCore.position.set(sx, sy - 0.0175, 0.0060)
+    bridgeGroup.add(springCore)
+    for (let c = 0; c < 6; c++) {
+      const coil = new T.Mesh(new T.TorusGeometry(0.00165, 0.00042, 6, 12), springCoilMat)
+      coil.rotation.x = Math.PI / 2
+      coil.position.set(sx, sy - 0.0095 - c * 0.0030, 0.0060)
+      bridgeGroup.add(coil)
+    }
 
-    // Saddle intonation rail guides
-    const rail = new T.Mesh(new T.BoxGeometry(0.0018, 0.022, 0.0042), blackMetal)
-    rail.position.set(sx + 0.0048, -0.014, 0.0055)
-    bridgeTiltG.add(rail)
+    // Vertical saddle guide walls between strings
+    if (i < 6) {
+      const gx = sx + saddleSpacing * 0.5
+      const rail = new T.Mesh(new T.BoxGeometry(0.0014, 0.024, 0.0048), hipshotDarkMat)
+      rail.position.set(gx, gx * bridgeSlope - 0.012, 0.0048)
+      bridgeGroup.add(rail)
+    }
 
-    // Iconic protruding Black Knurled Cylindrical Hipshot Tuning Barrel!
-    const stem = new T.Mesh(new T.CylinderGeometry(0.0024, 0.0024, 0.008, 12), blackMetal)
-    stem.position.set(sx, -0.059, 0.0068)
-    bridgeTiltG.add(stem)
+    // Vertical solid-black Hipshot tuning collar + barrel + chamfered end cap (straight down!)
+    const stem = new T.Mesh(new T.CylinderGeometry(0.0023, 0.0026, 0.0055, 12), hipshotDarkMat)
+    stem.position.set(sx, sy - 0.0535, 0.0062)
+    bridgeGroup.add(stem)
 
-    const tuner = new T.Mesh(new T.CylinderGeometry(0.0044, 0.0044, 0.021, 18), knurledBlack)
-    tuner.position.set(sx, -0.072, 0.0068)
+    const tuner = new T.Mesh(new T.CylinderGeometry(0.00365, 0.00365, 0.0155, 20), hipshotBlackMat)
+    tuner.position.set(sx, sy - 0.0632, 0.0062)
     tuner.castShadow = true
-    bridgeTiltG.add(tuner)
+    bridgeGroup.add(tuner)
+
+    const cap = new T.Mesh(new T.CylinderGeometry(0.00365, 0.0029, 0.0014, 20), hipshotDarkMat)
+    cap.position.set(sx, sy - 0.0716, 0.0062)
+    bridgeGroup.add(cap)
   }
 
   // --------------------------------------------------------------------------
@@ -934,7 +984,7 @@ export function buildKieselZeus() {
     group.add(sp)
   }
   addStrapPin([-0.082, 0.094, -BODY_THICK * 0.5], 0.14)
-  addStrapPin([ 0.000, -0.248, -BODY_THICK * 0.5], Math.PI)
+  addStrapPin([ 0.010, -0.251, -BODY_THICK * 0.5], Math.PI - 0.08)
 
   // --------------------------------------------------------------------------
   // F. BACK DETAILS: SCULPTED 5-BOLT KIESEL HEEL + CONTROL CAVITY + 9V BATTERY BOX!
@@ -983,8 +1033,9 @@ export function buildKieselZeus() {
     const pSaddle = new T.Vector3(xBridge, yBridge, zBridge)
     const pNut = new T.Vector3(xNut, yNut, zNut)
     const pHead = lockPositions[i]
-    // Tail anchored into rear Hipshot block
-    const pTail = new T.Vector3(pSaddle.x + 0.042 * Math.sin(bridgeFanAngle), pSaddle.y - 0.042 * Math.cos(bridgeFanAngle), 0.0084)
+    // Tail continues dead straight along the string line into the rear Hipshot block (zero bend!)
+    const stringDir = new T.Vector2(xBridge - xNut, yBridge - yNut).normalize()
+    const pTail = new T.Vector3(pSaddle.x + stringDir.x * 0.038, pSaddle.y + stringDir.y * 0.038, 0.0076)
 
     const sMat = i < 4 ? woundStringMat : plainStringMat
 
