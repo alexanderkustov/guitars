@@ -1,3 +1,4 @@
+import { partGroup } from '../lib/luthierParts.js'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { carvedBody } from '../lib/carvedBody.js'
@@ -586,6 +587,7 @@ export function buildLesPaulBfg() {
     const py = -0.004
     const pz = topZ(0, py)
     const p90 = new T.Group()
+    p90.userData.luthierPart = 'neckPickup'
     p90.position.set(0, py, pz)
     group.add(p90)
 
@@ -625,6 +627,7 @@ export function buildLesPaulBfg() {
     const py = -0.096
     const pz = topZ(0, py)
     const hb = new T.Group()
+    hb.userData.luthierPart = 'bridgePickup'
     hb.position.set(0, py, pz)
     group.add(hb)
 
@@ -696,6 +699,7 @@ export function buildLesPaulBfg() {
   // --------------------------------------------------------------------------
   const tomZ = topZ(0, BRIDGE_Y)
   const tomGroup = new T.Group()
+  tomGroup.userData.luthierPart = 'bridge'
   tomGroup.position.set(0, BRIDGE_Y, tomZ)
   tomGroup.rotation.z = 0.032 // Subtle Gibson treble-forward intonation slant!
   group.add(tomGroup)
@@ -732,6 +736,7 @@ export function buildLesPaulBfg() {
   // Stopbar Tailpiece (y = TAIL_Y = -0.186)
   const tailZ = topZ(0, TAIL_Y)
   const tailGroup = new T.Group()
+  tailGroup.userData.luthierPart = 'tailpiece'
   tailGroup.position.set(0, TAIL_Y, tailZ)
   group.add(tailGroup)
 
@@ -784,6 +789,7 @@ export function buildLesPaulBfg() {
 
     // Bare chrome metal bat toggle lever (matches Photos 2, 10, 14!)
     const lever = new T.Group()
+    lever.userData.luthierPart = 'pickup'
     lever.position.z = 0.0052
     lever.rotation.x = 0.25
     tg.add(lever)
@@ -794,8 +800,9 @@ export function buildLesPaulBfg() {
   }
 
   // 2. Three Turned Dark Wooden Knobs (Photos 2, 10, 14)
-  for (const [kx, ky] of [[0.068, -0.180], [0.116, -0.158], [0.126, -0.214]]) {
+  for (const [key, kx, ky] of [['volume', 0.068, -0.180], ['bridgeVolume', 0.116, -0.158], ['tone', 0.126, -0.214]]) {
     const kg = new T.Group()
+    kg.userData.luthierPart = key
     kg.position.set(kx, ky, topZ(kx, ky))
     kg.quaternion.copy(topSlopeQuat(kx, ky))
     group.add(kg)
@@ -825,6 +832,7 @@ export function buildLesPaulBfg() {
     hex.rotation.x = Math.PI / 2; hex.position.z = 0.0022; tg.add(hex)
 
     const lever = new T.Group()
+    lever.userData.luthierPart = 'kill'
     lever.position.z = 0.0036
     lever.rotation.x = -0.28
     tg.add(lever)
@@ -841,6 +849,7 @@ export function buildLesPaulBfg() {
   // --------------------------------------------------------------------------
   const backZ = -BODY_THICK - 0.0001
 
+  const cover = partGroup(group, 'cover')
   // Classic Les Paul rear electronics cover (rounded diamond-shield behind knobs)
   const ctrlShape = new T.Shape()
   ctrlShape.moveTo(-0.040,  0.048)
@@ -848,7 +857,7 @@ export function buildLesPaulBfg() {
   ctrlShape.quadraticCurveTo( 0.062, -0.012,  0.038, -0.056)
   ctrlShape.quadraticCurveTo(-0.006, -0.066, -0.048, -0.038)
   ctrlShape.quadraticCurveTo(-0.060,  0.008, -0.040,  0.048)
-  addCavityPlate(group, {
+  addCavityPlate(cover, {
     shape: ctrlShape, pos: [0.095, -0.196, backZ - 0.0018], bevel: 0.0004,
     material: blackPlastic, screwGeo, screwMat: agedChromeMat, screwZ: backZ - 0.0024,
     screws: [[0.060, -0.154], [0.138, -0.164], [0.130, -0.246], [0.052, -0.230]]
@@ -896,13 +905,14 @@ export function buildLesPaulBfg() {
   addStrapPin(group, { ...pin, pos: [0, -0.3352, pinZ], rotZ: Math.PI })
 
   // --------------------------------------------------------------------------
+  const wires = partGroup(group, 'strings')
   // H. 6 GRADUATED STEEL STRINGS (STOPBAR -> TUNE-O-MATIC -> NUT -> 3+3 GROVERS)
   // --------------------------------------------------------------------------
   const stringRadii = [0.00066, 0.00053, 0.00042, 0.00032, 0.00024, 0.00018]
   for (let i = 0; i < 6; i++) {
     const xBridge = (i - 2.5) * saddleSpacing
     const xNut = (i - 2.5) * nutSpacing
-    addStringSegments(group, [
+    addStringSegments(wires, [
       new T.Vector3(xBridge, TAIL_Y, tailZ + 0.0112),
       new T.Vector3(xBridge, BRIDGE_Y + xBridge * 0.032, tomZ + 0.0158),
       new T.Vector3(xNut, NUT_Y + 0.0022, fbSurfaceZ(xNut) + 0.0024),

@@ -1,3 +1,4 @@
+import { partGroup, addSelector } from '../lib/luthierParts.js'
 import { ibanezDecal, ibanezHead, inlineTuners } from '../lib/headstocks.js'
 import { rgBody, aanjHeelLift } from '../lib/rgBody.js'
 import { createScaleMetrics, buildNeckShaft, buildFretboard, addStringSegments } from '../lib/neckBuilder.js'
@@ -831,8 +832,9 @@ export function buildLHM1() {
   // --------------------------------------------------------------------------
   // E. DIRECT-MOUNTED BRUSHED GOLD FISHMAN FLUENCE MODERN PICKUPS (WITH S-WAVE!)
   // --------------------------------------------------------------------------
-  function buildFishmanFluencePickup(yPos) {
+  function buildFishmanFluencePickup(key, yPos) {
     const pu = new T.Group()
+    pu.userData.luthierPart = key
     pu.position.set(0, yPos, 0)
 
     const cavW = 0.0725, cavH = 0.0415
@@ -879,13 +881,14 @@ export function buildLHM1() {
     return pu
   }
 
-  group.add(buildFishmanFluencePickup(-0.025))
-  group.add(buildFishmanFluencePickup(-0.109))
+  group.add(buildFishmanFluencePickup('neckPickup', -0.025))
+  group.add(buildFishmanFluencePickup('bridgePickup', -0.109))
 
   // --------------------------------------------------------------------------
   // F. GOLD GIBRALTAR STANDARD II FIXED BRIDGE
   // --------------------------------------------------------------------------
   const bridgeGroup = new T.Group()
+  bridgeGroup.userData.luthierPart = 'bridge'
   bridgeGroup.position.set(0, BRIDGE_Y, 0)
   group.add(bridgeGroup)
 
@@ -959,6 +962,7 @@ export function buildLHM1() {
   // G. FRONT CONTROLS: 1 GOLD KNURLED VOLUME KNOB + ANGLED 3-WAY BLADE SWITCH
   // --------------------------------------------------------------------------
   const knobG = new T.Group()
+  knobG.userData.luthierPart = 'volume'
   knobG.position.set(0.068, -0.122, 0)
   group.add(knobG)
 
@@ -1008,6 +1012,7 @@ export function buildLHM1() {
   bladeTip.rotation.x = -0.22
   bladeTip.castShadow = true
   bladeG.add(bladeTip)
+  addSelector(bladeG, bladeLever, bladeTip, 0.35)
 
   // --------------------------------------------------------------------------
   // H. BACK HARDWARE (EXACTLY MATCHING PHOTO 2!)
@@ -1072,6 +1077,7 @@ export function buildLHM1() {
   battLatch.position.set(-0.027, 0, -0.0008)
   battG.add(battLatch)
 
+  const cover = partGroup(group, 'cover')
   // 4. Swept Control Cavity Cover Plate with Bold Gold "Luke Hoskin" Signature (Photo 2!)
   const ctrlShape = new T.Shape()
   ctrlShape.moveTo(0.042, -0.082)
@@ -1105,12 +1111,12 @@ export function buildLHM1() {
   const lukePlateMat = createBlackPlasticMaterial({ map: lukePlateTex })
   const ctrlPlate = new T.Mesh(ctrlGeo, [lukePlateMat, matteBlackPlasticMat])
   ctrlPlate.position.z = backZ - 0.0022
-  group.add(ctrlPlate)
+  cover.add(ctrlPlate)
 
   for (const [cx, cy] of [[0.052, -0.086], [0.123, -0.188], [0.062, -0.168], [0.084, -0.106]]) {
     const s = new T.Mesh(tinyScrewGeo, blackMetalMat)
     s.position.set(cx, cy, backZ - 0.0028)
-    group.add(s)
+    cover.add(s)
   }
 
   // 5. Rounded-Square Output Jack Cover Plate (CE / Made in Indonesia — Photo 2!)
@@ -1179,6 +1185,7 @@ export function buildLHM1() {
   addStrapPin([0.000, -0.284, -BODY_THICK * 0.5], Math.PI)
 
   // --------------------------------------------------------------------------
+  const wires = partGroup(group, 'strings')
   // I. 6 GRADUATED METALLIC STRINGS (D'ADDARIO EXL140 .010–.052)
   // --------------------------------------------------------------------------
   const stringRadii = [0.00066, 0.00053, 0.00042, 0.00031, 0.00024, 0.00018]
@@ -1187,7 +1194,7 @@ export function buildLHM1() {
   for (let i = 0; i < 6; i++) {
     const xNut = (i - 2.5) * nutSpacing
     const xBridge = saddleX[i]
-    addStringSegments(group, [
+    addStringSegments(wires, [
       new T.Vector3(xBridge, BRIDGE_Y - 0.012, 0.0055),
       new T.Vector3(xBridge, BRIDGE_Y, 0.0132),
       new T.Vector3(xNut, NUT_Y + 0.0022, fbSurfaceZ(xNut) + 0.0022),

@@ -60,8 +60,9 @@ async function measure(browser, url, width, height, deviceScaleFactor, mobile) {
         await new Promise(resolve => setTimeout(resolve, 50))
         if (performance.now() - start > 20000) throw Error('Viewer did not settle')
       } while (!window.framesDrawn.length || performance.now() - window.lastDraw < 300)
+      const heading = document.querySelector('#instrument')
       return {
-        frames: window.framesDrawn, name: document.querySelector('#instrument').textContent,
+        frames: window.framesDrawn, name: heading.getAttribute('aria-label') ?? heading.textContent,
         id: new URL(location).searchParams.get('guitar'), memory: window.renderer.info.memory,
         stats: window.guitarStats?.()
       }

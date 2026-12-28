@@ -918,11 +918,11 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
   return {
     select: guard(select),
     setView: guard(changeView),
-    openLuthier: guard((initial, onProject) => {
+    openLuthier: guard((setup, onProject) => {
       finishExiting();
       entering = null;
       cameraBlend = null;
-      rig = createLuthierRig(collection[current].slot, initial, onProject);
+      rig = createLuthierRig(collection[current].slot, setup, onProject);
     }),
     adjustHardware: guard(state => {
       rig?.set(state);

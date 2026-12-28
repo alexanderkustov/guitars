@@ -1,3 +1,4 @@
+import { partGroup, addSelector, tremoloParts } from '../lib/luthierParts.js'
 import { stringAction } from '../lib/stringAction.js'
 import { bobbinGeometry } from '../lib/pickups.js'
 import { fenderDecal, inlineTuners } from '../lib/headstocks.js'
@@ -741,9 +742,10 @@ function buildFenderYjmStrat(variant = 'red') {
     surface: fbSurfaceZ, fretHeight: 0.00172, bass: 0.00215, treble: 0.0018
   })
 
-  function addStratSingleCoil(yCenter, rotZ, gap) {
+  function addStratSingleCoil(key, yCenter, rotZ, gap) {
     const lift = setup.pickupTop(yCenter, 0.0091, rotZ, gap) - GUARD_Z - 0.0102
     const scG = new T.Group()
+    scG.userData.luthierPart = key
     scG.position.set(0, yCenter, GUARD_Z)
     scG.rotation.z = rotZ
     group.add(scG)
@@ -784,13 +786,14 @@ function buildFenderYjmStrat(variant = 'red') {
   }
 
   // Classic Stratocaster SSS spacing with iconic downward-right slanted bridge pickup!
-  addStratSingleCoil(-0.026, 0, 0.0028)     // Neck pickup (straight)
-  addStratSingleCoil(-0.088, 0, 0.0025)     // Middle pickup (straight)
-  addStratSingleCoil(-0.145, -0.175, 0.0022)  // Bridge pickup (classic Strat -10° slant: bass higher, treble lower!)
+  addStratSingleCoil('neckPickup', -0.026, 0, 0.0028)     // Neck pickup (straight)
+  addStratSingleCoil('middlePickup', -0.088, 0, 0.0025)     // Middle pickup (straight)
+  addStratSingleCoil('bridgePickup', -0.145, -0.175, 0.0022)  // Bridge pickup (classic Strat -10° slant: bass higher, treble lower!)
 
   // 3 Skirted Stratocaster Knobs (VOLUME, TONE, TONE!)
-  function addStratKnob(x, y, tex) {
+  function addStratKnob(key, x, y, tex) {
     const kg = new T.Group()
+    kg.userData.luthierPart = key
     kg.position.set(x, y, GUARD_Z)
     const kAO = createContactShadow(0.030, 0.030, 0.36)
     kAO.position.z = 0.0002
@@ -813,9 +816,9 @@ function buildFenderYjmStrat(variant = 'red') {
     group.add(kg)
   }
 
-  addStratKnob(0.056, -0.156, volTex)   // VOLUME right beside bridge pickup
-  addStratKnob(0.092, -0.186, toneTex)  // TONE 1
-  addStratKnob(0.124, -0.214, toneTex)  // TONE 2
+  addStratKnob('volume', 0.056, -0.156, volTex)   // VOLUME right beside bridge pickup
+  addStratKnob('tone', 0.092, -0.186, toneTex)  // TONE 1
+  addStratKnob('tone2', 0.124, -0.214, toneTex)  // TONE 2
 
   // Classic Angled Stratocaster 3-Way Blade Switch!
   const swG = new T.Group()
@@ -837,6 +840,7 @@ function buildFenderYjmStrat(variant = 'red') {
   const swTip = new T.Mesh(new RoundedBoxGeometry(0.0056, 0.0088, 0.0125, 2, 0.0024), knobPlasticMat)
   swTip.position.set(0, 0.0068, 0.0158); swTip.rotation.x = -0.22; swTip.castShadow = true
   swG.add(swTip)
+  addSelector(swG, swBlade, swTip, -0.39)
 
   // --------------------------------------------------------------------------
   // F. BRIGHT CHROME 6-SADDLE VINTAGE SYNCHRONIZED TREMOLO + RECESSED CHROME BOAT JACK!
@@ -844,12 +848,13 @@ function buildFenderYjmStrat(variant = 'red') {
   const bridgeGroup = new T.Group()
   bridgeGroup.position.set(0, BRIDGE_Y, 0)
   group.add(bridgeGroup)
+  const trem = tremoloParts(group, bridgeGroup, 0.0128, 0.0046)
 
   const bridgeW = 6 * saddleSpacing + 0.020
 
   const bAO = createContactShadow(bridgeW + 0.016, 0.056, 0.45)
   bAO.position.set(0, -0.006, 0.0003)
-  bridgeGroup.add(bAO)
+  trem.mounts.add(bAO)
 
   // Gleaming Bright Chrome Vintage Synchronized Tremolo Baseplate
   const tremBase = new T.Mesh(
@@ -872,7 +877,7 @@ function buildFenderYjmStrat(variant = 'red') {
     const px = (i - 2.5) * 0.0112
     const pv = new T.Mesh(new T.CylinderGeometry(0.0024, 0.0024, 0.0026, 12), brightChromeMat)
     pv.rotation.x = Math.PI / 2; pv.position.set(px, 0.0128, 0.0046)
-    bridgeGroup.add(pv)
+    trem.mounts.add(pv)
   }
 
   // 6 Individual Bent-Steel Vintage Chrome Block Saddles + Height Grub Screws + Intonation Springs!
@@ -987,6 +992,7 @@ function buildFenderYjmStrat(variant = 'red') {
     group.add(sc)
   }
 
+  const cover = partGroup(group, 'cover')
   // Classic White 6-Screw Stratocaster Rear Tremolo Spring Cover Plate
   const tremBack = new T.Mesh(
     new T.ExtrudeGeometry(roundedRectShape(0.090, 0.142, 0.007), {
@@ -995,16 +1001,16 @@ function buildFenderYjmStrat(variant = 'red') {
     guardWhiteMat
   )
   tremBack.position.set(0, -0.185, backZ - 0.0020)
-  group.add(tremBack)
+  cover.add(tremBack)
 
   const stringSlot = new T.Mesh(new RoundedBoxGeometry(0.056, 0.012, 0.0014, 1, 0.003), darkCavity)
   stringSlot.position.set(0, -0.192, backZ - 0.0025)
-  group.add(stringSlot)
+  cover.add(stringSlot)
 
   for (const [sx, sy] of [[-0.039, -0.122], [0.039, -0.122], [-0.039, -0.185], [0.039, -0.185], [-0.039, -0.248], [0.039, -0.248]]) {
     const sc = new T.Mesh(tinyScrewGeo, brightChromeMat)
     sc.position.set(sx, sy, backZ - 0.0026)
-    group.add(sc)
+    cover.add(sc)
   }
 
   // --------------------------------------------------------------------------
@@ -1030,7 +1036,7 @@ function buildFenderYjmStrat(variant = 'red') {
       const sMesh = new T.Mesh(new T.CylinderGeometry(r, r, len, 8, 1), sMat)
       sMesh.position.copy(a).addScaledVector(dir, 0.5)
       sMesh.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), dir.normalize())
-      group.add(sMesh)
+      trem.segment(sMesh, a, b, pSaddle)
     }
   }
 

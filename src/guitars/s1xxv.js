@@ -116,19 +116,19 @@ export function addSaberJack(group, arch, metal, black) {
   disc(socket, black, 0, 0, 2.55, 3.25, 0.18)
 }
 
-export function addZR(bridge, strings, metal, dark, black) {
+export function addZR(bridge, mounts, strings, metal, dark, black) {
   const steel = new T.MeshStandardMaterial({ color: 0xd2c5b8, metalness: 0.55, roughness: 0.33 })
   const gunmetal = new T.MeshStandardMaterial({ color: 0x8c8588, metalness: 0.63, roughness: 0.28 })
   // T-shaped recess, narrow tail and shoulders for the two bearing blocks.
-  box(bridge, black, 0, -5, 0, 94, 40, 1.8, 0.8)
-  box(bridge, black, 0, -35, 0, 71, 37, 1.8, 0.8)
+  box(mounts, black, 0, -5, 0, 94, 40, 1.8, 0.8)
+  box(mounts, black, 0, -35, 0, 71, 37, 1.8, 0.8)
   box(bridge, gunmetal, 0, -5, 3.3, 90, 35, 5.4, 2.4)
   box(bridge, dark, 0, -27, 3.7, 67, 44, 6, 1.2)
   for (const x of [-39, 39]) {
-    disc(bridge, steel, x, 8, 6, 5.2, 4)
-    disc(bridge, dark, x, 8, 8, 4.1, 2)
-    disc(bridge, black, x, 8, 9.1, 2.3, 0.3, 6)
-    const bearing = disc(bridge, gunmetal, x, -2, 7, 5.6, 12)
+    disc(mounts, steel, x, 8, 6, 5.2, 4)
+    disc(mounts, dark, x, 8, 8, 4.1, 2)
+    disc(mounts, black, x, 8, 9.1, 2.3, 0.3, 6)
+    const bearing = disc(mounts, gunmetal, x, -2, 7, 5.6, 12)
     bearing.rotation.y = Math.PI / 2
     disc(bridge, x > 0 ? dark : steel, x, -15, 7, 5.4, 3.8)
   }

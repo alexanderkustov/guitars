@@ -1,3 +1,4 @@
+import { partGroup, addSelector } from '../lib/luthierParts.js'
 import { stringAction } from '../lib/stringAction.js'
 import { carvedBody } from '../lib/carvedBody.js'
 import { roundedRectShape } from '../lib/hardware.js'
@@ -740,9 +741,10 @@ export function buildKieselZeus() {
     bass: 0.002, treble: 0.0015
   })
 
-  function addSlantedFishman7(yCenter, gap) {
+  function addSlantedFishman7(key, yCenter, gap) {
     const top = setup.pickupTop(yCenter, 0.01925, pickupSlantAngle, gap)
     const pg = new T.Group()
+    pg.userData.luthierPart = key
     pg.position.set(0, yCenter, 0)
     pg.rotation.z = pickupSlantAngle
     group.add(pg)
@@ -785,13 +787,14 @@ export function buildKieselZeus() {
   }
 
   // Exact measured pickup Y positions relative to fret 24 center: Neck (-20mm), Bridge (-103mm)!
-  addSlantedFishman7(-0.020, 0.0026)
-  addSlantedFishman7(-0.103, 0.002)
+  addSlantedFishman7('neckPickup', -0.020, 0.0026)
+  addSlantedFishman7('bridgePickup', -0.103, 0.002)
 
   // --------------------------------------------------------------------------
   // D. SLANTED BLACK ANODIZED 7-STRING HIPSHOT / KIESEL HEADLESS MULTISCALE BRIDGE!
   // --------------------------------------------------------------------------
   const bridgeGroup = new T.Group()
+  bridgeGroup.userData.luthierPart = 'bridge'
   bridgeGroup.position.set(0, BRIDGE_Y_MID, 0)
   group.add(bridgeGroup)
 
@@ -886,10 +889,12 @@ export function buildKieselZeus() {
   swTip.rotation.x = -0.22
   swTip.castShadow = true
   swG.add(swTip)
+  addSelector(swG, swBlade, swTip, -0.42)
 
   // 2. Two Black Knurled Metal Dome Knobs (Master Volume + Master Tone push/pull — exact photo positions!)
-  function addBlackDomeKnob(x, y) {
+  function addBlackDomeKnob(key, x, y) {
     const kg = new T.Group()
+    kg.userData.luthierPart = key
     kg.position.set(x, y, 0)
     const kAO = createContactShadow(0.028, 0.028, 0.48)
     kAO.position.z = 0.0003
@@ -905,8 +910,8 @@ export function buildKieselZeus() {
     kg.add(dome)
     group.add(kg)
   }
-  addBlackDomeKnob(0.086, -0.130) // Volume knob
-  addBlackDomeKnob(0.102, -0.181) // Tone knob (push/pull voicing)
+  addBlackDomeKnob('volume', 0.086, -0.130) // Volume knob
+  addBlackDomeKnob('tone', 0.102, -0.181) // Tone knob (push/pull voicing)
 
   // Side Recessed Black Output Jack (lower-right rim below Tone knob, visible in photo!)
   const jackG = new T.Group()
@@ -948,6 +953,7 @@ export function buildKieselZeus() {
     group.add(sc)
   }
 
+  const cover = partGroup(group, 'cover')
   // Matte-Black Rear Control Cavity Cover
   const ctrlShape = new T.Shape([
     new T.Vector2(-0.026, -0.056),
@@ -961,7 +967,7 @@ export function buildKieselZeus() {
     blackPlastic
   )
   ctrlPlate.position.set(0.072, -0.132, backZ - 0.0018)
-  group.add(ctrlPlate)
+  cover.add(ctrlPlate)
 
   // Flip-Open 9V Battery Compartment (for Active Fishman Fluence Modern 7 Pickups!)
   const batBox = new T.Mesh(new RoundedBoxGeometry(0.034, 0.058, 0.0040, 2, 0.002), blackPlastic)
@@ -969,6 +975,7 @@ export function buildKieselZeus() {
   group.add(batBox)
 
   // --------------------------------------------------------------------------
+  const wires = partGroup(group, 'strings')
   // G. 7 GRADUATED MULTISCALE STRINGS (LOW B TO HIGH E!)
   // --------------------------------------------------------------------------
   for (let i = 0; i < 7; i++) {
@@ -987,7 +994,7 @@ export function buildKieselZeus() {
       const sMesh = new T.Mesh(new T.CylinderGeometry(r, r, len, 8, 1), sMat)
       sMesh.position.copy(a).addScaledVector(dir, 0.5)
       sMesh.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), dir.normalize())
-      group.add(sMesh)
+      wires.add(sMesh)
     }
   }
 

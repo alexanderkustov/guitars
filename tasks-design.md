@@ -12,7 +12,7 @@ Actionable backlog from the senior designer's review of **Guitar Collection — 
 
 ### P1 — High (context, hierarchy & discoverability)
 - [ ] [DES-03 — First impression, collection context & provenance](#des-03--first-impression-collection-context--provenance)
-- [ ] [DES-04 — Visible H1 product title & main-stage typographic hierarchy](#des-04--visible-h1-product-title--main-stage-typographic-hierarchy)
+- [x] [DES-04 — Visible H1 product title & main-stage typographic hierarchy](#des-04--visible-h1-product-title--main-stage-typographic-hierarchy)
 - [ ] [DES-05 — Discoverable hotspots, interaction hints & keyboard shortcuts](#des-05--discoverable-hotspots-interaction-hints--keyboard-shortcuts)
 - [ ] [DES-06 — Header control hierarchy & catalog discovery](#des-06--header-control-hierarchy--catalog-discovery)
 
@@ -74,12 +74,12 @@ Actionable backlog from the senior designer's review of **Guitar Collection — 
 
 **Problem:** The typographic scale is compressed and the instrument `<h1>` (*"Music Man JP7 · Mystic Dream"*) is `sr-only`, leaving sighted users without a clear product focal point while visual weight scatters across small header buttons and the bottom dock.
 
-- [ ] Promote the active instrument name from `sr-only` to a visible, prominent `<h1>` on the main stage.
-- [ ] Establish a clear, scannable typographic hierarchy around the dark + yellow (`#ffdb53`) theme:
+- [x] Promote the active instrument name from `sr-only` to a visible, prominent `<h1>` on the main stage.
+- [x] Establish a clear, scannable typographic hierarchy around the dark + yellow (`#ffdb53`) theme:
   1. Product name (largest, most prominent)
   2. Glanceable key specs (compact secondary row)
   3. Statement of purpose / primary action
-- [ ] Rebalance spacing and visual weight so the center stage feels intentionally anchored in both 3D and static-poster states.
+- [x] Rebalance spacing and visual weight so the center stage feels intentionally anchored in both 3D and static-poster states.
 
 **Done when:** Sighted and assistive-tech users both encounter a clear, prominent `<h1>` product title that anchors the main stage.
 

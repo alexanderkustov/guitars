@@ -1,3 +1,4 @@
+import { partGroup, addSelector, tremoloParts } from '../lib/luthierParts.js'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { carvedBody, armPlane } from '../lib/carvedBody.js'
@@ -2053,10 +2054,9 @@ export function buildRC7X() {
 
   function addEMG707(yPos, rotZ) {
     const emgD = T.MathUtils.clamp(pickupTop(yPos, emgH * 0.5, rotZ, 0.0020), 0.0086, 0.0106)
-    const pu = new T.Group()
+    const pu = partGroup(group, yPos === neckPuY ? 'neckPickup' : 'bridgePickup')
     pu.position.set(0, yPos, 0)
     pu.rotation.z = rotZ
-    group.add(pu)
 
     const ao = createContactShadow(emgW + 0.016, emgH + 0.015, 0.45)
     ao.position.z = 0.00025
@@ -2132,17 +2132,17 @@ export function buildRC7X() {
   //    - Elevated angled rear fine-tuner bridge arch & 7 glossy black thumbscrews
   // --------------------------------------------------------------------------
   const bridgeGroup = new T.Group()
-  bridgeGroup.position.set(0, BRIDGE_Y, 0)
-  group.add(bridgeGroup)
+  bridgeGroup.position.y = BRIDGE_Y
 
   const bridgeFrontW = 0.097
   const bridgeRearW = 0.077
   const studX = 0.0428
   const studY = 0.0142
+  const { mounts, segment } = tremoloParts(group, bridgeGroup, studY, 0.0034)
 
   const bridgeAO = createContactShadow(bridgeFrontW + 0.022, 0.090, 0.56)
   bridgeAO.position.set(0, -0.017, 0.00025)
-  bridgeGroup.add(bridgeAO)
+  mounts.add(bridgeAO)
 
   // Deep recessed routing pocket (wider front wing + slightly narrower rear tail pocket)
   const cavShape = new T.Shape()
@@ -2167,7 +2167,7 @@ export function buildRC7X() {
     darkCavity
   )
   cavFloor.position.z = -0.0005
-  bridgeGroup.add(cavFloor)
+  mounts.add(cavFloor)
 
   // Authentic contoured Original Floyd Rose 7-String Baseplate!
   const bpShape = new T.Shape()
@@ -2215,15 +2215,15 @@ export function buildRC7X() {
   for (const sx of [-studX, studX]) {
     const studFlange = new T.Mesh(new T.CylinderGeometry(0.0049, 0.0052, 0.0022, 20), floydBlackMat)
     studFlange.rotation.x = Math.PI / 2; studFlange.position.set(sx, studY, 0.0034)
-    bridgeGroup.add(studFlange)
+    mounts.add(studFlange)
 
     const studPost = new T.Mesh(new T.CylinderGeometry(0.0036, 0.0039, 0.0046, 20), floydBlackMat)
     studPost.rotation.x = Math.PI / 2; studPost.position.set(sx, studY, 0.0048)
-    bridgeGroup.add(studPost)
+    mounts.add(studPost)
 
     const studHex = new T.Mesh(new T.CylinderGeometry(0.0018, 0.0018, 0.0012, 6), darkCavity)
     studHex.rotation.x = Math.PI / 2; studHex.position.set(sx, studY, 0.0068)
-    bridgeGroup.add(studHex)
+    mounts.add(studHex)
   }
 
   // Iconic Externally-Threaded Hollow Black Floyd Rose Tremolo Arm Collar/Socket (Image 2!)
@@ -2383,9 +2383,8 @@ export function buildRC7X() {
   //    (Exact measured coordinates & black screws from Image 1 & Image 2!)
   // --------------------------------------------------------------------------
   {
-    const knobG = new T.Group()
+    const knobG = partGroup(group, 'volume')
     knobG.position.set(0.0725, -0.1515, 0)
-    group.add(knobG)
 
     const kAO = createContactShadow(0.030, 0.030, 0.52)
     kAO.position.z = 0.00025
@@ -2447,6 +2446,9 @@ export function buildRC7X() {
     swTip.rotation.x = -0.22
     swTip.castShadow = true
     bladeG.add(swTip)
+
+    // The blade sweeps along the angled slot, starting at the bridge end.
+    addSelector(bladeG, swLever, swTip, 0.34)
   }
 
   // Rim-Mounted Black Output Jack & Black Strap Pins (aligned flush to refined body rim!)
@@ -2538,7 +2540,8 @@ export function buildRC7X() {
       glossBlackPlateMat
     )
     tremPlate.position.set(tpX, tpY, plateZ)
-    group.add(tremPlate)
+    const cover = partGroup(group, 'cover')
+    cover.add(tremPlate)
 
     // Recessed dark cavity backdrop directly behind the 2 open spring slots
     const springBacking = new T.Mesh(new T.PlaneGeometry(0.056, 0.072), darkCavity)
@@ -2583,7 +2586,7 @@ export function buildRC7X() {
       for (const sy of [tpY + tpH * 0.5 - 0.0065, tpY + 0.001, tpY - tpH * 0.5 + 0.0065]) {
         const sc = new T.Mesh(tinyScrewGeo, backScrewMat)
         sc.position.set(sx, sy, plateZ - 0.0003)
-        group.add(sc)
+        cover.add(sc)
       }
     }
   }
@@ -2676,7 +2679,7 @@ export function buildRC7X() {
       const sMesh = new T.Mesh(new T.CylinderGeometry(s.radius, s.radius, len, 8, 1), sMat)
       sMesh.position.copy(a).addScaledVector(dir, 0.5)
       sMesh.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), dir.normalize())
-      group.add(sMesh)
+      segment(sMesh, a, b, pSaddle)
     }
   }
 

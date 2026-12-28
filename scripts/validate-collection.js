@@ -39,7 +39,7 @@ const instrument = {
   id: value => text(value) && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value),
   name: text, manufacturer: text, brand: text, summary: text,
   category: oneOf('6-string', '7-string', 'nylon'), strings: oneOf(6, 7),
-  shape: text, swatch: text, tags: list(text), details: list(detail),
+  shape: text, finish: nullable(text), swatch: text, tags: list(text), details: list(detail),
   load: optional(value => typeof value === 'function'),
   customBuilder: optional(value => typeof value === 'function'),
   placeholder: optional(value => typeof value === 'boolean'),

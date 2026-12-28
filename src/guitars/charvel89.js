@@ -1,3 +1,4 @@
+import { partGroup, addSelector, tremoloParts } from '../lib/luthierParts.js'
 import { bobbinGeometry } from '../lib/pickups.js'
 import { charvelDecal, charvelHead, inlineTuners } from '../lib/headstocks.js'
 import { carvedBody, armPlane } from '../lib/carvedBody.js'
@@ -628,6 +629,7 @@ export function buildCharvel1989() {
   // 1. Slanted White DiMarzio Invader-Style Neck Single-Coil (6 chunky hex poles!)
   {
     const scG = new T.Group()
+    scG.userData.luthierPart = 'neckPickup'
     scG.position.set(0, -0.044, 0)
     scG.rotation.z = -0.22 // Steep classic Charvel slanted neck single-coil angle (matches photo!)
     group.add(scG)
@@ -661,6 +663,7 @@ export function buildCharvel1989() {
   // 2. Aged-White DiMarzio PAF Pro Bridge Humbucker inside Matte-Black Mounting Ring!
   {
     const hbG = new T.Group()
+    hbG.userData.luthierPart = 'bridgePickup'
     hbG.position.set(0, -0.106, 0)
     group.add(hbG)
 
@@ -717,6 +720,7 @@ export function buildCharvel1989() {
   const bridgeGroup = new T.Group()
   bridgeGroup.position.set(0, BRIDGE_Y, 0)
   group.add(bridgeGroup)
+  const trem = tremoloParts(group, bridgeGroup, 0.012, 0.0044)
 
   const bridgeW = 6 * saddleSpacing + 0.022
   const saddleX = []
@@ -724,7 +728,7 @@ export function buildCharvel1989() {
 
   const bridgeAO = createContactShadow(bridgeW + 0.020, 0.088, 0.50)
   bridgeAO.position.set(0, -0.016, 0.0003)
-  bridgeGroup.add(bridgeAO)
+  trem.mounts.add(bridgeAO)
 
   // Bright Gleaming Chrome Main Baseplate (prominent top & saddle bay matching photo!)
   const bp = new T.Mesh(
@@ -743,7 +747,7 @@ export function buildCharvel1989() {
   for (const sx of [-bridgeW * 0.48, bridgeW * 0.48]) {
     const stud = new T.Mesh(new T.CylinderGeometry(0.0048, 0.0048, 0.006, 16), brightChromeMat)
     stud.rotation.x = Math.PI / 2; stud.position.set(sx, 0.012, 0.0044)
-    bridgeGroup.add(stud)
+    trem.mounts.add(stud)
   }
 
   for (let i = 0; i < 6; i++) {
@@ -770,6 +774,7 @@ export function buildCharvel1989() {
   // F. FRONT CONTROLS: AGED WHITE SKIRTED VOLUME KNOB + BLACK-TIPPED TOGGLE SWITCH!
   // --------------------------------------------------------------------------
   const knobG = new T.Group()
+  knobG.userData.luthierPart = 'volume'
   knobG.position.set(0.068, -0.114, 0)
   group.add(knobG)
 
@@ -812,6 +817,7 @@ export function buildCharvel1989() {
   const togTip = new T.Mesh(new T.CapsuleGeometry(0.0034, 0.006, 8, 14), blackPlastic)
   togTip.rotation.x = Math.PI / 2 + 0.22; togTip.position.set(0, -0.0032, 0.0188); togTip.castShadow = true
   togG.add(togTip)
+  addSelector(togG, togShaft, togTip, 0.22, 0.004)
 
   // Side Output Jack & Chrome Strap Pins
   const rimJackG = new T.Group()
@@ -871,17 +877,18 @@ export function buildCharvel1989() {
     group.add(sc)
   }
 
+  const rearCover = partGroup(group, 'cover')
   // Matte-black recessed Floyd Rose spring cavity cover + control cover
   const tremPlate = new T.Mesh(
     new T.ExtrudeGeometry(roundedRectShape(0.092, 0.142, 0.008), { depth: 0.0022, bevelEnabled: true, bevelSize: 0.0005, bevelThickness: 0.0005 }),
     blackPlastic
   )
   tremPlate.position.set(0, -0.156, backZ - 0.0020)
-  group.add(tremPlate)
+  rearCover.add(tremPlate)
   for (const sy of [-0.118, -0.188]) {
     const slot = new T.Mesh(new RoundedBoxGeometry(0.056, 0.0085, 0.0014, 1, 0.002), darkCavity)
     slot.position.set(0, sy, backZ - 0.0025)
-    group.add(slot)
+    rearCover.add(slot)
   }
 
   const ctrlPlate = new T.Mesh(
@@ -915,7 +922,7 @@ export function buildCharvel1989() {
       const sMesh = new T.Mesh(new T.CylinderGeometry(r, r, len, 8, 1), sMat)
       sMesh.position.copy(a).addScaledVector(dir, 0.5)
       sMesh.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), dir.normalize())
-      group.add(sMesh)
+      trem.segment(sMesh, a, b, pSaddle)
     }
   }
 

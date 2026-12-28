@@ -1,3 +1,4 @@
+import { partGroup } from '../lib/luthierParts.js'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { carvedBody } from '../lib/carvedBody.js'
@@ -354,6 +355,7 @@ export function buildGodinAcs() {
   // --------------------------------------------------------------------------
   const ctrlGroup = new T.Group()
   ctrlGroup.position.set(-0.088, 0.082, 0.0002)
+  ctrlGroup.userData.luthierPart = 'preamp'
   group.add(ctrlGroup)
 
   // Dark crosshatched acoustic mesh texture inside the 10 circular rosette holes
@@ -413,7 +415,9 @@ export function buildGodinAcs() {
   ctrlGroup.add(miniSlot)
   const miniKnob = new T.Mesh(new RoundedBoxGeometry(0.0036, 0.0046, 0.0042, 1, 0.0006), blackPlastic)
   miniKnob.position.set(0, 0.016, 0.0022)
-  ctrlGroup.add(miniKnob)
+  const shift = partGroup(ctrlGroup, 'shift', miniKnob.position)
+  miniKnob.position.set(0, 0, 0)
+  shift.add(miniKnob)
 
   // Middle row: 5 vertical recessed EQ / Vol / Synth Vol slider tracks & black caps
   const sliderOffsets = [0.0025, 0.000, -0.0015, 0.001, 0.002]
@@ -426,7 +430,9 @@ export function buildGodinAcs() {
     const cap = new T.Mesh(new RoundedBoxGeometry(0.0052, 0.0044, 0.0048, 2, 0.0008), blackPlastic)
     cap.position.set(sx, -0.007 + sliderOffsets[i], 0.0024)
     cap.castShadow = true
-    ctrlGroup.add(cap)
+    const slider = partGroup(ctrlGroup, ['volume', 'bass', 'mid', 'treble', 'synth'][i], cap.position)
+    cap.position.set(0, 0, 0)
+    slider.add(cap)
   }
 
   // Vertical black cursive "Godin" body signature along the bass side of the fretboard
@@ -623,6 +629,7 @@ export function buildGodinAcs() {
   // E. SCULPTED ROSEWOOD BRIDGE + 6 INDIVIDUAL RMC POLYDRIVE PIEZO SADDLES
   // --------------------------------------------------------------------------
   const bridgeGroup = new T.Group()
+  bridgeGroup.userData.luthierPart = 'bridge'
   bridgeGroup.position.set(0, BRIDGE_Y, 0)
   group.add(bridgeGroup)
 
@@ -689,13 +696,14 @@ export function buildGodinAcs() {
     group.add(head)
   }
 
+  const cover = partGroup(group, 'cover')
   // Upper bass bout preamp access cover plate & lower RMC piezo cover (Photo 7!)
-  addCavityPlate(group, {
+  addCavityPlate(cover, {
     w: 0.084, h: 0.088, r: 0.008, pos: [-0.086, 0.072, backZ - 0.0018],
     material: blackPlastic, screwGeo, screwMat: chromeMat, screwZ: backZ - 0.0024,
     screws: [[-0.122, 0.109], [-0.050, 0.109], [-0.122, 0.072], [-0.050, 0.072], [-0.122, 0.035], [-0.050, 0.035]]
   })
-  addCavityPlate(group, {
+  addCavityPlate(cover, {
     w: 0.140, h: 0.054, r: 0.007, pos: [-0.006, -0.156, backZ - 0.0018],
     material: blackPlastic, screwGeo, screwMat: chromeMat, screwZ: backZ - 0.0024,
     screws: [[-0.070, -0.134], [-0.070, -0.178], [-0.006, -0.134], [-0.006, -0.178], [0.058, -0.134], [0.058, -0.178]]
@@ -722,6 +730,7 @@ export function buildGodinAcs() {
   }
 
   // --------------------------------------------------------------------------
+  const wires = partGroup(group, 'strings')
   // G. 6 NYLON STRINGS (3 SILVER-WOUND BASS + 3 CLEAR NYLON TREBLE)
   // --------------------------------------------------------------------------
   for (let i = 0; i < 6; i++) {
@@ -735,9 +744,9 @@ export function buildGodinAcs() {
     const tieLoop = new T.Mesh(new T.TorusGeometry(0.0028, r * 1.15, 8, 12), sMat)
     tieLoop.rotation.y = Math.PI / 2
     tieLoop.position.set(xBridge, BRIDGE_Y - 0.0125, 0.0102)
-    group.add(tieLoop)
+    wires.add(tieLoop)
 
-    addStringSegments(group, [
+    addStringSegments(wires, [
       new T.Vector3(xBridge, BRIDGE_Y - 0.012, 0.0108),
       new T.Vector3(xBridge, BRIDGE_Y, zSaddle),
       new T.Vector3(xNut, NUT_Y + 0.0024, zNut),

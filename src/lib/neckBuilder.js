@@ -210,7 +210,7 @@ export function buildFretboard({
   return fbGroup
 }
 
-export function addStringSegments(parent, waypoints, radius, material) {
+export function addStringSegments(parent, waypoints, radius, material, segment) {
   for (let j = 1; j < waypoints.length; j++) {
     const a = waypoints[j - 1]
     const b = waypoints[j]
@@ -220,6 +220,7 @@ export function addStringSegments(parent, waypoints, radius, material) {
     const mesh = new T.Mesh(new T.CylinderGeometry(radius, radius, len, 8, 1), material)
     mesh.position.copy(a).addScaledVector(dir, 0.5)
     mesh.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), dir.normalize())
-    parent.add(mesh)
+    if (segment) segment(mesh, a, b, waypoints[1])
+    else parent.add(mesh)
   }
 }

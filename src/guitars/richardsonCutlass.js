@@ -1,3 +1,4 @@
+import { partGroup, tremoloParts } from '../lib/luthierParts.js'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { carvedBody, armPlane } from '../lib/carvedBody.js'
@@ -872,8 +873,9 @@ export function buildRichardsonCutlass() {
 
   // Direct-Mount White Bobbin Custom Music Man Humbuckers (ceramic, gold poles)
   const bobGeo = bobbinGeometry(0.0685, 0.0176, 0.0104)
-  for (const [py, gap] of [[-0.0275, 0.0024], [-0.109, 0.0020]]) {
+  for (const [key, py, gap] of [['neckPickup', -0.0275, 0.0024], ['bridgePickup', -0.109, 0.0020]]) {
     const hb = new T.Group()
+    hb.userData.luthierPart = key
     hb.position.set(0, py, 0)
     group.add(hb)
 
@@ -917,9 +919,10 @@ export function buildRichardsonCutlass() {
   const tremGroup = new T.Group()
   tremGroup.position.set(0.003, BRIDGE_Y, 0)
   group.add(tremGroup)
+  const trem = tremoloParts(group, tremGroup, 0.014, 0.0068)
 
   const tremAO = createContactShadow(0.118, 0.098, 0.58)
-  tremAO.position.set(0, -0.016, 0.0002); tremGroup.add(tremAO)
+  tremAO.position.set(0, -0.016, 0.0002); trem.mounts.add(tremAO)
 
   const routShape = new T.Shape()
   routShape.moveTo(-0.044, 0.025)
@@ -933,7 +936,7 @@ export function buildRichardsonCutlass() {
   routShape.quadraticCurveTo(-0.048, 0.025, -0.044, 0.025)
   const rout = new T.Mesh(new T.ExtrudeGeometry(routShape, { depth: 0.0018, bevelEnabled: false }), darkRecessMat)
   rout.position.z = -0.0004
-  tremGroup.add(rout)
+  trem.mounts.add(rout)
 
   const basePlate = new T.Mesh(new RoundedBoxGeometry(0.088, 0.058, 0.0048, 3, 0.0038), goldMat)
   basePlate.position.set(0, -0.008, 0.0035)
@@ -959,9 +962,9 @@ export function buildRichardsonCutlass() {
 
   for (const px of [-0.035, 0.036]) {
     const post = new T.Mesh(new T.CylinderGeometry(0.0046, 0.0046, 0.0026, 22), goldMat)
-    post.rotation.x = Math.PI / 2; post.position.set(px, 0.014, 0.0068); tremGroup.add(post)
+    post.rotation.x = Math.PI / 2; post.position.set(px, 0.014, 0.0068); trem.mounts.add(post)
     const hex = new T.Mesh(new T.CylinderGeometry(0.0020, 0.0020, 0.0005, 6), darkRecessMat)
-    hex.rotation.x = Math.PI / 2; hex.position.set(px, 0.014, 0.0082); tremGroup.add(hex)
+    hex.rotation.x = Math.PI / 2; hex.position.set(px, 0.014, 0.0082); trem.mounts.add(hex)
   }
 
   const mmBridgeLabel = createDecalMesh(0.038, 0.0095, 512, 128, (ctx, w, h) => {
@@ -995,21 +998,21 @@ export function buildRichardsonCutlass() {
     const saddle = new T.Mesh(new RoundedBoxGeometry(0.0096, 0.0175, saddleH, 2, 0.0012), goldMat)
     saddle.position.set(s.xBridge, s.yBridge - 0.0045, 0.0060 + saddleH * 0.5)
     saddle.castShadow = true
-    group.add(saddle)
+    trem.hardware.add(saddle)
 
     for (const dx of [-0.0030, 0.0030]) {
       const hs = new T.Mesh(new T.CylinderGeometry(0.00085, 0.00085, 0.0006, 8), darkRecessMat)
       hs.rotation.x = Math.PI / 2
       hs.position.set(s.xBridge + dx, s.yBridge + 0.0015, s.saddleTop + 0.0002)
-      group.add(hs)
+      trem.hardware.add(hs)
     }
 
-    addStringSegments(group, [
+    addStringSegments(trem.wires, [
       new T.Vector3(s.xBridge, s.yBridge - 0.012, s.zBridge - 0.0024),
       new T.Vector3(s.xBridge, s.yBridge, s.zBridge),
       new T.Vector3(s.xNut, s.yNut, s.zNut),
       posts[i]
-    ], s.radius, i < 3 ? woundStringMat : plainStringMat)
+    ], s.radius, i < 3 ? woundStringMat : plainStringMat, trem.segment)
   })
 
   // --------------------------------------------------------------------------
@@ -1027,6 +1030,7 @@ export function buildRichardsonCutlass() {
     nut.rotation.x = Math.PI / 2; nut.position.z = 0.0024; tg.add(nut)
 
     const lever = new T.Group()
+    lever.userData.luthierPart = 'pickup'
     lever.position.z = 0.0034
     lever.rotation.x = 0.28
     lever.rotation.y = -0.18
@@ -1037,8 +1041,9 @@ export function buildRichardsonCutlass() {
     tip.position.z = 0.0136; lever.add(tip)
   }
 
-  for (const [kx, ky] of [[0.106, -0.125], [0.125, -0.173]]) {
-    addDomeKnob(group, { pos: [kx, ky, 0], bodyMat: knurledGoldMat, topMat: goldMat, shadowOpacity: 0.54 })
+  for (const [key, kx, ky] of [['volume', 0.106, -0.125], ['tone', 0.125, -0.173]]) {
+    const knob = addDomeKnob(group, { pos: [kx, ky, 0], bodyMat: knurledGoldMat, topMat: goldMat, shadowOpacity: 0.54 })
+    knob.userData.luthierPart = key
   }
 
   // --------------------------------------------------------------------------
@@ -1104,30 +1109,31 @@ export function buildRichardsonCutlass() {
   neckPlateDecal.position.set(0, 0.041, backZ - 0.00235)
   group.add(neckPlateDecal)
 
+  const cover = partGroup(group, 'cover')
   // Matte pebbled black tremolo spring cover with 2 claw slots & 6 string-through slots
   const tremCover = new T.Mesh(new RoundedBoxGeometry(0.090, 0.158, 0.0020, 2, 0.004), matteCoverMat)
   tremCover.position.set(0.002, -0.122, backZ - 0.0008)
-  group.add(tremCover)
+  cover.add(tremCover)
   for (const sx of [-0.039, 0.043]) {
     for (const sy of [-0.048, -0.122, -0.196]) {
       const sc = new T.Mesh(screwGeo, blackScrewMat)
-      sc.position.set(sx, sy, backZ - 0.0020); group.add(sc)
+      sc.position.set(sx, sy, backZ - 0.0020); cover.add(sc)
     }
   }
   for (const cx of [-0.013, 0.017]) {
     const clawSlot = new T.Mesh(new RoundedBoxGeometry(0.0052, 0.032, 0.0008, 2, 0.0022), darkRecessMat)
     clawSlot.position.set(cx, -0.114, backZ - 0.0019)
-    group.add(clawSlot)
+    cover.add(clawSlot)
   }
   for (let i = 0; i < 6; i++) {
     const sx = (i - 2.5) * saddleSpacing
     const strSlot = new T.Mesh(new RoundedBoxGeometry(0.0056, 0.0155, 0.0008, 2, 0.0024), darkRecessMat)
     strSlot.position.set(sx, -0.165, backZ - 0.0019)
-    group.add(strSlot)
+    cover.add(strSlot)
     const blockBall = new T.Mesh(new T.CylinderGeometry(0.0018, 0.0018, 0.0004, 12), goldMat)
     blockBall.rotation.x = Math.PI / 2
     blockBall.position.set(sx, -0.165, backZ - 0.0021)
-    group.add(blockBall)
+    cover.add(blockBall)
   }
 
   // Tall sculpted matte pebbled black control cavity cover (treble side, Image 2)

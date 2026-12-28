@@ -116,6 +116,35 @@ shot starts from the current pose, even mid-transition. Reduced motion skips
 the interpolation. With `?stats`, `window.guitarStats()` reports the selected
 `view` and whether the camera is `transitioning`.
 
+## Virtual luthier
+
+Use the wrench or press **L** in the interactive viewer. The studio lighting
+preset named Luthier is independent of this mode.
+
+- **Controls** lets you drag a knob vertically, tap a selector or use the
+  labelled panel controls. Release the tremolo slider to return to rest.
+  Use the panel for push/pull and push/push functions and for the closely
+  spaced sliders on the Godin rosette.
+- **Wiring** highlights the active pickups and output paths. The diagram
+  illustrates signal flow without simulating sound or individual solder
+  connections. Five-way HH positions use the standard
+  [Kiesel dual-humbucker layout](https://kieselguitars.com/parts/switches/5-way-blade-switch)
+  and the [Ibanez Prestige HH layout](https://www.hoshinogakki.co.jp/pdf/ibanez/products/EG/RG752MFS_00_01.pdf#page=2)
+  as references. These are assumptions for the Zeus and RG752M respectively.
+- **Exploded** separates the hardware and hides the strings. Drag the guitar
+  to inspect it from behind. Reset all, closing the panel or switching guitars
+  restores the original assembly.
+
+The builders mark moving groups with `userData.luthierPart`. Keep each part's
+screws and trim inside its group so batching preserves the pivot. The
+`tremoloParts` helper separates stationary mounts from the deck and string
+tails. The rig transforms each speaking length about its fixed nut end.
+Only the selected instrument animates and rendering stops once it settles.
+
+Run `npm run test:luthier` with Playwright Chromium to build and batch every
+instrument, exercise each control and verify that resetting and closing
+restore the original transforms and visibility.
+
 ## Studio lighting
 
 Click or tap the lighting control to cycle through Obsidian, Eclipse, Luthier

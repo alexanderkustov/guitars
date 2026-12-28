@@ -44,7 +44,7 @@ export function catalogItem(entry, index) {
   }
   const date = entry.year ?? entry.productionYears?.join('–')
   const text = [
-    entry.name, entry.category, entry.summary, ...entry.tags, ...entry.details.flat(),
+    entry.name, entry.finish, entry.category, entry.summary, ...entry.tags, ...entry.details.flat(),
     entry.placeholder ? 'placeholder awaiting photos' : 'modeled',
     date, ...Object.entries(fields).map(([key, value]) => filterLabel(key, value))
   ].join(' ')

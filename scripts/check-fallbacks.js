@@ -3,11 +3,22 @@ import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 import { preview } from 'vite'
 import { instruments } from '../src/collection.js'
+import { modelName } from '../src/viewer/catalog.js'
 
 const server = await preview({ preview: { host: '127.0.0.1', port: 0, open: false } })
 const url = server.resolvedUrls.local[0]
 const errors = []
 const byId = id => instruments.find(entry => entry.id === id)
+
+async function checkHeading(page, entry) {
+  const heading = page.getByRole('heading', { level: 1, name: entry.name, exact: true })
+  assert.equal(await page.locator('h1').count(), 1)
+  assert.equal(await heading.locator('#maker').textContent(), entry.manufacturer)
+  assert.equal(await heading.locator('#model').textContent(), modelName(entry).replace(' · ', ' '))
+  const title = await heading.boundingBox()
+  const facts = await page.locator('#facts').boundingBox()
+  assert.ok(title.height > facts.height && title.y + title.height <= facts.y, 'visible heading above the facts')
+}
 
 async function checkPreview(page, entry) {
   await page.locator('#preview img').waitFor()
@@ -15,13 +26,16 @@ async function checkPreview(page, entry) {
   assert.ok((await page.locator('#preview img').getAttribute('src')).endsWith('/fallbacks/' + entry.id + '.webp'))
   assert.equal(await page.locator('#canvas-container').getAttribute('data-view'), 'static')
   assert.equal(await page.locator('#canvas-container').getAttribute('aria-busy'), 'false')
+  assert.ok(await page.locator('#boot-splash').isHidden())
   assert.ok(await page.locator('#stage-loader').isHidden())
   assert.ok(!(await page.locator('#viewer-notice').evaluate(el => el.classList.contains('is-loading'))))
-  assert.equal(await page.locator('#instrument').textContent(), entry.name)
+  await checkHeading(page, entry)
   assert.equal(await page.locator('#setup-summary').textContent(), entry.summary)
   assert.equal(new URL(page.url()).searchParams.get('guitar'), entry.id)
   assert.ok(await page.locator('#cycle-studio').isHidden())
   assert.ok(await page.locator('#camera').isHidden())
+  assert.ok(await page.locator('#luthier-toggle').isHidden())
+  assert.ok(await page.locator('#luthier').isHidden())
   assert.ok(await page.locator('#camera-views').isHidden())
   assert.ok(await page.locator('#hotspots-toggle').isHidden())
   assert.ok(await page.locator('#hotspots').isHidden())
@@ -120,6 +134,8 @@ async function loadingFeedback(page) {
   await page.route('**/thumbnails/kiesel-zeus.webp', holdPoster)
   await page.goto(url + '?guitar=kiesel-zeus', { waitUntil: 'domcontentloaded' })
   await page.getByText('Loading Kiesel Zeus 2 Yellow…').waitFor()
+  assert.ok(await page.locator('#boot-splash').isVisible())
+  await checkHeading(page, byId('kiesel-zeus'))
   assert.equal(await page.locator('#canvas-container').getAttribute('data-view'), 'loading')
   assert.equal(await page.locator('#canvas-container').getAttribute('aria-busy'), 'true')
   assert.ok(await page.locator('#stage-loader').isVisible())
@@ -141,6 +157,7 @@ async function loadingFeedback(page) {
   await page.unroute('**/stage-*.js', holdStage)
   await page.unroute('**/thumbnails/kiesel-zeus.webp', holdPoster)
   assert.equal(await page.locator('#canvas-container').getAttribute('aria-busy'), 'false')
+  assert.ok(await page.locator('#boot-splash').isHidden())
   assert.ok(await page.locator('#stage-loader').isHidden())
   assert.ok(await page.locator('#viewer-notice').isHidden())
 
@@ -156,6 +173,7 @@ async function loadingFeedback(page) {
   await page.route('**/thumbnails/ict700.webp', failPoster)
   await page.click('.swatch-btn[aria-label*="Iceman"]')
   await page.getByText('Loading Ibanez Iceman ICT700…').waitFor()
+  assert.ok(await page.locator('#boot-splash').isHidden(), 'boot splash never reappears on subsequent switches')
   assert.ok(await page.locator('#stage-loader').isVisible())
   assert.equal(await page.locator('#stage-loader').getAttribute('data-shape'), 'iceman')
   assert.ok(await page.locator('.stage-skeleton').isVisible())
@@ -209,7 +227,7 @@ async function failures(page) {
   await page.unroute('**/ibanez-*.js')
   await page.click('#retry')
   await page.waitForSelector('[data-view="interactive"] canvas')
-  assert.equal(await page.locator('#instrument').textContent(), byId('rg752m').name)
+  await checkHeading(page, byId('rg752m'))
   await page.evaluate(() => {
     WebGL2RenderingContext.prototype.drawElements = () => { throw Error('Simulated frame failure') }
     window.dispatchEvent(new Event('resize'))

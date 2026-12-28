@@ -1,4 +1,4 @@
-# Guitar collection
+# The Vault
 
 This is a Vite app built with plain JavaScript ES modules and Three.js. The
 viewer builds the guitars, textures and studio procedurally in the browser.

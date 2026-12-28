@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "test:fallbacks": "node scripts/check-fallbacks.js",
+    "test:luthier": "node scripts/check-luthier.js",
     "test:viewer": "node scripts/check-viewer.js",
     "render:fallbacks": "node scripts/render-instruments.js fallbacks",
     "render:thumbnails": "node scripts/render-instruments.js thumbnails",

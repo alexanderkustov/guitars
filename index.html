@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Guitar Collection — 3D Studio Showcase</title>
-  <meta name="description" content="Interactive 3D studio showcase of a 16-guitar collection featuring Ibanez, Fender, Gibson, Music Man, Charvel, Dean, Kiesel, Córdoba, and Godin." />
+  <title>The Vault — 3D Guitar Showcase</title>
+  <meta name="description" content="The Vault — interactive 3D studio showcase of 16 guitars featuring Ibanez, Fender, Gibson, Music Man, Charvel, Dean, Kiesel, Córdoba, and Godin." />
   <meta name="theme-color" content="#10100f" />
   <meta name="color-scheme" content="dark" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -17,12 +17,22 @@
   <meta name="ClaudeBot" content="noindex, nofollow" />
   <meta name="CCBot" content="noindex, nofollow" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Guitar Collection — 3D Studio Showcase" />
-  <meta property="og:description" content="Interactive 3D studio showcase of a 16-guitar collection." />
+  <meta property="og:title" content="The Vault — 3D Guitar Showcase" />
+  <meta property="og:description" content="The Vault — interactive 3D studio showcase of 16 guitars." />
   <link rel="icon" type="image/svg+xml" href="./src/viewer/pick.svg" />
   <link rel="stylesheet" href="./src/viewer/styles.css" />
 </head>
 <body>
+  <div id="boot-splash" aria-hidden="true">
+    <div class="boot-inner">
+      <svg class="boot-mark" viewBox="0 0 36 40" aria-hidden="true">
+        <path fill="#ffdb53" fill-rule="evenodd" d="M18 1C9 1 1 4 1 12c0 10 11 27 17 27s17-17 17-27C35 4 27 1 18 1ZM6 17l7-11h3L8 20Zm4 6L21 6h3L12 26Zm5 6 13-20 1.5 3L17 32Z"/>
+      </svg>
+      <div class="boot-wordmark">The Vault</div>
+      <div class="boot-track"><div class="boot-bar"></div></div>
+      <div class="boot-label">Preparing 3D studio</div>
+    </div>
+  </div>
   <main id="viewer">
     <div id="canvas-container" data-view="loading" aria-busy="true">
       <div id="stage-loader" aria-hidden="true">
@@ -53,7 +63,7 @@
     <header class="masthead">
       <div class="wordmark">
         <img class="mark" src="./src/viewer/pick.svg" alt="" />
-        Guitar Collection
+        The Vault
       </div>
       <button hidden id="hotspots-toggle" role="switch" aria-checked="false" title="Toggle component hotspots (H)" type="button">
         <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
@@ -64,16 +74,19 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V4h4m10 0h4v4m0 8v4h-4M7 20H3v-4"/><circle cx="12" cy="12" r="4"/></svg>
         <span class="sr-only">Cycle lighting, currently </span><span id="studio-label" aria-live="polite">Obsidian</span>
       </button>
-      <button id="open-catalog" class="outline" type="button" aria-haspopup="dialog" aria-controls="catalog-overlay" aria-expanded="false" title="Browse all guitars (G)">
+      <button id="open-catalog" type="button" aria-haspopup="dialog" aria-controls="catalog-overlay" aria-expanded="false" aria-keyshortcuts="G" title="Browse all guitars (G)">
         <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="2" width="6" height="6" rx="1"/><rect x="12" y="2" width="6" height="6" rx="1"/><rect x="2" y="12" width="6" height="6" rx="1"/><rect x="12" y="12" width="6" height="6" rx="1"/></svg>
         Browse all
       </button>
     </header>
-    <section class="caption" aria-labelledby="instrument">
-      <h1 id="instrument" class="sr-only" aria-live="polite"></h1>
-      <div class="eyebrow" id="maker" aria-hidden="true"></div>
-      <div id="model" aria-hidden="true"></div>
-      <div id="facts"></div>
+    <section class="caption" aria-labelledby="instrument" aria-describedby="stage-guide">
+      <p hidden id="stage-guide">Choose Specifications for component details or Browse all to search the collection.</p>
+      <h1 id="instrument" aria-live="polite" aria-atomic="true" aria-describedby="stage-summary facts">
+        <span class="eyebrow" id="maker"></span>
+        <span id="model"></span>
+      </h1>
+      <p hidden id="stage-summary"></p>
+      <ul id="facts" aria-label="Key specifications"></ul>
       <button type="button" id="open-setup" aria-label="Specifications" class="outline" aria-haspopup="dialog" aria-controls="setup">
         <span>Specifications</span><span class="short-label">Specs</span>
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h14M10 3v14"/></svg>
@@ -172,7 +185,14 @@
       <div class="rail-wrap">
         <output id="position"></output>
         <div id="swatch-rail" role="group" aria-label="Quick jump by finish">
-          <div id="swatch-tip" aria-hidden="true"></div>
+          <span id="swatch-tip" aria-hidden="true" hidden>
+            <span class="tip-thumb"></span>
+            <span class="tip-copy">
+              <span class="tip-maker"></span>
+              <span class="tip-model"></span>
+              <span class="tip-finish"></span>
+            </span>
+          </span>
         </div>
       </div>
       <button id="next" class="nav-btn" type="button" aria-label="Next guitar">

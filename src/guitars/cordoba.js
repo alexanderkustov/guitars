@@ -1,3 +1,4 @@
+import { partGroup } from '../lib/luthierParts.js'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { createScaleMetrics, buildNeckShaft, buildFretboard, addStringSegments } from '../lib/neckBuilder.js'
@@ -661,6 +662,7 @@ export function buildCordobaStage() {
   // E. PAU FERRO CLASSICAL TIE-BLOCK BRIDGE + MOSAIC STRIP + COMPENSATED BONE SADDLE
   // --------------------------------------------------------------------------
   const bridgeGroup = new T.Group()
+  bridgeGroup.userData.luthierPart = 'bridge'
   bridgeGroup.position.set(0, BRIDGE_Y, 0)
   group.add(bridgeGroup)
 
@@ -699,12 +701,13 @@ export function buildCordobaStage() {
   // F. 3 TURNED WALNUT/PAU FERRO CONTROL KNOBS (VOLUME · EQ · BODY BLEND)
   // --------------------------------------------------------------------------
   const knobPositions = [
-    [0.086, -0.106], // Volume
-    [0.106, -0.146], // EQ
-    [0.120, -0.188]  // Body Blend
+    ['volume', 0.086, -0.106], // Volume
+    ['eq', 0.106, -0.146], // EQ
+    ['blend', 0.120, -0.188]  // Body Blend
   ]
-  for (const [kx, ky] of knobPositions) {
+  for (const [key, kx, ky] of knobPositions) {
     const kG = new T.Group()
+    kG.userData.luthierPart = key
     kG.position.set(kx, ky, 0)
     group.add(kG)
 
@@ -734,8 +737,9 @@ export function buildCordobaStage() {
   // Matte-black recessed 9V Fishman Stage battery compartment
   addBatteryBox(group, { pos: [-0.010, -0.236, backZ - 0.0008], w: 0.068, h: 0.034, depth: 0.0032, radius: 0.0022, material: blackPlastic })
 
+  const cover = partGroup(group, 'cover')
   // Matte-black control cavity cover on mahogany back
-  addCavityPlate(group, {
+  addCavityPlate(cover, {
     w: 0.072, h: 0.116, r: 0.018, pos: [0.092, -0.148, backZ - 0.0020], rotZ: 0.24, depth: 0.0022,
     material: blackPlastic, screwGeo: tinyScrewGeo, screwMat: goldMat, screwZ: backZ - 0.0028,
     screws: [[0.068, -0.098], [0.118, -0.106], [0.116, -0.194], [0.064, -0.186]]
@@ -757,6 +761,7 @@ export function buildCordobaStage() {
   })
 
   // --------------------------------------------------------------------------
+  const wires = partGroup(group, 'strings')
   // H. 6 CLASSICAL NYLON STRINGS (3 SILVER-WOUND BASS + 3 CLEAR-IVORY TREBLE)
   // --------------------------------------------------------------------------
   const bridgeSpacing = 0.0114
@@ -772,9 +777,9 @@ export function buildCordobaStage() {
     const tieWrap = new T.Mesh(new T.TorusGeometry(0.0032, r * 1.15, 8, 12), sMat)
     tieWrap.rotation.y = Math.PI / 2
     tieWrap.position.set(xBridge, BRIDGE_Y - 0.017, 0.0096)
-    group.add(tieWrap)
+    wires.add(tieWrap)
 
-    addStringSegments(group, [
+    addStringSegments(wires, [
       new T.Vector3(xBridge, BRIDGE_Y - 0.016, 0.0102),
       new T.Vector3(xBridge, BRIDGE_Y, zSaddle),
       new T.Vector3(xNut, NUT_Y + 0.0024, zNut),

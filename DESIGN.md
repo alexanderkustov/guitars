@@ -1,12 +1,12 @@
-# Design System: Guitar Collection
+# Design System: The Vault
 
-This document defines the visual design system for the **Guitar Collection — 3D Studio Showcase**, following the [`awesome-design-md`](https://github.com/VoltAgent/awesome-design-md) specification. Pair it with [AGENTS.md](AGENTS.md) (architecture, builders, and verification) when creating or refining any UI surface, overlay, control, or studio presentation.
+This document defines the visual design system for **The Vault — 3D Guitar Showcase**, following the [`awesome-design-md`](https://github.com/VoltAgent/awesome-design-md) specification. Pair it with [AGENTS.md](AGENTS.md) (architecture, builders, and verification) when creating or refining any UI surface, overlay, control, or studio presentation.
 
 ---
 
 ## 1. Visual Theme & Atmosphere
 
-**Guitar Collection** is a viewport-locked, dark-studio exhibition interface built around real-time procedural 3D instruments. Its visual language pairs **architectural gallery minimalism** with **editorial poster typography** and **precision luthier instrumentation**.
+**The Vault** is a viewport-locked, dark-studio exhibition interface built around real-time procedural 3D instruments. Its visual language pairs **architectural gallery minimalism** with **editorial poster typography** and **precision luthier instrumentation**.
 
 Rather than competing with vivid lacquers, figured tops, iridescent finishes, and polished hardware, the UI recedes into warm charcoal darkness (`#10100f`–`#191918`). Chrome floats directly over the WebGL stage on frosted smoked-glass surfaces edged by 1px warm-ivory hairlines (`#f8f4e833`). A single chromatic accent — **Luthier Gold (`#ffdb53`)** — signals brand identity, active states, focus rings, interactive handles, and live signal paths.
 
@@ -111,15 +111,15 @@ Both primary fonts are bundled locally via Fontsource (zero runtime dependency o
 
 | Role | Selector(s) | Font | Size | Weight | Line Height | Tracking | Style / Notes |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Stage Hero Title | `#model` | Bebas Neue | `min(9.7vw, 15.8vh)` | `400` | `0.88` | `-0.015em` | `.long` (>14 chars): `min(6.6vw, 11.6vh)`; `.wide` (>18 chars): `min(5.6vw, 10vh)`; `text-wrap: balance` |
-| Lineup Hero Title | `.lineup #model` | Bebas Neue | `min(3.5vw, 6vh)` | `400` | `1.0` | `-0.015em` | Compact top-left label when side guitars are shown |
+| Stage Hero Title | `h1#instrument` | Bebas Neue | `min(9.7vw, 15.8vh)` | `400` | `0.88` | `-0.015em` | `.long` (>14 chars) uses `min(6.6vw, 11.6vh)`, `.wide` (>18 chars) uses `min(5.6vw, 10vh)` with balanced wrapping |
+| Lineup Hero Title | `.lineup #instrument` | Bebas Neue | `min(3.5vw, 6vh)` | `400` | `1.0` | `-0.015em` | Compact top-left label when side guitars are shown |
 | Drawer Heading | `#setup-title` | Bebas Neue | `48px` (`40px` ≤680px) | `400` | `1.0` | `-0.015em` | Full instrument name inside `#setup` |
 | Bench Heading | `#bench-title` | Bebas Neue | `36px` (`24px` portrait) | `400` | `1.0` | `0` | Active guitar title in Virtual Luthier |
 | Hotspot Title | `#hotspot-title` | Bebas Neue | `34px` (`28px` portrait, `24px` short landscape) | `400` | `1.02` | `-0.01em` | `text-wrap: balance` |
 | Collection Title | `#catalog-title` | Manrope | `25px` (`21px` ≤680px) | `750` | `1.4` | `-0.045em` | Sentence case ("Collection") |
 | Card Model Title | `.card-name` | Bebas Neue | `24px` (`21px` ≤680px, `19px` ≤370px) | `400` | `1.04` | `0` | `text-wrap: balance` |
 | Brand Wordmark | `.wordmark` | Manrope | `19px` (`17px` ≤980px, `15px` ≤680px) | `750` | `1.4` | `-0.045em` | Paired with `pick.svg` mark |
-| Stage Facts | `#facts` | Manrope | `clamp(13px, 1.12vw, 17px)` (`12px` portrait) | `500` | `1.4` | `0` | `--muted`, separated by gold `·` (`0.7em` horizontal padding) |
+| Stage Facts | `#facts` | Manrope | `clamp(13px, 1.12vw, 17px)` (`12px` portrait) | `600` | `1.4` | `0` | `--muted`, separated by gold `·` (`0.7em` horizontal padding) |
 | Stage Eyebrow | `.eyebrow` | Manrope | `14px` (`11px` drawer/hotspot/portrait, `10px` camera/luthier) | `750` | `1.4` | `0.25em` (`0.17em`–`0.22em` compact) | `uppercase`, `--gold`, leading `2px` bar (`32px` / `20px` / `18px` wide) |
 | Body / Spec Value | `body`, `dd` | Manrope | `14px` | `500` | `1.4` (`1.6` in `dd`) | `0` | `-webkit-font-smoothing: antialiased` |
 | Interactive Controls | `.outline`, inputs, selects, buttons | Manrope | `13px` (`14px` camera menu, `12px` bench/mobile) | `600–650` | `1.4` | `0` | Search input scales to `16px` ≤960px to avoid mobile zoom |
@@ -132,7 +132,7 @@ Both primary fonts are bundled locally via Fontsource (zero runtime dependency o
 - **Never use bold weights on `Bebas Neue`:** It ships exclusively at weight `400`; reserve weight variation (`500`, `600`, `650`, `750`, `800`) for variable `Manrope`.
 - **Tabular figures for all numeric readouts:** Always apply `font-variant-numeric: tabular-nums` to counters (`#position`, `#catalog-count`), year badges (`.card-date`), and slider outputs (`.bench-range output`).
 - **Signature eyebrow bar:** Major section eyebrows (`.eyebrow`) use uppercase `--gold` tracking prefixed by a `::before` horizontal bar (`height: 2px`, `background: currentColor`).
-- **Dynamic hero sizing:** `main.js` automatically assigns `.long` (>14 chars) or `.wide` (>18 chars) to `#model` so long instrument names stay balanced inside the 34% caption column.
+- **Dynamic hero sizing** scales `#instrument` by the length of the model name, including its finish or edition. Portrait sizes are `min(10vw, 6.6vh)`, `min(8.5vw, 5vh)` for `.long` and `min(6.4vw, 4vh)` for `.wide`.
 
 ---
 
@@ -152,6 +152,8 @@ Both primary fonts are bundled locally via Fontsource (zero runtime dependency o
 
 ### Hero Editorial Caption (`.caption`)
 
+- The visible `h1#instrument` groups the gold maker label and the model. Its accessible name is the full catalogue name. A polite, atomic live region announces the new heading on selection.
+- A finish or edition following ` · ` sits on a second line at 80% of the model size. Portrait and lineup views keep it inline at the model size.
 - Positioned at `left: 7.5%`, `top: calc(50% - var(--dock) * 0.32)`, `transform: translateY(-50%)`, `width: 34%`.
 - `pointer-events: none` on the wrapper (re-enabled on `#open-setup`), subtle `text-shadow: 0 2px 16px #0003`.
 - Fades to `opacity: 0` when `.inspecting` a hotspot; hidden entirely when `.bench-open`.

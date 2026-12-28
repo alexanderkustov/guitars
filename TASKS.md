@@ -15,7 +15,7 @@
 - [ ] [GTR-14 — Build a collection overview](#gtr-14--build-a-collection-overview)
 - [ ] [GTR-15 — Add guitar history and provenance](#gtr-15--add-guitar-history-and-provenance)
 - [ ] [GTR-16 — Add private collection management](#gtr-16--add-private-collection-management)
-- [ ] [GTR-18 — Build an interactive virtual luthier mode](#gtr-18--build-an-interactive-virtual-luthier-mode)
+- [x] [GTR-18 — Build an interactive virtual luthier mode](#gtr-18--build-an-interactive-virtual-luthier-mode)
 - [ ] [GTR-20 — Create a virtual guitar showroom](#gtr-20--create-a-virtual-guitar-showroom)
 
 ## Phase 1 — Technical foundations
@@ -235,6 +235,8 @@ Display collection statistics covering:
 
 ### GTR-18 — Build an interactive virtual luthier mode
 **Priority:** P3 | **Effort:** XL
+
+All 16 guitars support Controls, Wiring and Exploded views. Use the wrench or press L. See [Virtual luthier](PERFORMANCE.md#virtual-luthier) for controls and verification.
 
 - Make pickup selectors and control knobs interactive.
 - Animate tremolo systems where applicable.

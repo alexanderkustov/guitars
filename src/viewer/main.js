@@ -1,4 +1,5 @@
 import { instruments as collection } from '../collection.js';
+import { inches, installedSpecs } from '../specifications.js';
 import { catalogItem, filterLabel, filters, modelName, queryCatalog } from './catalog.js';
 import { HOTSPOT_ORDER, HOTSPOT_VIEWS, hotspotLabel, hotspotSpec } from './hotspots.js';
 import { createLuthierPanel } from './luthier.js';
@@ -86,6 +87,29 @@ function renderDetails(entry) {
   }
 }
 
+function thumbnailUrl(entry) {
+  return new URL(`./thumbnails/${entry.id}.webp`, document.baseURI).href;
+}
+
+function showSwatchTip(btn, entry, num) {
+  if (btn.contains(swatchTip) && !swatchTip.hidden) return;
+  const thumb = swatchTip.querySelector('.tip-thumb');
+  const image = new Image();
+  image.alt = '';
+  image.onerror = () => image.remove();
+  image.src = thumbnailUrl(entry);
+  thumb.style.background = entry.swatch;
+  thumb.replaceChildren(image);
+  const model = modelName(entry);
+  const title = entry.finish && model.endsWith(entry.finish)
+    ? model.slice(0, -entry.finish.length).replace(/ · $/, '').trimEnd() : model;
+  swatchTip.querySelector('.tip-maker').textContent = `${num} · ${entry.brand}`;
+  swatchTip.querySelector('.tip-model').textContent = title;
+  swatchTip.querySelector('.tip-finish').textContent = entry.finish;
+  btn.append(swatchTip);
+  swatchTip.hidden = false;
+}
+
 // Build compact finish-swatch rail once
 const swatchButtons = [];
 {
@@ -99,25 +123,26 @@ const swatchButtons = [];
     if (prevGroup && prevGroup !== groupKey) btn.classList.add('group-gap');
     prevGroup = groupKey;
     const num = String(idx + 1).padStart(2, '0');
-    btn.setAttribute('aria-label', `${num} ${entry.name}`);
+    const finish = entry.finish && !entry.name.includes(entry.finish) ? `, ${entry.finish}` : '';
+    btn.setAttribute('aria-label', `${num} ${entry.name}${finish}`);
 
     const pill = document.createElement('span');
     pill.className = 'swatch-pill';
     pill.style.background = entry.swatch || '#888';
     btn.appendChild(pill);
 
-    const showTip = () => {
-      swatchTip.textContent = `${num} · ${entry.name}`;
-      swatchTip.classList.add('visible');
-    };
+    const showTip = () => showSwatchTip(btn, entry, num);
     const hideTip = () => {
-      swatchTip.classList.remove('visible');
+      if (btn.contains(swatchTip)) swatchTip.hidden = true;
     };
     btn.addEventListener('mouseenter', showTip);
     btn.addEventListener('mouseleave', hideTip);
     btn.addEventListener('focus', showTip);
     btn.addEventListener('blur', hideTip);
-    btn.addEventListener('click', () => selectInstrument(idx));
+    btn.addEventListener('click', () => {
+      hideTip();
+      selectInstrument(idx);
+    });
 
     swatchRail.appendChild(btn);
     swatchButtons.push(btn);
@@ -161,7 +186,7 @@ function createCatalogCard({ entry, index, model, fields, date }) {
     btn.querySelector('.card-thumb').style.background = entry.swatch;
     image.remove();
   };
-  image.src = new URL(`./thumbnails/${entry.id}.webp`, document.baseURI).href;
+  image.src = thumbnailUrl(entry);
   btn.querySelector('.card-status').textContent = active ? 'On stage'
     : entry.placeholder ? 'Awaiting photos' : String(index + 1).padStart(2, '0');
   btn.querySelector('.card-maker').textContent = entry.manufacturer;
@@ -254,7 +279,10 @@ function renderCatalogGrid() {
 }
 
 function setCatalogOpen(open, focusSearch = false) {
-  if (open) cameraViews.hidePopover?.();
+  if (open) {
+    dismissBootSplash();
+    cameraViews.hidePopover?.();
+  }
   catalogOpen = open;
   viewer.inert = open;
   stage?.setPaused(open);
@@ -284,6 +312,27 @@ function setCatalogOpen(open, focusSearch = false) {
   }
 }
 
+function renderFacts(entry) {
+  const { scaleLengthMm: scale, fretCount, pickups, bridge } = installedSpecs(entry);
+  const type = entry.category === 'nylon' ? 'Nylon hybrid' : `${entry.strings}-string`;
+  let length;
+  if (scale) {
+    if (typeof scale === 'object') length = `${inches(scale.bass)}″–${inches(scale.treble)}″`;
+    else length = entry.category === 'nylon' ? `${scale} mm` : `${inches(scale)}″`;
+  }
+  const facts = [
+    type, length && `${length} scale`,
+    entry.tuning?.name || (fretCount && `${fretCount} frets`),
+    pickups && filterLabel('pickups', pickups.configuration)
+  ].filter(Boolean);
+  document.getElementById('facts').replaceChildren(...facts.map(text => {
+    const item = document.createElement('li');
+    item.textContent = text;
+    return item;
+  }));
+  document.getElementById('stage-summary').textContent = [entry.summary, bridge?.model].filter(Boolean).join('. ');
+}
+
 function updateStage(step = 0) {
   const n = collection.length;
   const prevIdx = (current - 1 + n) % n;
@@ -294,22 +343,21 @@ function updateStage(step = 0) {
     entry.shape === 'headless' ? 'String locks' : 'Headstock';
   cameraViews.querySelector('[data-view="pickups"] span').textContent =
     entry.category === 'nylon' ? 'Piezo saddles' : 'Pickups';
-  document.title = `${entry.name} — Guitar Collection`;
-  instrumentEl.textContent = entry.name;
+  document.title = `${entry.name} — The Vault`;
+  // Preserve the catalogue name even when the maker is an extra label (e.g. Dean).
+  instrumentEl.setAttribute('aria-label', entry.name);
   document.getElementById('maker').textContent = entry.brand;
-  const model = document.getElementById('model');
   const name = modelName(entry);
-  model.textContent = name.replace(' · ', ' ');
-  model.className = name.length > 18 ? 'wide' : name.length > 14 ? 'long' : '';
-  const type = entry.category === 'nylon' ? 'Nylon hybrid' : `${entry.strings}-string electric`;
-  const { fretCount } = entry.factory;
-  const detail = entry.tuning?.name || (fretCount && `${fretCount} frets`);
-  const facts = [type, detail].filter(Boolean).map(text => {
-    const span = document.createElement('span');
-    span.textContent = text;
-    return span;
-  });
-  document.getElementById('facts').replaceChildren(...facts);
+  instrumentEl.className = name.length > 18 ? 'wide' : name.length > 14 ? 'long' : '';
+  const model = document.getElementById('model');
+  const [title, variant] = name.split(' · ');
+  model.textContent = title;
+  if (variant) {
+    const suffix = document.createElement('span');
+    suffix.textContent = variant;
+    model.append(' ', suffix);
+  }
+  renderFacts(entry);
   prevNameEl.textContent = collection[prevIdx].name;
   nextNameEl.textContent = collection[nextIdx].name;
   renderDetails(entry);
@@ -607,6 +655,10 @@ cameraViews.addEventListener('keydown', event => {
 });
 
 window.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !swatchTip.hidden) {
+    swatchTip.hidden = true;
+    return;
+  }
   if (setup.open) return;
   if (event.altKey || event.metaKey || event.ctrlKey) return;
   const inInput = event.target instanceof HTMLElement && event.target.matches('input, textarea');
@@ -616,7 +668,7 @@ window.addEventListener('keydown', event => {
     return;
   }
   if (inInput && !event.target.matches('#luthier input')) return;
-  if (luthier.open && event.key === 'Escape' && !catalogOpen && !cameraViews.matches(':popover-open')) {
+  if (luthier.open && event.key === 'Escape' && !catalogOpen && !(cameraViews.hidePopover && cameraViews.matches(':popover-open'))) {
     closeLuthier(true);
     return;
   }
@@ -651,6 +703,7 @@ window.addEventListener('keydown', event => {
 
 // Catalogue controls stay available while the optional 3D stage starts or fails.
 const preview = document.getElementById('preview');
+const bootSplash = document.getElementById('boot-splash');
 const stageLoader = document.getElementById('stage-loader');
 const skeletonBody = document.getElementById('skeleton-body');
 const skeletonClipPath = document.getElementById('skeleton-clip-path');
@@ -660,6 +713,24 @@ const notice = document.getElementById('viewer-notice');
 const status = document.getElementById('viewer-status');
 const retry = document.getElementById('retry');
 const light = document.getElementById('cycle-studio');
+
+let bootDismissed = false;
+const bootTimer = setTimeout(() => dismissBootSplash(), 2500);
+
+function dismissBootSplash() {
+  if (bootDismissed || !bootSplash) return;
+  bootDismissed = true;
+  clearTimeout(bootTimer);
+  bootSplash.classList.add('is-dismissed');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    bootSplash.hidden = true;
+  } else {
+    bootSplash.addEventListener('transitionend', event => {
+      if (event.target === bootSplash) bootSplash.hidden = true;
+    }, { once: true });
+    setTimeout(() => { bootSplash.hidden = true; }, 520);
+  }
+}
 
 let posterId = null;
 let posterRequestId = 0;
@@ -689,7 +760,7 @@ function loadPoster(entry) {
   posterId = entry.id;
   stageLoader.classList.remove('has-poster');
   stagePoster.classList.remove('loaded');
-  const url = new URL(`./thumbnails/${entry.id}.webp`, document.baseURI).href;
+  const url = thumbnailUrl(entry);
   const reveal = () => {
     if (requestId !== posterRequestId || container.dataset.view !== 'loading') return;
     stageLoader.classList.add('has-poster');
@@ -708,7 +779,16 @@ function loadPoster(entry) {
 
 function setView(view, message = '') {
   clearTimeout(loadingTimer);
-  if (view !== 'loading') posterRequestId++;
+  if (view !== 'loading') {
+    posterRequestId++;
+    if (!bootDismissed) {
+      if (view === 'interactive' && !matchMedia('(prefers-reduced-motion: reduce)').matches && document.fonts?.ready) {
+        Promise.race([document.fonts.ready, new Promise(resolve => setTimeout(resolve, 150))]).then(dismissBootSplash);
+      } else {
+        dismissBootSplash();
+      }
+    }
+  }
   container.dataset.view = view;
   container.setAttribute('aria-busy', String(view === 'loading'));
   notice.hidden = !message;

@@ -1,3 +1,4 @@
+import { partGroup, addSelector, tremoloParts } from '../lib/luthierParts.js'
 import { holyDiverPrint, webCoil, middlePickupLabel, jackDepth, jackSamples, addSaberJack, addZR } from './s1xxv.js'
 import { stringAction } from '../lib/stringAction.js'
 import { bobbinGeometry, pickupCapsule } from '../lib/pickups.js'
@@ -654,6 +655,7 @@ export function buildIbanezModel(config) {
     const type = pickupTypes[idx]
     const yPos = isSaber ? [-0.024, -0.066, -0.108][idx] : pickupTypes.length === 3 ? [-0.025, -0.063, -0.109][idx] : [-0.025, -0.109][idx]
     const puG = new T.Group()
+    puG.userData.luthierPart = idx === 0 ? 'neckPickup' : idx === pickupTypes.length - 1 ? 'bridgePickup' : 'middlePickup'
     puG.position.set(0, yPos, zSurface)
     group.add(puG)
 
@@ -738,11 +740,17 @@ export function buildIbanezModel(config) {
   const bridgeGroup = new T.Group()
   bridgeGroup.position.set(0, BRIDGE_Y, 0)
   group.add(bridgeGroup)
+  const trem = isLocking
+    ? tremoloParts(group, bridgeGroup, bridgeType === 'zr' ? -0.002 : 0.012, bridgeType === 'zr' ? 0.007 : 0.0042)
+    : null
+  if (!trem) bridgeGroup.userData.luthierPart = 'bridge'
+  const mounts = trem?.mounts ?? bridgeGroup
+  const wires = trem?.wires ?? partGroup(group, 'strings')
 
   const bridgeW = strings * saddleSpacing + 0.018
   const bridgeAO = createContactShadow(bridgeW + 0.022, isLocking ? 0.088 : 0.056, 0.50)
   bridgeAO.position.set(0, isLocking ? -0.016 : -0.006, 0.0003)
-  bridgeGroup.add(bridgeAO)
+  mounts.add(bridgeAO)
 
 
   if (bridgeType === 'gtc101') {
@@ -764,7 +772,7 @@ export function buildIbanezModel(config) {
       bridgeGroup.add(s)
     }
   } else if (bridgeType === 'zr') {
-    addZR(bridgeGroup, setup.strings, knurledHw, hwMetal, darkCavity)
+    addZR(bridgeGroup, mounts, setup.strings, knurledHw, hwMetal, darkCavity)
   } else {
     // Edge and Lo-Pro Edge double-locking tremolos.
     const isLoPro = bridgeType === 'lopro7'
@@ -775,7 +783,7 @@ export function buildIbanezModel(config) {
       darkCavity
     )
     rout.position.set(0, -0.018, -0.0003)
-    bridgeGroup.add(rout)
+    mounts.add(rout)
 
     // Machined tremolo baseplate
     const bp = new T.Mesh(
@@ -791,7 +799,7 @@ export function buildIbanezModel(config) {
       const stud = new T.Mesh(new T.CylinderGeometry(0.0048, 0.0048, 0.006, 18), hwMetal)
       stud.rotation.x = Math.PI / 2
       stud.position.set(sx, 0.012, 0.0042)
-      bridgeGroup.add(stud)
+      mounts.add(stud)
     }
 
     // Individual locking saddles + fine-tuner thumbscrews (sloped low-profile on Lo-Pro / rounded on ZR)
@@ -832,6 +840,7 @@ export function buildIbanezModel(config) {
     const kx = isSaber ? [0.068, 0.116][i] : paintedFHoles ? 0.119 : pickguard ? (i === 0 ? 0.068 : 0.116) : 0.066 + i * 0.028
     const ky = isSaber ? [-0.134, -0.201][i] : paintedFHoles ? -0.220 : pickguard ? (i === 0 ? -0.124 : -0.170) : -0.116 - i * 0.038
     const kG = new T.Group()
+    kG.userData.luthierPart = i === 0 ? 'volume' : 'tone'
     kG.position.set(kx, ky, zSurface)
     if (isSaber) seatOnArch(kG)
     group.add(kG)
@@ -897,6 +906,7 @@ export function buildIbanezModel(config) {
   const swTip = new T.Mesh(new RoundedBoxGeometry(0.0056, 0.0125, 0.0105, 2, 0.002), blackPlastic)
   swTip.position.set(0, -0.006, 0.0165); swTip.rotation.x = -0.2; swTip.castShadow = true
   bladeG.add(swTip)
+  addSelector(bladeG, swLever, swTip, 0.35)
 
   if (isSaber) {
     addSaberJack(group, saberArch, nickel, darkCavity)
@@ -1049,6 +1059,7 @@ export function buildIbanezModel(config) {
     }
   }
 
+  const cover = partGroup(group, 'cover')
   // 3. Matte-Black Control Cavity Cover Plate on Back
   const ctrlShape = new T.Shape()
   ctrlShape.moveTo(0.048, -0.094)
@@ -1070,12 +1081,12 @@ export function buildIbanezModel(config) {
     }
     ctrlPlate.geometry.computeVertexNormals()
   }
-  group.add(ctrlPlate)
+  cover.add(ctrlPlate)
 
   for (const [cx, cy] of [[0.056, -0.098], [0.122, -0.196], [0.066, -0.178], [0.088, -0.116]]) {
     const sc = new T.Mesh(tinyScrewGeo, hwMetal)
     sc.position.set(cx, cy, backZ - 0.0026 + (isSaber ? saberArch(cx, cy) : 0))
-    group.add(sc)
+    cover.add(sc)
   }
 
   // --------------------------------------------------------------------------
@@ -1083,12 +1094,12 @@ export function buildIbanezModel(config) {
   // --------------------------------------------------------------------------
   for (let i = 0; i < strings; i++) {
     const { xNut, xBridge, yNut, zNut, zBridge, radius: r } = setup.strings[i]
-    addStringSegments(group, [
+    addStringSegments(wires, [
       new T.Vector3(xBridge, BRIDGE_Y - 0.014, 0.0072),
       new T.Vector3(xBridge, BRIDGE_Y, zBridge),
       new T.Vector3(xNut, yNut, zNut),
       tunerPostPositions[i]
-    ], r, i < (strings === 7 ? 4 : 3) ? woundStringMat : plainStringMat)
+    ], r, i < (strings === 7 ? 4 : 3) ? woundStringMat : plainStringMat, trem?.segment)
   }
 
   return group

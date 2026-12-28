@@ -171,6 +171,34 @@ async function checkLighting(page, shot) {
   assert.equal(await page.textContent('#studio-label'), 'Obsidian')
 }
 
+async function checkLuthier(page, shot) {
+  await page.click('#luthier-toggle')
+  assert.equal(await page.locator('#dial-tremolo').count(), 0)
+  await page.click('[data-mode=wiring]')
+  assert.match(await page.textContent('#bench-output'), /X2N/)
+  await page.keyboard.press('Escape')
+  await page.click('.swatch-btn[aria-label*="RC7X"]')
+  await page.click('#luthier-toggle')
+  assert.equal(await page.locator('#dial-tone').count(), 0)
+  await page.click('[data-control=pickup]')
+  await page.click('[data-mode=wiring]')
+  assert.equal(await page.textContent('#bench-output'), 'Neck 707')
+  await page.click('[data-mode=controls]')
+  await page.click('#bench-focus')
+  await page.focus('#dial-tremolo')
+  const rest = await shot()
+  await page.keyboard.down('End')
+  assert.ok(!(await shot()).equals(rest), 'Floyd Rose rocks on its posts')
+  await page.keyboard.up('End')
+  assert.ok((await shot()).equals(rest), 'release restores the bridge and strings')
+  await page.click('[data-mode=exploded]')
+  assert.equal(await page.inputValue('#bench-gap'), '100')
+  await page.click('#luthier-reset')
+  assert.equal(await page.inputValue('#bench-gap'), '0')
+  assert.equal(await page.getAttribute('[data-key=pickup][value="2"]', 'aria-pressed'), 'true')
+  await page.click('[data-mode=exploded]')
+}
+
 async function checkViewer(page, url) {
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
@@ -192,7 +220,8 @@ async function checkViewer(page, url) {
   assert.equal(await page.locator('#setup-list dt').count(), ict700.details.length)
   await page.keyboard.press('ArrowRight')
   await page.keyboard.press('Escape')
-  assert.equal(await page.textContent('#instrument'), ict700.name)
+  const heading = page.getByRole('heading', { level: 1, name: ict700.name, exact: true })
+  assert.ok(await heading.locator('#model').isVisible())
 
   // Compare the same region of the guitar before and after each interaction.
   const shot = async () => {
@@ -227,8 +256,11 @@ async function checkViewer(page, url) {
   await page.waitForURL(/guitar=ict700/)
   await page.click('#neighbors')
   await checkLighting(page, shot)
+  await checkLuthier(page, shot)
 
   await page.click('.swatch-btn[aria-label*="Kiesel"]')
+  assert.ok(await page.locator('#luthier').isHidden())
+  assert.ok(await page.locator('#luthier-toggle').isVisible())
   await page.click('#hotspots-toggle')
   await page.click('.hotspot-pin[data-hotspot="tuners"]')
   assert.equal(await page.textContent('#hotspot-category'), 'Headless tuners')
@@ -254,7 +286,8 @@ async function checkViewer(page, url) {
   await page.fill('#catalog-search', 'pgm301')
   await page.click('.card-thumb img')
   await page.waitForURL(/guitar=pgm301/)
-  assert.equal(await page.textContent('#model'), 'PGM301')
+  const mobileHeading = page.getByRole('heading', { level: 1, name: 'Ibanez PGM301', exact: true })
+  assert.equal(await mobileHeading.locator('#model').innerText(), 'PGM301')
   await page.click('#open-setup')
   await page.click('#setup .catalog-close')
   await page.emulateMedia({ reducedMotion: 'no-preference' })
@@ -278,6 +311,11 @@ async function checkTouch(browser, url) {
     return page.screenshot({ clip: { x: 80, y: 185, width: 205, height: 354 } })
   }
   const front = await shot()
+  await page.tap('#luthier-toggle')
+  await page.tap('[data-key=source][value="0"]')
+  await page.tap('[data-mode=wiring]')
+  assert.ok(await page.locator('[data-route=piezo].live').isVisible())
+  await page.tap('#luthier-close')
   await touch('touchStart', [{ x: 125, y: 300 }])
   await touch('touchMove', [{ x: 265, y: 300 }])
   await touch('touchEnd', [])
