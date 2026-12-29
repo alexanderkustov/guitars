@@ -1492,3 +1492,77 @@ kbd {
   #luthier-close { width: 40px; height: 40px; }
   #luthier-reset { min-height: 40px; padding: 0 10px; }
 }
+
+/* Exhibition */
+#tools #start-exhibition::after { content: 'Exhibition mode · E'; }
+@media (max-height: 360px) and (orientation: landscape) {
+  #tools button { height: min(36px, calc((100dvh - 130px) / 6)); }
+}
+#viewer.exhibition > :not(#canvas-container, #exhibition-controls),
+.exhibition #canvas-container::after { display: none; }
+.exhibition #preview, .exhibition #stage-loader {
+  inset: max(2%, env(safe-area-inset-top)) 4% max(2%, env(safe-area-inset-bottom));
+  width: auto;
+}
+.exhibition #preview img, .exhibition .stage-poster, #viewer.exhibition .stage-skeleton { transform: none; }
+#exhibition-controls {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(8px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  padding: 5px;
+  border: 1px solid var(--edge);
+  border-radius: 32px;
+  background: #191917e6;
+  backdrop-filter: blur(16px);
+  box-shadow: 0 6px 26px #0005;
+  transition: opacity .25s;
+  outline: none;
+}
+#exhibition-controls button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 24px;
+  font-size: 12px;
+  font-weight: 750;
+  white-space: nowrap;
+}
+#exhibition-controls [aria-pressed="true"] { background: #ffdb531a; color: var(--gold); }
+#exit-exhibition { margin-left: 6px; }
+/* Keep the guitar clear even while the controls are visible. */
+@media (min-width: 1120px) and (min-aspect-ratio: 4/3),
+       (min-width: 520px) and (max-height: 540px) and (orientation: landscape) {
+  #exhibition-controls {
+    left: auto;
+    right: max(2vw, env(safe-area-inset-right));
+    bottom: max(4vh, env(safe-area-inset-bottom));
+    transform: none;
+  }
+}
+@media (min-width: 520px) and (max-width: 1119px) and (max-height: 540px) and (orientation: landscape) {
+  #exhibition-controls { width: 202px; flex-wrap: wrap; justify-content: center; }
+  #exhibition-controls button { padding: 0 7px; }
+}
+@media (orientation: portrait) {
+  .exhibition #preview, .exhibition #stage-loader { bottom: max(6%, env(safe-area-inset-bottom)); }
+  #exhibition-controls { padding: 2px; }
+}
+@media (hover: hover) {
+  #exhibition-controls button:hover { background: #ffffff21; }
+}
+@media (max-width: 400px) {
+  #exhibition-controls button { padding: 0 8px; }
+  #exit-exhibition { margin-left: 0; }
+}
+@media (max-width: 350px) {
+  #viewer #exhibition-controls [aria-pressed] svg { display: none; }
+}
+.exhibition-idle #exhibition-controls:not(:has(button:focus-visible)) { opacity: 0; pointer-events: none; }
+.exhibition-idle #canvas-container { cursor: none; }

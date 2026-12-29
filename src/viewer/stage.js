@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { setupStudio, STUDIO_PRESETS } from './studio.js';
+import { EXHIBITION_SECONDS } from './exhibition.js';
 import { SWITCH_DURATION } from './galleryWall.js';
 import { instruments as collection, loadInstrument } from '../collection.js';
 import { createQuality, pixelRatio } from './quality.js';
@@ -83,7 +84,7 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
       ...renderer.info.memory, ...cache.stats(),
       calls: renderer.info.render.calls, triangles: renderer.info.render.triangles,
       view, transitioning: Boolean(transition), switching: Boolean(entering || exiting || cameraBlend),
-      hotspots: hotspotsEnabled,
+      hotspots: hotspotsEnabled, rotating, yaw: collection[current].slot?.rotation.y,
       lighting: studio.getPreset(), optics: studio.getOpticsEnabled()
     });
   }
@@ -99,6 +100,8 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
   let hasSelected = false;
   let targetSpinX = 0;
   let targetSpinY = 0;
+  let autoRotate = false;
+  let rotating = false;
   let pending = false;
   let stopped = false;
   let paused = false;
@@ -148,23 +151,29 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
     warmupSlots.push(slot);
   }
 
+  // A steady exhibition turn can run indefinitely. Keep loading and warming
+  // the adjacent guitars between frames once the handoff is complete.
+  function busy() {
+    return rafId && !rotating;
+  }
+
   function trimCacheIfIdle() {
-    if (!rafId && !exiting && !entering) cache.trim();
+    if (!busy() && !exiting && !entering) cache.trim();
   }
 
   function scheduleIdleWork(delayMs = motion.matches ? 0 : 32) {
-    if (idleHandle || paused || stopped || rafId) return;
+    if (idleHandle || paused || stopped || busy()) return;
     const run = guard(() => {
       idleHandle = 0;
       idleIsRic = false;
-      if (stopped || paused || rafId) return;
+      if (stopped || paused || busy()) return;
       runIdleStep();
     });
     if (delayMs > 0) {
       idleIsRic = false;
       idleHandle = setTimeout(() => {
         idleHandle = 0;
-        if (stopped || paused || rafId) return;
+        if (stopped || paused || busy()) return;
         if (typeof requestIdleCallback === 'function') {
           idleIsRic = true;
           idleHandle = requestIdleCallback(run, { timeout: 120 });
@@ -184,7 +193,7 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
       const liveRoles = getActiveRoles();
       if (!liveRoles.has(idx)) {
         trimCacheIfIdle();
-        if (!rafId) scheduleIdleWork(0);
+        scheduleIdleWork(0);
         return;
       }
       const liveRole = liveRoles.get(idx);
@@ -197,7 +206,7 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
         queueGpuWarmup(loaded.slot);
         trimCacheIfIdle();
         if (showNeighbors) requestRender(true);
-        else if (!rafId) scheduleIdleWork(motion.matches ? 0 : 16);
+        else scheduleIdleWork(motion.matches ? 0 : 16);
       }
     }));
   }
@@ -467,6 +476,7 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
   function select(index, step = 0) {
     clearRig();
     cancelIdleWork();
+    rotating = false;
     transition = null;
     entering = null;
     cameraBlend = null;
@@ -676,6 +686,7 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
 
   function endDrag(e) {
     activePointers.delete(e.pointerId);
+    if (autoRotate && !activePointers.size) requestRender();
     if (!dragState || dragState.id !== e.pointerId) return;
     const wasClick = e.type === 'pointerup' && e.button === 0 && !dragState.moved;
     dragState = null;
@@ -814,6 +825,20 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
       else stageMoving = true;
     }
 
+    const wasRotating = rotating;
+    rotating = Boolean(autoRotate && slot && !activePointers.size && !transition && !entering && !exiting && !cameraBlend);
+    if (rotating) {
+      // Turn once per display, allowing time for the wall transition. Keep
+      // the target and actual yaw together so stopping has no residual drift.
+      const turn = Math.PI * 2;
+      const delta = Math.min(rawElapsed, 0.25) * turn / (EXHIBITION_SECONDS - SWITCH_DURATION);
+      const step = targetSpinY + delta > Math.PI ? delta - turn : delta;
+      targetSpinY += step;
+      slot.rotation.y += step;
+      stageChanged = true;
+      stageMoving = true;
+    }
+
     for (let i = 0; i < collection.length; i++) {
       const entry = collection[i];
       if (!entry.slot?.visible || entry.slot.parent !== scene || !entry.target) continue;
@@ -890,6 +915,7 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
 
     if (moving) {
       rafId = requestAnimationFrame(animate);
+      if (rotating && !wasRotating) scheduleIdleWork();
     } else {
       lastTime = 0;
       scheduleIdleWork();
@@ -910,6 +936,11 @@ export function createStage(canvas, context, { navigate, hideHint, onReady, onFa
   return {
     select: guard(select),
     setView: guard(changeView),
+    setAutoRotate(enabled) {
+      if (autoRotate === enabled) return;
+      autoRotate = enabled;
+      requestRender();
+    },
     openLuthier: guard((setup, onProject) => {
       finishExiting();
       entering = null;

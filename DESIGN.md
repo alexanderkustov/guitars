@@ -167,6 +167,15 @@ Both primary fonts are bundled locally via Fontsource (zero runtime dependency o
 - **Tooltips:** Pure CSS `::after` (`content: attr(aria-label)`) floating `15px` to the left (`#141413`, `padding: 7px 11px`, `radius: 8px`, `12px`), shown on hover and `:focus-visible`, suppressed while `#camera-views` is open.
 - **Camera Popover:** Native `popover` (`width: min(234px, 70vw)`, `padding: 10px`, `#191917f5`, `blur(20px)`, `border-radius: 18px`, `1px solid var(--edge)`, `box-shadow: 0 18px 48px #0007`). Preset rows are `min-height: 44px`, `padding: 0 12px`, `border-radius: 9px`, hover `#ffffff0d`, active `#ffdb5317` + `--gold`, displaying right-aligned `1–8` `<kbd>` badges.
 
+### Exhibition mode
+
+- Press **E** or select the fullscreen play icon in the 3D toolbar. The viewer hides the interface and edge gradients, centers the full front view and retains the chosen studio lighting. If fullscreen is unavailable, the exhibition fills the browser tab.
+- Tap, move the pointer or use the keyboard to reveal the smoked-glass controls. They fade after three idle seconds and remain visible while a button has keyboard focus. Gold indicates active toggles. Short landscape screens place the controls in two rows beside the guitar.
+- **Auto-next** advances every 24 seconds and wraps to the first instrument. **Rotate** turns the guitar slowly and defaults to off with reduced motion. Each setting works independently. The arrow keys still navigate, and dragging takes temporary control of rotation.
+- **Exit**, **E** or **Escape** returns to the regular viewer with the current instrument selected. The screen stays awake during a visible exhibition when the browser and power policy allow it.
+
+The exhibition controller in `src/viewer/exhibition.js` schedules navigation when the selected guitar is ready and pauses the timer in hidden tabs. The stage applies rotation in its existing render loop and keeps warming adjacent models between frames.
+
 ### Bottom Navigation Dock & Finish-Swatch Rail (`.bottom-dock`)
 
 - Clicking or tapping either adjacent lower display case on the gallery wall selects the previous or next guitar. Hovering a case highlights its matching dock arrow. The upper row and farther cases are decorative. In lineup mode the two foreground guitars take over these controls.
@@ -316,7 +325,7 @@ Both the Three.js camera projection (`camera.setViewOffset` + `fitView` in [src/
 
 - **Touch Targets:** Minimum `44×44px` for primary masthead actions, toolbar buttons, camera rows, dock arrows, and coarse-pointer hotspot pins (`42px` for catalog search/sort/filters on compact viewports).
 - **Focus Indicator:** `outline: 2px solid var(--gold); outline-offset: 3px` (`-2px` inside compact popovers and `#luthier`).
-- **Global Shortcuts:** `←` / `→` previous/next guitar · `G` Collection browser · `/` open & focus search · `1`–`8` camera presets · `H` component hotspots · `I` Inspection lighting · `L` Virtual Luthier · `Esc` dismiss active overlay/panel/hotspot.
+- **Global Shortcuts:** `←` / `→` previous/next guitar · `G` Collection browser · `/` open & focus search · `1`–`8` camera presets · `H` component hotspots · `I` Inspection lighting · `L` Virtual Luthier · `E` Exhibition mode · `Esc` dismiss active overlay/panel/hotspot.
 
 ---
 

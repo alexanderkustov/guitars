@@ -11,6 +11,7 @@
 - [x] [GTR-07 — Improve the collection browser](#gtr-07--improve-the-collection-browser)
 - [x] [GTR-08 — Add cinematic camera presets](#gtr-08--add-cinematic-camera-presets)
 - [x] [GTR-09 — Introduce model-specific studio lighting](#gtr-09--introduce-model-specific-studio-lighting)
+- [x] [GTR-10 — Add fullscreen exhibition mode](#gtr-10--add-fullscreen-exhibition-mode)
 - [x] [GTR-13 — Add interactive component hotspots](#gtr-13--add-interactive-component-hotspots)
 - [ ] [GTR-14 — Build a collection overview](#gtr-14--build-a-collection-overview)
 - [ ] [GTR-15 — Add guitar history and provenance](#gtr-15--add-guitar-history-and-provenance)
@@ -130,6 +131,8 @@ Use smooth transitions and model-specific camera targets.
 
 ### GTR-10 — Add fullscreen exhibition mode
 **Priority:** P1 | **Effort:** S
+
+Press **E** or use the exhibition button in the 3D toolbar. The tour advances every 24 seconds. Tap or move the pointer to reveal Auto-next, Rotate and Exit. Press **Escape** or **E** to return to the viewer.
 
 - Hide interface elements in exhibition mode.
 - Provide optional automatic guitar rotation.

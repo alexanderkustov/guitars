@@ -3,6 +3,7 @@ import { inches, installedSpecs } from '../specifications.js';
 import { catalogItem, filterLabel, filters, modelName, queryCatalog } from './catalog.js';
 import { HOTSPOT_ORDER, HOTSPOT_VIEWS, hotspotLabel, hotspotSpec } from './hotspots.js';
 import { createLuthierPanel } from './luthier.js';
+import { createExhibition } from './exhibition.js';
 import { skeletonFamily, skeletonPaths } from './skeletons.js';
 
 const container = document.getElementById('canvas-container');
@@ -660,13 +661,36 @@ cameraViews.addEventListener('keydown', event => {
   views[(index + views.length) % views.length].focus();
 });
 
+let beforeExhibition;
+const exhibition = createExhibition({
+  viewer, container, navigate,
+  setRotation: enabled => stage?.setAutoRotate(enabled),
+  onEnter() {
+    cameraViews.hidePopover?.();
+    closeLuthier();
+    beforeExhibition = { view: currentView, lineup: viewer.classList.contains('lineup'), hotspotsEnabled };
+    if (beforeExhibition.lineup) setNeighbors(false);
+    if (hotspotsEnabled) setHotspotsEnabled(false);
+    chooseView(views[0]);
+  },
+  onExit() {
+    if (unavailable) return;
+    const { view, lineup, hotspotsEnabled } = beforeExhibition;
+    markView(views.find(button => button.dataset.view === view), view);
+    stage?.setView(view);
+    if (lineup && neighbors.offsetWidth) setNeighbors(true);
+    if (hotspotsEnabled) setHotspotsEnabled(true);
+  }
+});
+
 window.addEventListener('keydown', event => {
+  if (event.altKey || event.metaKey || event.ctrlKey) return;
+  if (exhibition.active) return exhibition.handleKey(event);
   if (event.key === 'Escape' && !swatchTip.hidden) {
     swatchTip.hidden = true;
     return;
   }
   if (setup.open) return;
-  if (event.altKey || event.metaKey || event.ctrlKey) return;
   const inInput = event.target instanceof HTMLElement && event.target.matches('input, textarea');
   if (event.key === 'Escape' && catalogOpen) {
     event.preventDefault();
@@ -690,6 +714,7 @@ window.addEventListener('keydown', event => {
     return;
   }
   if (catalogOpen) return;
+  if (!event.repeat && event.key.toLowerCase() === 'e') return exhibition.enter();
   if (!tools.hidden && /^[1-8]$/.test(event.key)) {
     if (!event.repeat) chooseView(views[Number(event.key) - 1]);
     return;
@@ -796,6 +821,7 @@ function setView(view, message = '') {
     }
   }
   container.dataset.view = view;
+  exhibition.refresh();
   container.setAttribute('aria-busy', String(view === 'loading'));
   notice.hidden = !message;
   notice.classList.toggle('is-loading', view === 'loading');
@@ -852,6 +878,7 @@ function showInstrument(entry, step) {
 function disableStage(error) {
   if (unavailable) return;
   unavailable = true;
+  exhibition.exit();
   if (error) console.warn('3D viewer unavailable', error);
   showPreview();
   container.querySelector('canvas')?.remove();

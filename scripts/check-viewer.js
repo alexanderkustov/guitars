@@ -193,6 +193,33 @@ async function checkWallNavigation(page) {
   await page.waitForFunction(() => !window.guitarStats().switching)
 }
 
+async function checkExhibition(page) {
+  await page.keyboard.press('4')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.keyboard.press('e')
+  await page.waitForFunction(() => document.fullscreenElement?.id === 'viewer' && window.guitarStats().rotating)
+  assert.equal(await page.locator('.masthead:visible, .caption:visible, #tools:visible, .bottom-dock:visible').count(), 0)
+  const frame = await page.locator('#preview').boundingBox()
+  assert.equal(frame.x + frame.width / 2, page.viewportSize().width / 2)
+  const angle = await page.evaluate(() => window.guitarStats().yaw)
+  await page.waitForFunction(yaw => window.guitarStats().yaw !== yaw, angle)
+  await page.mouse.move(600, 475)
+  await page.click('#exhibition-rotate')
+  await page.waitForFunction(() => !window.guitarStats().rotating)
+  await page.keyboard.press('g')
+  assert.ok(await page.locator('#catalog-overlay').isHidden())
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !document.fullscreenElement && !window.guitarStats().transitioning)
+  assert.ok(await page.locator('#start-exhibition:focus').count())
+  assert.equal(await page.evaluate(() => window.guitarStats().view), 'headstock')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.click('#reset-view')
+  await page.click('#start-exhibition')
+  await page.waitForFunction(() => document.fullscreenElement)
+  await page.evaluate(() => document.exitFullscreen())
+  await page.waitForSelector('#tools')
+}
+
 async function checkLighting(page, shot) {
   await page.click('#cycle-studio')
   assert.equal(await page.textContent('#studio-label'), 'Eclipse')
@@ -299,6 +326,7 @@ async function checkViewer(page, url) {
   await checkCameraViews(page, shot, front)
   await checkHotspots(page, shot, front)
   await checkWallNavigation(page)
+  await checkExhibition(page)
 
   await page.click('#neighbors')
   assert.equal(await page.getAttribute('#neighbors', 'aria-pressed'), 'true')
@@ -429,6 +457,27 @@ async function checkTouch(browser, url) {
   await page.waitForURL(/guitar=godin-acs/)
   await page.touchscreen.tap(354, 165)
   await page.waitForURL(/guitar=jp7/)
+
+  // Exercise the tab-sized fallback, including the idle touch controls.
+  await page.clock.install()
+  await page.evaluate(() => Object.defineProperty(document, 'fullscreenEnabled', { value: false }))
+  await page.tap('#start-exhibition')
+  assert.equal(await page.getAttribute('#exhibition-rotate', 'aria-pressed'), 'false')
+  await page.tap('#exhibition-advance')
+  await page.tap('#exhibition-prev')
+  await page.waitForURL(/guitar=godin-acs/)
+  await page.clock.fastForward(25_000)
+  assert.equal(new URL(page.url()).searchParams.get('guitar'), 'godin-acs')
+  assert.equal(await page.locator('#exhibition-controls').evaluate(el => getComputedStyle(el).opacity), '0')
+  await page.touchscreen.tap(185, 345)
+  await page.tap('#exhibition-advance')
+  await page.clock.fastForward(25_000)
+  await page.waitForURL(/guitar=jp7/)
+  await page.touchscreen.tap(185, 345)
+  await page.tap('#exit-exhibition')
+  await page.waitForSelector('#tools')
+  await page.clock.fastForward(25_000)
+  assert.equal(new URL(page.url()).searchParams.get('guitar'), 'jp7')
   await page.close()
 }
 
