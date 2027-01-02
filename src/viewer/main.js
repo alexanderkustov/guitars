@@ -189,7 +189,7 @@ function createCatalogCard({ entry, index, model, fields, date }) {
   };
   image.src = thumbnailUrl(entry);
   btn.querySelector('.card-status').textContent = active ? 'On stage'
-    : entry.placeholder ? 'Awaiting photos' : String(index + 1).padStart(2, '0');
+    : entry.placeholder ? 'Photos pending' : '3D instrument';
   btn.querySelector('.card-maker').textContent = entry.manufacturer;
   btn.querySelector('.card-name').textContent = model;
   btn.querySelector('.card-country').textContent = entry.country;

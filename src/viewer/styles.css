@@ -855,6 +855,13 @@ dd { margin-top: 6px; line-height: 1.6; }
 .catalog-title-wrap .mark { width: 28px; }
 #catalog-title { font-size: 25px; font-weight: 750; letter-spacing: -.045em; }
 #catalog-count { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
+.catalog-intro {
+  margin: 10px var(--inset) 0;
+  padding-left: 40px;
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: .01em;
+}
 .catalog-header svg {
   width: 18px;
   height: 18px;
